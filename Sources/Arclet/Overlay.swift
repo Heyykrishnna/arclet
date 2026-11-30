@@ -133,3 +133,55 @@ final class OverlayController {
     }
   }
 
+  func stop() {
+    cursorTimer?.invalidate()
+    appTimer?.invalidate()
+    refreshTimer?.invalidate()
+    pendingOpen = nil
+    displayObservers.forEach(NotificationCenter.default.removeObserver)
+    if let localEvents { NSEvent.removeMonitor(localEvents) }
+    if let globalPointerEvents { NSEvent.removeMonitor(globalPointerEvents) }
+    if let hotKey { UnregisterEventHotKey(hotKey) }
+    if let eventHandler { RemoveEventHandler(eventHandler) }
+    workspace.audio.stop()
+    workspace.media.meter.update(
+      enabled: false, player: nil, at: ProcessInfo.processInfo.systemUptime)
+    workspace.stopCapture()
+    panel?.orderOut(nil)
+  }
+
+  func toggle() {
+    if workspace.expanded { close() } else { open(pinned: true, focus: true) }
+  }
+
+  func openSettings() {
+    workspace.select(.settings)
+    open(pinned: true, focus: true)
+  }
+
+  func open(pinned: Bool, focus: Bool = false) {
+    guard let panel, geometry != nil else { return }
+    pendingCollapse = nil
+    workspace.pinned = pinned
+    if !workspace.expanded {
+      let transition = UUID()
+      pendingOpen = transition
+      workspace.date = Date()
+      applyFrame(expanded: true, display: false)
+      withAnimation(motion, completionCriteria: .removed) {
+        workspace.expanded = true
+      } completion: { [weak self] in
+        DispatchQueue.main.async {
+          guard let self, self.pendingOpen == transition, self.workspace.expanded else { return }
+          self.pendingOpen = nil
+          self.workspace.refresh()
+        }
+      }
+      updateWave()
+      sendFeedback(.open)
+    }
+    if focus || !panel.isVisible { panel.orderFrontRegardless() }
+    if focus { panel.makeKey() }
+    hover.resetExit()
+  }
+
