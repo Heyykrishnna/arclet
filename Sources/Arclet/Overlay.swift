@@ -185,3 +185,73 @@ final class OverlayController {
     hover.resetExit()
   }
 
+  func close(hoverInitiated: Bool = false) {
+    guard workspace.expanded else { return }
+    hover.closed(manually: !hoverInitiated)
+    workspace.pinned = false
+    workspace.popoverOpen = false
+    workspace.stopCapture()
+    pendingOpen = nil
+    panel?.makeFirstResponder(nil)
+    panel?.resignKey()
+    let transition = UUID()
+    pendingCollapse = transition
+    withAnimation(motion, completionCriteria: .removed) {
+      workspace.expanded = false
+    } completion: { [weak self] in
+      guard let self, self.pendingCollapse == transition, !self.workspace.expanded else { return }
+      self.applyFrame(expanded: false)
+      self.pendingCollapse = nil
+    }
+    sendFeedback(.close)
+  }
+
+  private var motion: Animation? {
+    let reduced =
+      workspace.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    return reduced ? nil : .spring(NotchMotion.spring)
+  }
+
+  private func requestKeyboard() {
+    guard workspace.expanded, let panel else { return }
+    if !NSApp.isActive { NSApp.activate() }
+    if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
+  }
+
+  private func togglePin() {
+    workspace.pinned.toggle()
+    hover.resetExit()
+    sendFeedback(.selection)
+  }
+
+  private func sendFeedback(_ feedback: NotchFeedback) {
+    haptics.send(
+      feedback, enabled: workspace.trackpadFeedback, at: ProcessInfo.processInfo.systemUptime)
+  }
+
+  private func updateWave() {
+    let track = workspace.media.track
+    let enabled =
+      workspace.reactiveWave && workspace.showLive && !workspace.expanded
+      && workspace.timer.deadline == nil && track?.playing == true
+    guard enabled || waveRequested else { return }
+    waveRequested = enabled
+    workspace.media.meter.update(
+      enabled: enabled, player: track?.player,
+      at: ProcessInfo.processInfo.systemUptime)
+  }
+
+  private func pollPointer() {
+    if lastDisplayID != workspace.displayID || lastDensity != workspace.density
+      || lastOffset != workspace.horizontalOffset
+    {
+      updateDisplay()
+    }
+    pointerMoved()
+  }
+
+  private func revealFileTargets() {
+    if workspace.tab != .shelf { workspace.select(.shelf, animated: false) }
+    if !workspace.expanded { open(pinned: false) }
+  }
+
