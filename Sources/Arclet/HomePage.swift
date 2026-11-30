@@ -84,3 +84,64 @@ struct HomePage: View {
     }
   }
 
+  private var agenda: some View {
+    Button {
+      workspace.select(.calendar)
+    } label: {
+      Card(padding: 10) {
+        HStack(spacing: 9) {
+          Image(systemName: "calendar").font(.system(size: 16, weight: .light)).foregroundStyle(
+            Ink.secondary
+          )
+          .frame(width: 29, height: 29).background(
+            Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+          VStack(alignment: .leading, spacing: 4) {
+            Text(
+              nextEvent?.title
+                ?? (workspace.agenda.authorized ? "You're all clear" : "Connect Calendar")
+            )
+            .font(.system(size: 12, weight: .medium)).lineLimit(1)
+          }
+          Spacer(minLength: 1)
+          Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
+            .foregroundStyle(Ink.secondary)
+        }.frame(maxHeight: .infinity)
+      }
+    }.buttonStyle(SurfaceButton(radius: 13))
+  }
+
+  private var nextEvent: AgendaEvent? {
+    workspace.agenda.todayEvents.first { $0.end > workspace.date }
+  }
+
+  private var quickActions: some View {
+    HStack(spacing: 7) {
+      shortcut(
+        "Shelf", icon: "tray", detail: workspace.files.isEmpty ? nil : "\(workspace.files.count)"
+      ) {
+        workspace.select(.shelf)
+      }
+      shortcut("Notes", icon: "note.text") { workspace.select(.tools, tool: .notes) }
+      shortcut("Prompter", icon: "text.alignleft") { workspace.select(.tools, tool: .prompter) }
+      shortcut("Mirror", icon: "video") { workspace.select(.tools, tool: .mirror) }
+    }
+  }
+
+  private func shortcut(
+    _ title: String, icon: String, detail: String? = nil, action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      HStack(spacing: 5) {
+        Image(systemName: icon).font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
+        Text(title).font(.system(size: 11, weight: .medium)).lineLimit(1)
+        if let detail {
+          Text(detail).font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(
+            Ink.secondary)
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(RoundedRectangle(cornerRadius: 8).fill(Ink.card))
+      .contentShape(Rectangle())
+    }.buttonStyle(SurfaceButton(radius: 8))
+  }
+}
