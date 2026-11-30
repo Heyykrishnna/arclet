@@ -238,3 +238,22 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
   }
 }
 
+private struct NotchWindowGlassEnabled: EnvironmentKey {
+  static let defaultValue = true
+}
+
+private struct NotchPopoverChanged: EnvironmentKey {
+  static let defaultValue: @MainActor @Sendable (Bool) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+  var notchWindowGlassEnabled: Bool {
+    get { self[NotchWindowGlassEnabled.self] }
+    set { self[NotchWindowGlassEnabled.self] = newValue }
+  }
+
+  var notchPopoverChanged: @MainActor @Sendable (Bool) -> Void {
+    get { self[NotchPopoverChanged.self] }
+    set { self[NotchPopoverChanged.self] = newValue }
+  }
+}
