@@ -95,3 +95,40 @@ struct LiquidFinish<S: InsettableShape>: ViewModifier {
   }
 }
 
+extension View {
+  func liquidFinish<S: InsettableShape>(in shape: S, tint: Color? = nil, clear: Bool = false)
+    -> some View
+  {
+    modifier(LiquidFinish(shape: shape, tint: tint, clear: clear))
+  }
+
+  @ViewBuilder func liquidGroup() -> some View {
+    if #available(macOS 26, *) {
+      GlassEffectContainer(spacing: 3) { self }
+    } else {
+      self
+    }
+  }
+}
+
+private struct NotchGlassFinishKey: EnvironmentKey {
+  static let defaultValue = Surface.frosted
+}
+
+extension EnvironmentValues {
+  var notchGlassFinish: Surface {
+    get { self[NotchGlassFinishKey.self] }
+    set { self[NotchGlassFinishKey.self] = newValue }
+  }
+}
+
+private struct NotchSnapshotKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+extension EnvironmentValues {
+  var notchSnapshot: Bool {
+    get { self[NotchSnapshotKey.self] }
+    set { self[NotchSnapshotKey.self] = newValue }
+  }
+}
