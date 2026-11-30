@@ -61,3 +61,125 @@ private struct ScriptFailure: Error, Sendable {
   var permissionDenied: Bool
 }
 
+private actor MusicScripts {
+  func metadata(_ player: Player) throws -> Track? {
+    let script = """
+      with timeout of 4 seconds
+        tell application \(player.scriptTarget)
+          if player state is stopped then return ""
+          set artistText to ""
+          set albumText to ""
+          set artText to ""
+          try
+            set artistText to artist of current track as text
+          end try
+          try
+            set albumText to album of current track as text
+          end try
+          try
+            set artText to \(player.artworkProperty) as text
+          end try
+          set fieldSeparator to character id 31
+          return (name of current track as text) & fieldSeparator & artistText & fieldSeparator & albumText & fieldSeparator & (player state as text) & fieldSeparator & (player position as text) & fieldSeparator & (duration of current track as text) & fieldSeparator & artText
+        end tell
+      end timeout
+      """
+    let result = try run(script)
+    guard !result.isEmpty else { return nil }
+    let fields = result.components(separatedBy: "\u{1f}")
+    guard fields.count == 7 else { return nil }
+    let position = Double(fields[4].replacingOccurrences(of: ",", with: ".")) ?? 0
+    let duration = Double(fields[5].replacingOccurrences(of: ",", with: ".")) ?? 0
+    return Track(
+      title: fields[0], artist: fields[1], album: fields[2], player: player,
+      playing: fields[3] == "playing",
+      position: min(604_800, max(0, position.isFinite ? position : 0)),
+      duration: min(
+        604_800, max(0, duration.isFinite ? duration / (player == .spotify ? 1_000 : 1) : 0)),
+      artworkReference: fields[6], sampledAt: Date()
+    )
+  }
+
+  func perform(_ action: MediaAction, on player: Player) throws {
+    _ = try run(
+      """
+      with timeout of 4 seconds
+        tell application \(player.scriptTarget) to \(action.script)
+      end timeout
+      """)
+  }
+
+  func musicLyrics(matching track: Track) throws -> String {
+    try run(
+      """
+      on run argv
+        with timeout of 3 seconds
+          tell application "/System/Applications/Music.app"
+            if player state is stopped then return ""
+            try
+              if (name of current track as text) is not (item 1 of argv) then return ""
+              if (artist of current track as text) is not (item 2 of argv) then return ""
+              if (item 3 of argv) is not "" and (persistent ID of current track as text) is not (item 3 of argv) then return ""
+              return lyrics of current track as text
+            on error
+              return ""
+            end try
+          end tell
+        end timeout
+      end run
+      """, arguments: [track.title, track.artist, track.artworkReference]
+    )
+  }
+
+  func musicArtwork(matching track: Track) throws -> Data? {
+    let target = FileManager.default.temporaryDirectory.appendingPathComponent(
+      "arclet-art-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: target) }
+    let script = """
+      on run argv
+        with timeout of 4 seconds
+          tell application "/System/Applications/Music.app"
+            if player state is stopped then return ""
+            if (name of current track as text) is not (item 2 of argv) then return ""
+            if (item 3 of argv) is not "" and (persistent ID of current track as text) is not (item 3 of argv) then return ""
+            set artworkBytes to raw data of artwork 1 of current track
+          end tell
+          set outputFile to open for access (POSIX file (item 1 of argv)) with write permission
+          try
+            write artworkBytes to outputFile
+          on error errorMessage number errorNumber
+            close access outputFile
+            error errorMessage number errorNumber
+          end try
+          close access outputFile
+        end timeout
+      end run
+      """
+    _ = try run(script, arguments: [target.path, track.title, track.artworkReference])
+    let size = try target.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+    guard (1...8_000_000).contains(size) else { return nil }
+    return try Data(contentsOf: target)
+  }
+
+  private func run(_ script: String, arguments: [String] = []) throws -> String {
+    let pid = Process()
+    let stdout = Pipe()
+    let stderr = Pipe()
+    pid.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+    pid.arguments = ["-e", script, "--"] + arguments
+    pid.standardOutput = stdout
+    pid.standardError = stderr
+    try pid.run()
+    let output = stdout.fileHandleForReading.readDataToEndOfFile()
+    let errors = stderr.fileHandleForReading.readDataToEndOfFile()
+    pid.waitUntilExit()
+    guard pid.terminationStatus == 0 else {
+      let message = String(decoding: errors, as: UTF8.self)
+      throw ScriptFailure(permissionDenied: message.contains("-1743"))
+    }
+    var value = String(decoding: output, as: UTF8.self)
+    if value.last == "\n" { value.removeLast() }
+    return value
+  }
+}
+
