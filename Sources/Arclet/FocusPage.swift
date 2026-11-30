@@ -76,3 +76,58 @@ struct FocusPage: View {
     }
   }
 
+  private func timerRuler(seconds: Int) -> some View {
+    let motion: Animation? =
+      reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control)
+    return TimerRuler(seconds: seconds, color: timerInk, engaged: scrub != nil || rulerFocused)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 2)
+          .updating($isDragging) { _, active, _ in active = true }
+          .onChanged { value in
+            var adjustment = scrub ?? TimerScrub(seconds: workspace.timer.seconds(at: Date()))
+            let changed = adjustment.update(translation: value.translation.width)
+            if scrub == nil || changed { scrub = adjustment }
+            if changed { feedback(.timerStep) }
+          }
+          .onEnded { value in
+            guard var adjustment = scrub else { return }
+            if adjustment.update(translation: value.translation.width) { feedback(.timerStep) }
+            if adjustment.seconds != adjustment.initialSeconds {
+              workspace.adjustTimer(remaining: adjustment.seconds)
+            }
+            scrub = nil
+          }
+      )
+      .onChange(of: isDragging) { _, active in
+        if !active { scrub = nil }
+      }
+      .animation(motion, value: scrub != nil || rulerFocused)
+      .focusable()
+      .focusEffectDisabled()
+      .focused($rulerFocused)
+      .onChange(of: rulerFocused) { _, focused in
+        if focused { requestKeyboard() }
+      }
+      .onKeyPress(.leftArrow) {
+        stepTimer(by: -TimerAdjustment.step)
+        return .handled
+      }
+      .onKeyPress(.rightArrow) {
+        stepTimer(by: TimerAdjustment.step)
+        return .handled
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Time remaining")
+      .accessibilityValue(
+        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds]))
+      )
+      .accessibilityAdjustableAction { direction in
+        switch direction {
+        case .increment: stepTimer(by: TimerAdjustment.step)
+        case .decrement: stepTimer(by: -TimerAdjustment.step)
+        @unknown default: break
+        }
+      }
+  }
+
