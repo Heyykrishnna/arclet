@@ -215,3 +215,80 @@ struct LyricLine: Identifiable, Equatable, Sendable {
   let text: String
 }
 
+enum Lyrics {
+  static func activeIndex(in lines: [LyricLine], at time: Double) -> Int? {
+    lines.lastIndex { $0.time <= time }
+  }
+
+  static func parse(_ source: String) -> [LyricLine] {
+    let pattern = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/
+    let offsetPattern = /\[offset:([+-]?\d+)\]/
+    let offset =
+      source.firstMatch(of: offsetPattern)
+      .flatMap { Double($0.1) }.map { $0 / 1_000 } ?? 0
+    var lines: [LyricLine] = []
+
+    for row in source.split(whereSeparator: \.isNewline) {
+      let matches = row.matches(of: pattern)
+      guard let last = matches.last else { continue }
+      let content = row[last.range.upperBound...].trimmingCharacters(in: .whitespaces)
+      guard !content.isEmpty else { continue }
+      for match in matches {
+        guard let minutes = Double(match.1), let seconds = Double(match.2), seconds < 60 else {
+          continue
+        }
+        let fraction = match.3.flatMap { Double("0.\($0)") } ?? 0
+        let time = max(0, minutes * 60 + seconds + fraction + offset)
+        lines.append(LyricLine(id: lines.count, time: time, text: content))
+      }
+    }
+
+    return lines.sorted {
+      $0.time == $1.time ? $0.id < $1.id : $0.time < $1.time
+    }
+  }
+}
+
+enum MeetingLink {
+  private static let hosts = [
+    "meet.google.com", "zoom.us", "zoom.com", "teams.microsoft.com",
+    "teams.live.com", "webex.com", "whereby.com",
+  ]
+
+  static func find(in strings: [String?]) -> URL? {
+    let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+    for string in strings.compactMap({ $0 }) {
+      let range = NSRange(string.startIndex..<string.endIndex, in: string)
+      let matches = detector?.matches(in: string, range: range) ?? []
+      for candidate in matches.compactMap(\.url) {
+        guard candidate.scheme?.lowercased() == "https", let host = candidate.host?.lowercased()
+        else { continue }
+        if hosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) { return candidate }
+      }
+    }
+    return nil
+  }
+}
+
+enum PrompterText {
+  static func lines(_ text: String) -> [String] {
+    text.split(whereSeparator: \.isNewline).flatMap { paragraph in
+      var result: [String] = []
+      var line = ""
+      for word in paragraph.split(whereSeparator: \.isWhitespace) {
+        if !line.isEmpty, line.count + word.count > 68 {
+          result.append(line)
+          line = ""
+        }
+        line += line.isEmpty ? String(word) : " " + word
+      }
+      if !line.isEmpty { result.append(line) }
+      return result
+    }
+  }
+
+  static func words(_ text: String) -> [String] {
+    text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+  }
+}
+
