@@ -183,3 +183,18 @@ private actor MusicScripts {
   }
 }
 
+@MainActor
+@Observable
+final class MediaController {
+  private let scripts = MusicScripts()
+  private let defaults: UserDefaults
+  private var connected: Set<String>
+  private var denied: Set<String> = []
+  private var lastTrackSignature: String?
+  private var artworkTask: Task<Void, Never>?
+  private var refreshTask: Task<Void, Never>?
+  private var actionPending = false
+  private var performingSeek = false
+  private var queuedSeek: Double?
+  private var playbackRevision = 0
+
