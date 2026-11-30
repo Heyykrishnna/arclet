@@ -48,3 +48,78 @@ struct AgendaEvent: Identifiable {
   let join: URL?
 }
 
+@MainActor
+@Observable
+final class AgendaController {
+  private let store = EKEventStore()
+  var access = EKEventStore.authorizationStatus(for: .event)
+  var events: [AgendaEvent] = []
+  var todayEvents: [AgendaEvent] = []
+  var date = Calendar.current.startOfDay(for: Date())
+  var loading = false
+  var message: String?
+
+  var authorized: Bool { access == .fullAccess }
+
+  func requestAccess() {
+    guard !loading else { return }
+    loading = true
+    Task {
+      defer { loading = false }
+      do {
+        _ = try await store.requestFullAccessToEvents()
+        refreshAccess()
+      } catch {
+        refreshAccess()
+        message = "Calendar access could not be requested."
+      }
+    }
+  }
+
+  func refreshAccess() {
+    access = EKEventStore.authorizationStatus(for: .event)
+    refresh()
+  }
+
+  func select(_ date: Date) {
+    self.date = Calendar.current.startOfDay(for: date)
+    refresh()
+  }
+
+  func refresh() {
+    guard authorized else {
+      events = []
+      todayEvents = []
+      return
+    }
+    let calendar = Calendar.current
+    let today = calendar.startOfDay(for: Date())
+    events = fetch(for: date, calendar: calendar)
+    todayEvents =
+      calendar.isDate(date, inSameDayAs: today) ? events : fetch(for: today, calendar: calendar)
+  }
+
+  private func fetch(for start: Date, calendar: Calendar) -> [AgendaEvent] {
+    guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+    let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
+    return store.events(matching: predicate).sorted { $0.startDate < $1.startDate }.enumerated().map
+    { index, event in
+      AgendaEvent(
+        id: "\(event.eventIdentifier ?? "event")-\(index)",
+        title: event.title ?? "Untitled event",
+        calendar: event.calendar.title,
+        start: event.startDate, end: event.endDate, allDay: event.isAllDay,
+        join: MeetingLink.find(in: [event.url?.absoluteString, event.location, event.notes])
+      )
+    }
+  }
+
+  func openSettings() {
+    if let url = URL(
+      string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
+    {
+      NSWorkspace.shared.open(url)
+    }
+  }
+}
+
