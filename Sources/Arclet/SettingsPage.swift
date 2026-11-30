@@ -224,3 +224,20 @@ private struct BackgroundColorField: View {
   let report: (String) -> Void
   @ViewState private var hex = ""
 
+  var body: some View {
+    HStack(spacing: 3) {
+      GlassField(title: "Background hex color", icon: "number", text: $hex, submit: apply)
+      GlyphButton(icon: "checkmark", title: "Apply background color", size: 21, action: apply)
+    }
+    .onChange(of: background.color, initial: true) { hex = background.color.hex }
+  }
+
+  private func apply() {
+    guard let color = BackdropRGB(hex: hex) else {
+      report("Enter a six-digit hex color, such as #203540.")
+      return
+    }
+    background.color = color
+    hex = color.hex
+  }
+}
