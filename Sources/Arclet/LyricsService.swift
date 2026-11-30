@@ -250,3 +250,56 @@ final class LyricsController {
     reload()
   }
 
+  func retry() { reload(force: true) }
+
+  func chooseFile() {
+    guard let track, !importing else { return }
+    let dialog = NSOpenPanel()
+    dialog.message = "Choose a timestamped .lrc file for \(track.title)."
+    dialog.allowedContentTypes = [.plainText, .init(filenameExtension: "lrc") ?? .data]
+    FileDialog.show(dialog) { [weak self] response in
+      guard response == .OK, let url = dialog.url else { return }
+      self?.importFile(url, for: track.signature)
+    }
+  }
+
+  private enum ImportError: Error {
+    case size
+    case timestamps
+  }
+
+  private func importFile(_ url: URL, for key: String) {
+    importing = true
+    importError = nil
+    let directory = importedDirectory
+    let destination = importURL(key)
+    Task {
+      defer { importing = false }
+      do {
+        let lines = try await Task.detached(priority: .userInitiated) {
+          let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+          guard (1...500_000).contains(size) else { throw ImportError.size }
+          let data = try Data(contentsOf: url)
+          let raw =
+            String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) ?? ""
+          let lines = Lyrics.parse(raw)
+          guard !lines.isEmpty else { throw ImportError.timestamps }
+          try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+          try Data(raw.utf8).write(to: destination, options: .atomic)
+          return lines
+        }.value
+        guard track?.signature == key else { return }
+        task?.cancel()
+        state = .synced(lines, .imported)
+      } catch  where track?.signature != key {
+        return
+      } catch ImportError.size {
+        importError = "Choose a lyrics file under 500 KB."
+      } catch ImportError.timestamps {
+        importError = "This file has no timestamped LRC lines."
+      } catch {
+        importError = "Arclet could not save the lyrics file."
+      }
+    }
+  }
+
