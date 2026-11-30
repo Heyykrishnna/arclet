@@ -1,0 +1,178 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct ShelfPage: View {
+  let workspace: Workspace
+  let accent: Color
+  @ViewState private var target: FileDropTarget?
+  @Environment(\.notchFeedback) private var feedback
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.notchReducedMotion) private var reducedMotion
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+
+  private var motion: Animation? {
+    reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control)
+  }
+
+  private var storeColor: Color {
+    scheme == .light
+      ? Color(red: 0.09, green: 0.39, blue: 0.30)
+      : Color(red: 0.63, green: 0.90, blue: 0.72)
+  }
+
+  private var convertColor: Color {
+    scheme == .light
+      ? Color(red: 0.09, green: 0.34, blue: 0.55)
+      : Color(red: 0.63, green: 0.80, blue: 1)
+  }
+
+  var body: some View {
+    HStack(spacing: 9) {
+      Card(tint: accent) {
+        VStack(alignment: .leading, spacing: 7) {
+          HStack {
+            Text(target == .store ? "Release to store" : "Store")
+              .font(.system(size: 13, weight: .semibold)).foregroundStyle(storeColor)
+            Spacer()
+            GlyphButton(icon: "plus", title: "Add files", color: accent) { workspace.chooseFiles() }
+          }
+          if workspace.files.isEmpty {
+            EmptyPane(
+              icon: "tray.and.arrow.down", title: "Drop files or folders",
+              detail: "Keep them on the shelf for later.")
+            ActionButton(title: "Browse files", icon: "folder") { workspace.chooseFiles() }
+              .frame(maxWidth: .infinity)
+          } else {
+            ScrollView {
+              VStack(spacing: 4) {
+                ForEach(workspace.files) { item in
+                  fileRow(item).transition(.opacity)
+                }
+              }
+            }
+          }
+        }
+        .animation(motion, value: workspace.files.map(\.id))
+      }
+      .modifier(dropZone(.store, color: storeColor))
+      Card {
+        VStack(alignment: .leading, spacing: 9) {
+          Text(target == .convert ? "Release to convert" : "Convert")
+            .font(.system(size: 13, weight: .semibold)).foregroundStyle(convertColor)
+          converter
+        }
+      }
+      .modifier(dropZone(.convert, color: convertColor))
+    }
+    .animation(
+      reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control), value: target
+    )
+    .onChange(of: target) { _, target in
+      if target != nil { feedback(.dropTarget) }
+    }
+  }
+
+  private func dropZone(_ destination: FileDropTarget, color: Color) -> ShelfDropZone {
+    ShelfDropZone(destination: destination, activeTarget: $target, color: color) { providers in
+      FileDrop.accept(providers) { urls in
+        workspace.receiveFiles(urls, at: destination)
+        if !urls.isEmpty { feedback(.selection) }
+      }
+    }
+  }
+
+  private func fileRow(_ item: ShelfItem) -> some View {
+    let url = item.url
+    let exists = FileManager.default.fileExists(atPath: url.path)
+    return HStack(spacing: 5) {
+      Button {
+        if !NSWorkspace.shared.open(url) { workspace.announce("This item is unavailable.") }
+      } label: {
+        HStack(spacing: 7) {
+          Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
+            .frame(width: 20, height: 20).accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 2) {
+            Text(url.lastPathComponent).font(.system(size: 11, weight: .medium)).lineLimit(1)
+            if !exists { Text("Unavailable").font(.system(size: 9)).foregroundStyle(Ink.secondary) }
+          }
+          Spacer(minLength: 1)
+        }
+        .frame(height: 29).contentShape(Rectangle())
+      }.buttonStyle(.plain).disabled(!exists)
+        .onDrag {
+          guard let provider = NSItemProvider(contentsOf: url) else {
+            return NSItemProvider(object: url as NSURL)
+          }
+          provider.registerObject(url as NSURL, visibility: .all)
+          return provider
+        }
+      GlassMenu(
+        title: "Actions for \(url.lastPathComponent)", icon: "ellipsis",
+        choices: [
+          GlassChoice(title: "Show in Finder", icon: "folder", disabled: !exists) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+          },
+          GlassChoice(title: "AirDrop", icon: "airplayaudio", disabled: !exists) { airDrop(url) },
+          GlassChoice(
+            title: "Convert…", icon: "arrow.left.arrow.right",
+            disabled: !exists || OutputFormat.available(for: url).isEmpty
+          ) {
+            workspace.converter.select(url)
+          },
+          GlassChoice(title: "Remove from shelf", icon: "xmark", destructive: true) {
+            workspace.removeFile(item.id)
+          },
+        ]
+      )
+    }.padding(.horizontal, 5)
+      .background(Color.white.opacity(0.043), in: RoundedRectangle(cornerRadius: 7))
+  }
+
+  private var converter: some View {
+    VStack(alignment: .leading, spacing: 7) {
+      let conversion = workspace.converter
+      if let source = conversion.source {
+        Text(source.lastPathComponent).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+        let formats = OutputFormat.available(for: source)
+        if conversion.running {
+          ProgressView().controlSize(.small)
+          ActionButton(title: "Cancel") { conversion.cancel() }
+        } else if !formats.isEmpty {
+          Text("Save as").font(.system(size: 10)).foregroundStyle(Ink.secondary)
+          HStack(spacing: 5) {
+            ForEach(formats) { format in
+              ActionButton(title: format.rawValue) { conversion.start(format) }
+            }
+          }
+        }
+        if let result = conversion.result {
+          ActionButton(title: "Show converted file", icon: "checkmark.circle", tint: accent) {
+            NSWorkspace.shared.activateFileViewerSelecting([result])
+          }
+        }
+        if let message = conversion.message {
+          Text(message).font(.system(size: 10)).foregroundStyle(Ink.secondary).lineLimit(3)
+        }
+        Spacer(minLength: 0)
+      } else {
+        EmptyPane(
+          icon: "arrow.left.arrow.right", title: "Drop one file to convert",
+          detail: "Choose an output format after dropping.")
+      }
+      ActionButton(title: "Choose file", icon: "doc.badge.plus") { conversion.choose() }
+        .disabled(conversion.running)
+    }
+    .animation(motion, value: workspace.converter.source)
+  }
+
+  private func airDrop(_ url: URL) {
+    guard let service = NSSharingService(named: .sendViaAirDrop),
+      service.canPerform(withItems: [url])
+    else {
+      workspace.announce("AirDrop is unavailable for this item.")
+      return
+    }
+    service.perform(withItems: [url])
+  }
+}
+
