@@ -255,3 +255,60 @@ final class OverlayController {
     if !workspace.expanded { open(pinned: false) }
   }
 
+  private func pointerMoved(isDragging: Bool = false) {
+    guard let panel, let geometry else { return }
+    let cursor = NSEvent.mouseLocation
+    let chip = panelFrames(on: geometry).compact
+    let insideChip = chip.insetBy(dx: -2, dy: -3).intersection(geometry.screen).contains(cursor)
+    if isDragging, insideChip, !workspace.expanded || workspace.tab != .shelf,
+      FileDrop.acceptsActiveDrag()
+    {
+      revealFileTargets()
+      return
+    }
+    if !workspace.expanded {
+      if hover.shouldOpen(
+        insideChip: insideChip,
+        insideRearmArea: chip.insetBy(dx: -7, dy: -4).contains(cursor),
+        hoverEnabled: workspace.trigger == .hover
+      ) {
+        open(pinned: false)
+      }
+    } else if hover.shouldClose(
+      insidePanel: panel.frame.insetBy(dx: -18, dy: -22).contains(cursor),
+      heldOpen: workspace.pinned || workspace.popoverOpen || FileDialog.isPresented
+        || workspace.background.importing || panel.isKeyWindow,
+      at: ProcessInfo.processInfo.systemUptime
+    ) {
+      close(hoverInitiated: true)
+    }
+  }
+
+  private func startMonitoringPointer() {
+    let pointerEvents: NSEvent.EventTypeMask = [
+      .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+    ]
+    globalPointerEvents = NSEvent.addGlobalMonitorForEvents(matching: pointerEvents) {
+      [weak self] event in
+      let isDragging = event.type != .mouseMoved
+      MainActor.assumeIsolated { self?.pointerMoved(isDragging: isDragging) }
+    }
+    localEvents = NSEvent.addLocalMonitorForEvents(matching: pointerEvents.union(.keyDown)) {
+      [weak self] event in
+      if event.type != .keyDown {
+        let isDragging = event.type != .mouseMoved
+        MainActor.assumeIsolated { self?.pointerMoved(isDragging: isDragging) }
+        return event
+      }
+      guard event.keyCode == 53 else { return event }
+      let consumed = MainActor.assumeIsolated {
+        guard let self, self.workspace.expanded, !self.workspace.popoverOpen,
+          self.panel?.isKeyWindow == true
+        else { return false }
+        self.close()
+        return true
+      }
+      return consumed ? nil : event
+    }
+  }
+
