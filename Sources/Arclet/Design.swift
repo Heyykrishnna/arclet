@@ -138,3 +138,97 @@ struct Card<Content: View>: View {
   }
 }
 
+struct GlyphButton: View {
+  let icon: String
+  let title: String
+  var color = Ink.secondary
+  var size: CGFloat = 27
+  let action: () -> Void
+  @Environment(\.notchFeedback) private var feedback
+
+  var body: some View {
+    Button {
+      action()
+      feedback(.control)
+    } label: {
+      Image(systemName: icon)
+        .font(.system(size: min(size * 0.48, 17), weight: .semibold))
+        .frame(width: size, height: size)
+        .foregroundStyle(color)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(SurfaceButton())
+    .accessibilityLabel(title)
+    .help(title)
+  }
+}
+
+struct SurfaceButton: ButtonStyle {
+  var selected = false
+  var accent = Color.white
+  var radius: CGFloat = 8
+
+  func makeBody(configuration: Configuration) -> some View {
+    SurfaceButtonBody(
+      configuration: configuration, selected: selected, accent: accent, radius: radius)
+  }
+
+  private struct SurfaceButtonBody: View {
+    let configuration: ButtonStyle.Configuration
+    let selected: Bool
+    let accent: Color
+    let radius: CGFloat
+    @ViewState private var hover = false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+    @Environment(\.notchReducedMotion) private var reducedMotion
+
+    private var pressed: Bool { enabled && configuration.isPressed }
+    private var filled: Double { pressed ? 0.20 : selected ? 0.14 : hover && enabled ? 0.083 : 0 }
+
+    var body: some View {
+      let motionAllowed = !reducedMotion && !systemReducedMotion
+      configuration.label
+        .background {
+          RoundedRectangle(cornerRadius: radius)
+            .fill(accent.opacity(filled))
+            .strokeBorder(accent.opacity(selected || pressed ? 0.15 : 0))
+            .animation(motionAllowed ? .easeOut(duration: 0.13) : nil, value: filled)
+        }
+        .scaleEffect(pressed && motionAllowed ? 0.975 : 1)
+        .opacity(enabled ? 1 : 0.45)
+        .animation(motionAllowed ? .spring(NotchMotion.control) : nil, value: pressed)
+        .onHover { hover = $0 }
+    }
+  }
+}
+
+struct ActionButton: View {
+  let title: String
+  var icon: String? = nil
+  var tint: Color? = nil
+  let action: () -> Void
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.notchFeedback) private var feedback
+
+  var body: some View {
+    Button {
+      feedback(.control)
+      action()
+    } label: {
+      HStack(spacing: 6) {
+        if let icon { Image(systemName: icon).font(.system(size: 11, weight: .semibold)) }
+        Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+      }
+      .padding(.horizontal, 11)
+      .frame(height: 28)
+      .foregroundStyle(tint == nil || scheme == .light ? Ink.text : Color(white: 0.09))
+      .background {
+        if let tint, scheme == .dark { Capsule().fill(tint) }
+      }
+      .liquidFinish(in: Capsule(), tint: scheme == .light ? tint?.opacity(0.26) : nil)
+    }
+    .buttonStyle(SurfaceButton(accent: tint ?? Ink.text, radius: 14))
+  }
+}
+
