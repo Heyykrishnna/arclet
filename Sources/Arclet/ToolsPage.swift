@@ -177,3 +177,23 @@ struct EditorBox: View {
     ZStack(alignment: .topLeading) {
       if snapshot {
         Text(text).font(.system(size: 13)).foregroundStyle(Ink.text)
+          .padding(.leading, 11).padding(.top, 8)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .clipped()
+      } else {
+        TextEditor(text: $text)
+          .font(.system(size: 13)).scrollContentBackground(.hidden)
+          .padding(6).accessibilityLabel(label)
+          .focused($focused)
+          .onChange(of: focused) { if focused { requestKeyboard() } }
+      }
+      if text.isEmpty {
+        Text(placeholder).font(.system(size: 13)).foregroundStyle(Ink.secondary)
+          .padding(.leading, 11).padding(.top, 8)
+          .allowsHitTesting(false).accessibilityHidden(true)
+      }
+    }
+    .background(Ink.field, in: RoundedRectangle(cornerRadius: 8))
+    .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.line).allowsHitTesting(false) }
+  }
+}
