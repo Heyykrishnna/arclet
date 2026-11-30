@@ -182,3 +182,7 @@ private struct ShelfDropZone: ViewModifier {
   let color: Color
   let receive: ([NSItemProvider]) -> Bool
 
+  private var targeted: Bool { activeTarget == destination }
+
+  func body(content: Content) -> some View {
+    content
