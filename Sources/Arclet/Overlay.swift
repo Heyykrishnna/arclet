@@ -312,3 +312,78 @@ final class OverlayController {
     }
   }
 
+  private func updateDisplay() {
+    guard let panel else { return }
+    let screens = NSScreen.screens
+    workspace.screenChoices = screens.map { .init(id: Self.displayID($0), name: $0.localizedName) }
+    let preferred = screens.first { $0.safeAreaInsets.top > 0 } ?? screens.first
+    let screen = screens.first { Self.displayID($0) == workspace.displayID } ?? preferred
+    lastDisplayID = workspace.displayID
+    lastDensity = workspace.density
+    lastOffset = workspace.horizontalOffset
+    guard let screen else {
+      geometry = nil
+      panel.orderOut(nil)
+      return
+    }
+    let dimensions = NotchGeometry(
+      screen: screen.frame, left: screen.auxiliaryTopLeftArea,
+      right: screen.auxiliaryTopRightArea, safeTop: screen.safeAreaInsets.top)
+    geometry = dimensions
+    layout.update(dimensions, density: workspace.density)
+    applyFrame(expanded: workspace.expanded || pendingCollapse != nil)
+    panel.orderFrontRegardless()
+  }
+
+  private func applyFrame(expanded: Bool, display: Bool = true) {
+    guard let panel, let geometry else { return }
+    let frames = panelFrames(on: geometry)
+    let frame = expanded ? frames.expanded : frames.compact
+    if panel.frame != frame { panel.setFrame(frame, display: display) }
+  }
+
+  private func panelFrames(on geometry: NotchGeometry) -> (compact: CGRect, expanded: CGRect) {
+    geometry.alignedFrames(
+      compact: CGSize(width: layout.compactWidth, height: layout.compactHeight),
+      expanded: CGSize(width: layout.width, height: layout.height),
+      offset: geometry.cutoutWidth == nil ? lastOffset : 0
+    )
+  }
+
+  private static func displayID(_ screen: NSScreen) -> Int {
+    screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? Int ?? 0
+  }
+
+  private func repeating(_ interval: Double, action: @MainActor @escaping () -> Void) -> Timer {
+    let timer = Timer(timeInterval: interval, repeats: true) { _ in
+      MainActor.assumeIsolated { action() }
+    }
+    timer.tolerance = interval * 0.12
+    RunLoop.main.add(timer, forMode: .common)
+    return timer
+  }
+
+  private func registerShortcut() {
+    var event = EventTypeSpec(
+      eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+    let context = Unmanaged.passUnretained(self).toOpaque()
+    let result = InstallEventHandler(
+      GetApplicationEventTarget(),
+      { _, _, pointer in
+        guard let pointer else { return OSStatus(eventNotHandledErr) }
+        MainActor.assumeIsolated {
+          Unmanaged<OverlayController>.fromOpaque(pointer).takeUnretainedValue().toggle()
+        }
+        return noErr
+      }, 1, &event, context, &eventHandler)
+    if result == noErr {
+      let key = EventHotKeyID(signature: 0x4152_434C, id: 1)
+      let status = RegisterEventHotKey(
+        UInt32(kVK_Space), UInt32(optionKey | shiftKey),
+        key, GetApplicationEventTarget(), 0, &hotKey)
+      workspace.keyboardAvailable = status == noErr
+    } else {
+      workspace.keyboardAvailable = false
+    }
+  }
+}
