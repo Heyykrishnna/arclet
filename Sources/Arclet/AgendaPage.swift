@@ -34,3 +34,44 @@ struct AgendaPage: View {
     }
   }
 
+  private var month: some View {
+    let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
+    let first = calendar.dateInterval(of: .month, for: agenda.date)?.start ?? agenda.date
+    let leading = (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
+    let days = calendar.range(of: .day, in: .month, for: first)?.count ?? 0
+    let symbols = calendar.veryShortStandaloneWeekdaySymbols
+    return LazyVGrid(columns: columns, spacing: 2) {
+      ForEach(0..<7, id: \.self) { index in
+        Text(symbols[(index + calendar.firstWeekday - 1) % 7])
+          .font(.system(size: 9, weight: .semibold)).foregroundStyle(Ink.secondary)
+          .frame(height: 11)
+          .accessibilityHidden(true)
+      }
+      ForEach(0..<leading + days, id: \.self) { index in
+        if index < leading {
+          Color.clear.frame(height: 18).accessibilityHidden(true)
+        } else if let date = calendar.date(byAdding: .day, value: index - leading, to: first) {
+          dayButton(date, number: index - leading + 1)
+        }
+      }
+    }
+  }
+
+  private func dayButton(_ date: Date, number: Int) -> some View {
+    let selected = calendar.isDate(date, inSameDayAs: agenda.date)
+    let today = calendar.isDateInToday(date)
+    return Button {
+      agenda.select(date)
+    } label: {
+      Text("\(number)").font(
+        .system(size: 11, weight: selected || today ? .semibold : .medium, design: .monospaced)
+      )
+      .frame(maxWidth: .infinity).frame(height: 18)
+      .foregroundStyle(selected ? Color.black : today ? accent : Ink.text)
+      .background(selected ? accent : .clear, in: RoundedRectangle(cornerRadius: 5))
+    }
+    .buttonStyle(SurfaceButton(radius: 5))
+    .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+
