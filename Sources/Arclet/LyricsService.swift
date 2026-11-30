@@ -303,3 +303,76 @@ final class LyricsController {
     }
   }
 
+  private func reload(force: Bool = false) {
+    task?.cancel()
+    guard let track else {
+      state = .idle
+      return
+    }
+    let key = track.signature
+    if let raw = try? String(contentsOf: importURL(key), encoding: .utf8) {
+      let lines = Lyrics.parse(raw)
+      if !lines.isEmpty {
+        state = .synced(lines, .imported)
+        return
+      }
+    }
+    let lyricsTrack = LyricsTrack(track)
+    if !force && automatic, let stored = cache[key] {
+      state = stored
+      return
+    }
+    let useCatalog = (automatic || force) && lyricsTrack.canLookUp
+    guard useCatalog || localLyrics != nil else {
+      state = .unavailable
+      return
+    }
+    state = .loading
+    let local = localLyrics
+    task = Task { [weak self] in
+      guard let self else { return }
+      var result: LyricsState = .unavailable
+      if useCatalog {
+        do {
+          result = try await catalog.lookup(lyricsTrack)
+        } catch {
+          guard !Task.isCancelled else { return }
+          result = .offline
+        }
+      }
+      if result == .unavailable || result == .offline, let raw = await local?() {
+        let lines = Lyrics.parse(raw)
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !lines.isEmpty {
+          result = .synced(lines, .player)
+        } else if !text.isEmpty {
+          result = .plain(text, .player)
+        }
+      }
+      guard !Task.isCancelled, self.track?.signature == key else { return }
+      state = result
+      switch result {
+      case .synced, .plain, .instrumental:
+        if useCatalog { remember(result, key: key) }
+      default:
+        break
+      }
+    }
+  }
+
+  private func remember(_ state: LyricsState, key: String) {
+    cache[key] = state
+    cacheOrder.removeAll { $0 == key }
+    cacheOrder.append(key)
+    if cacheOrder.count > 30 { cache.removeValue(forKey: cacheOrder.removeFirst()) }
+  }
+
+  private var importedDirectory: URL {
+    URL.applicationSupportDirectory.appendingPathComponent("Arclet/Lyrics", isDirectory: true)
+  }
+
+  private func importURL(_ key: String) -> URL {
+    let name = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+    return importedDirectory.appendingPathComponent(name + ".lrc")
+  }
+}
