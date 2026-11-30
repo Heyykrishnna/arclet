@@ -57,3 +57,78 @@ func backgroundDefaultsToBlackAndPersistsTheSelectedColor() throws {
   #expect(BackdropPreferences(defaults: defaults).style == .black)
 }
 
+@Test @MainActor
+func backgroundPhotoImportIsPersistentAndARejectedImagePreservesThePreviousPhoto() async throws {
+  let suite = "arclet-background-photo-\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+    suite, isDirectory: true)
+  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent()
+  let source = project.appendingPathComponent("Resources/Coastal.jpg")
+  let preferences = BackdropPreferences(defaults: defaults, directory: directory)
+
+  try await preferences.importPhoto(from: source)
+  #expect(preferences.style == .photo)
+  #expect(preferences.photo != nil)
+
+  let imported = directory.appendingPathComponent("Background.jpg")
+  let original = try Data(contentsOf: imported)
+  let invalid = directory.appendingPathComponent("invalid.png")
+  try Data("Invalid image".utf8).write(to: invalid)
+  await #expect(throws: BackdropImage.ImportError.decode) {
+    try await preferences.importPhoto(from: invalid)
+  }
+  #expect(try Data(contentsOf: imported) == original)
+
+  let restored = BackdropPreferences(defaults: defaults, directory: directory)
+  #expect(restored.style == .photo)
+  #expect(restored.photo != nil)
+  #expect(restored.appearance == preferences.appearance)
+  try FileManager.default.removeItem(at: imported)
+  #expect(BackdropPreferences(defaults: defaults, directory: directory).style == .black)
+}
+
+@Test @MainActor
+func dropsOnlyAffectTheirSelectedDestination() throws {
+  let suite = "arclet-drop-tests-\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+    "arclet-drop-\(UUID())")
+  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let content = directory.appendingPathComponent("readme.txt")
+  try Data("Conversion fixture".utf8).write(to: content)
+
+  workspace.receiveFiles([content], at: .convert)
+  #expect(workspace.converter.source == content)
+  #expect(workspace.files.isEmpty)
+  workspace.receiveFiles([directory], at: .store)
+  #expect(workspace.files.count == 1)
+  #expect(workspace.converter.source == content)
+  workspace.receiveFiles([directory], at: .convert)
+  #expect(workspace.converter.source == content)
+  #expect(workspace.files.count == 1)
+  #expect(workspace.notification?.contains("cannot be converted") == true)
+  workspace.receiveFiles([content, content], at: .convert)
+  #expect(workspace.notification == "Drop one file at a time to convert it.")
+}
+
+@Test @MainActor
+func fileDropReadsARealNativeFileProvider() async throws {
+  let input = URL(fileURLWithPath: "/tmp/arclet-file-provider-fixture.txt")
+  let provider = NSItemProvider(object: input as NSURL)
+  let urls = await withCheckedContinuation { continuation in
+    let accepted = FileDrop.accept([provider]) { urls in
+      continuation.resume(returning: urls)
+    }
+    if !accepted { continuation.resume(returning: []) }
+  }
+  #expect(urls == [input])
+}
+
