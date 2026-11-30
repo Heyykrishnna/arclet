@@ -44,3 +44,52 @@ ctx.setLineWidth(3)
 ctx.addPath(shell)
 ctx.strokePath()
 
+let path = CGMutablePath()
+path.move(to: CGPoint(x: 260, y: 383))
+path.addQuadCurve(to: CGPoint(x: 407, y: 607), control: CGPoint(x: 339, y: 607))
+path.addQuadCurve(to: CGPoint(x: 585, y: 483), control: CGPoint(x: 480, y: 607))
+path.addQuadCurve(to: CGPoint(x: 758, y: 631), control: CGPoint(x: 654, y: 483))
+ctx.setLineWidth(47)
+ctx.setLineCap(.round)
+ctx.setLineJoin(.round)
+ctx.setShadow(offset: .zero, blur: 38, color: ink(0.73, 0.80, 0.91, 0.38))
+ctx.setStrokeColor(ink(0.89, 0.92, 0.97))
+ctx.addPath(path)
+ctx.strokePath()
+
+guard let image = ctx.makeImage() else { fatalError("Cannot make icon image") }
+let representations = [
+  ("icp4", 16), ("icp5", 32), ("icp6", 64), ("ic07", 128), ("ic08", 256),
+  ("ic09", 512), ("ic10", 1024),
+]
+var container = Data()
+
+func appendLength(_ length: Int, to data: inout Data) {
+  var value = UInt32(length).bigEndian
+  withUnsafeBytes(of: &value) { data.append(contentsOf: $0) }
+}
+
+for (type, pixels) in representations {
+  guard
+    let canvas = CGContext(
+      data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
+      space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )
+  else { fatalError("Cannot resize icon") }
+  canvas.interpolationQuality = .high
+  canvas.draw(image, in: CGRect(x: 0, y: 0, width: pixels, height: pixels))
+  let png = NSMutableData()
+  guard let icon = canvas.makeImage(),
+    let target = CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil)
+  else { fatalError("Cannot write icon") }
+  CGImageDestinationAddImage(target, icon, nil)
+  guard CGImageDestinationFinalize(target) else { fatalError("Cannot encode icon") }
+  container.append(contentsOf: type.utf8)
+  appendLength(png.length + 8, to: &container)
+  container.append(png as Data)
+}
+
+var icon = Data("icns".utf8)
+appendLength(container.count + 8, to: &icon)
+icon.append(container)
+try icon.write(to: destination, options: .atomic)
