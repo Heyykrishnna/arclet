@@ -244,3 +244,90 @@ final class MediaController {
     }
   }
 
+  func refresh() {
+    guard refreshTask == nil, !actionPending else { return }
+    let runningIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+    let running = Player.allCases.filter { runningIDs.contains($0.id) }
+    if runningPlayers != running { runningPlayers = running }
+    let sources = running.filter { isConnected($0) && !denied.contains($0.id) }
+    guard !sources.isEmpty else {
+      update(nil)
+      return
+    }
+
+    let revision = playbackRevision
+    refreshTask = Task { [weak self] in
+      guard let self else { return }
+      defer {
+        refreshTask = nil
+        if revision != playbackRevision, !actionPending { refresh() }
+      }
+      var tracks: [Track] = []
+      for player in sources {
+        do {
+          if let track = try await scripts.metadata(player) { tracks.append(track) }
+        } catch {
+          if let failure = error as? ScriptFailure, failure.permissionDenied {
+            denied.insert(player.id)
+            message =
+              "Allow \(player.rawValue) in System Settings → Privacy & Security → Automation."
+          } else if chosenPlayer == player {
+            message = "Arclet could not read \(player.rawValue) playback."
+          }
+        }
+      }
+      guard revision == playbackRevision else { return }
+      let selected =
+        tracks.first { $0.player == chosenPlayer && $0.playing }
+        ?? tracks.first(where: \.playing) ?? tracks.first { $0.player == chosenPlayer }
+        ?? tracks.first
+      if let selected, denied.isEmpty {
+        message = nil
+        update(selected)
+      } else {
+        update(selected)
+      }
+    }
+  }
+
+  func action(_ action: MediaAction) {
+    guard let current = track else { return }
+    let command: MediaAction
+    if case .seek(let position) = action {
+      if actionPending && !performingSeek { return }
+      let updated = current.seeking(to: position, at: Date())
+      track = updated
+      if actionPending {
+        queuedSeek = updated.position
+        return
+      }
+      command = .seek(updated.position)
+      performingSeek = true
+    } else {
+      guard !actionPending else { return }
+      command = action
+    }
+
+    playbackRevision += 1
+    actionPending = true
+    Task { [weak self] in
+      guard let self else { return }
+      defer {
+        actionPending = false
+        performingSeek = false
+        queuedSeek = nil
+        refresh()
+      }
+      var next: MediaAction? = command
+      while let currentCommand = next {
+        do {
+          try await scripts.perform(currentCommand, on: current.player)
+        } catch {
+          message = "The playback command could not be sent to \(current.player.rawValue)."
+        }
+        next = queuedSeek.map(MediaAction.seek)
+        queuedSeek = nil
+      }
+    }
+  }
+
