@@ -62,3 +62,74 @@ final class NotchPanel: NSPanel {
   }
 }
 
+@MainActor
+final class OverlayController {
+  let workspace: Workspace
+  let layout = PanelLayout()
+  private var geometry: NotchGeometry?
+  private let haptics = NotchHaptics()
+  private var pendingOpen: UUID?
+  private var pendingCollapse: UUID?
+  private var hover = NotchHover()
+  private var cursorTimer: Timer?
+  private var refreshTimer: Timer?
+  private var appTimer: Timer?
+  private var localEvents: Any?
+  private var globalPointerEvents: Any?
+  private var eventHandler: EventHandlerRef?
+  private var hotKey: EventHotKeyRef?
+  private var panel: NotchPanel?
+  private var displayObservers: [NSObjectProtocol] = []
+  private var waveRequested = false
+  private var lastDisplayID = 0
+  private var lastOffset = 0.0
+  private var lastDensity: PanelDensity = .standard
+
+  init(workspace: Workspace) {
+    self.workspace = workspace
+    let hosting = NSHostingView(
+      rootView: OverlayView(
+        workspace: workspace, layout: layout,
+        chipAction: { [weak self] in self?.open(pinned: true, focus: true) },
+        close: { [weak self] in self?.close() },
+        pin: { [weak self] in self?.togglePin() },
+        feedback: { [weak self] in self?.sendFeedback($0) },
+        revealFileTargets: { [weak self] in self?.revealFileTargets() },
+        requestKeyboard: { [weak self] in self?.requestKeyboard() }
+      ))
+    hosting.sizingOptions = []
+    panel = NotchPanel(view: hosting)
+  }
+
+  func start() {
+    updateDisplay()
+    workspace.refresh()
+    workspace.audio.start()
+    registerShortcut()
+    let center = NotificationCenter.default
+    displayObservers.append(
+      center.addObserver(
+        forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+      ) { [weak self] _ in Task { @MainActor in self?.updateDisplay() } })
+    displayObservers.append(
+      center.addObserver(
+        forName: .EKEventStoreChanged, object: nil, queue: .main
+      ) { [weak self] _ in Task { @MainActor in self?.workspace.agenda.refreshAccess() } })
+    startMonitoringPointer()
+    cursorTimer = repeating(1.0 / 30) { [weak self] in self?.pollPointer() }
+    appTimer = repeating(0.5) { [weak self] in
+      guard let self else { return }
+      workspace.tick()
+      updateWave()
+    }
+    refreshTimer = repeating(3) { [weak self] in
+      guard let self else { return }
+      if pendingOpen == nil, pendingCollapse == nil,
+        workspace.expanded || workspace.showLive && workspace.media.hasConnection
+      {
+        workspace.media.refresh()
+      }
+      if workspace.expanded, pendingOpen == nil { workspace.battery = BatteryStatus.current() }
+    }
+  }
+
