@@ -36,3 +36,48 @@ struct AlbumTheme: Equatable, Sendable {
   }
 }
 
+extension BackdropRGB {
+  fileprivate var colorStrength: Double { max(red, green, blue) - min(red, green, blue) }
+
+  fileprivate static func average(_ colors: ArraySlice<BackdropRGB>) -> BackdropRGB {
+    let count = Double(colors.count)
+    return BackdropRGB(
+      red: colors.reduce(0) { $0 + $1.red } / count,
+      green: colors.reduce(0) { $0 + $1.green } / count,
+      blue: colors.reduce(0) { $0 + $1.blue } / count)
+  }
+
+  fileprivate func lifted(by amount: Double) -> BackdropRGB {
+    BackdropRGB(
+      red: red + (1 - red) * amount, green: green + (1 - green) * amount,
+      blue: blue + (1 - blue) * amount)
+  }
+
+  fileprivate func distance(to other: BackdropRGB) -> Double {
+    abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue)
+  }
+}
+
+struct AlbumHalo: View {
+  let theme: AlbumTheme
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let primary = theme.primary.color
+    let secondary = theme.secondary.color
+    RoundedRectangle(cornerRadius: 16)
+      .fill(
+        RadialGradient(
+          colors: [primary.opacity(scheme == .light ? 0.38 : 0.30), .clear],
+          center: UnitPoint(x: 0.18, y: 0.68), startRadius: 9, endRadius: 190)
+      )
+      .overlay {
+        RoundedRectangle(cornerRadius: 16).fill(
+          LinearGradient(
+            colors: [.clear, secondary.opacity(scheme == .light ? 0.16 : 0.075)],
+            startPoint: .leading, endPoint: .bottomTrailing))
+      }
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+}
