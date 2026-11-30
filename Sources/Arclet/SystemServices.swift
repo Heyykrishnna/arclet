@@ -123,3 +123,8 @@ final class AgendaController {
   }
 }
 
+struct AudioOutput: Identifiable, Equatable {
+  let id: AudioDeviceID
+  let name: String
+}
+
