@@ -131,3 +131,60 @@ struct FocusPage: View {
       }
   }
 
+  private var taskPanel: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if !workspace.tasks.isEmpty {
+        Text("\(workspace.tasks.filter(\.done).count)/\(workspace.tasks.count) done")
+          .font(.system(size: 10, design: .monospaced)).foregroundStyle(Ink.secondary)
+          .frame(maxWidth: .infinity, alignment: .trailing)
+      }
+      if workspace.tasks.isEmpty {
+        EmptyPane(
+          icon: "checklist", title: "Plan your session", detail: "Add a task to get started.")
+      } else {
+        ScrollView {
+          VStack(spacing: 3) {
+            ForEach(workspace.tasks) { item in
+              HStack(spacing: 5) {
+                Button {
+                  workspace.toggleTask(item.id)
+                } label: {
+                  HStack(spacing: 7) {
+                    Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+                      .foregroundStyle(item.done ? accent : Ink.secondary)
+                    Text(item.title).strikethrough(item.done).lineLimit(1)
+                      .foregroundStyle(item.done ? Ink.secondary : Ink.text)
+                    Spacer(minLength: 2)
+                  }.font(.system(size: 12)).frame(height: 24)
+                }.buttonStyle(.plain)
+                  .accessibilityLabel(item.title)
+                  .accessibilityValue(item.done ? "Complete" : "Incomplete")
+                GlyphButton(icon: "xmark", title: "Remove \(item.title)", size: 21) {
+                  workspace.removeTask(item.id)
+                }
+              }
+            }
+          }
+        }
+      }
+      HStack(spacing: 6) {
+        GlassField(title: "New task", icon: "checkmark.circle", text: $task, submit: addTask)
+        GlyphButton(icon: "plus", title: "Add task", color: accent, size: 24, action: addTask)
+          .disabled(task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
+    }
+  }
+
+  private func stepTimer(by seconds: Int) {
+    let current = workspace.timer.seconds(at: Date())
+    let adjusted = TimerAdjustment.seconds(from: current, adding: seconds)
+    guard adjusted != current else { return }
+    workspace.adjustTimer(remaining: adjusted)
+    feedback(.timerStep)
+  }
+
+  private func addTask() {
+    workspace.addTask(task)
+    task = ""
+  }
+}
