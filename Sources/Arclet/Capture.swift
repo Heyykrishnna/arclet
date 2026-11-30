@@ -171,3 +171,52 @@ final class SpeechController {
     }
   }
 
+  func stop() {
+    token = UUID()
+    listening = false
+    loading = false
+    if engine.isRunning { engine.stop() }
+    if tapInstalled {
+      engine.inputNode.removeTap(onBus: 0)
+      tapInstalled = false
+    }
+    request?.endAudio()
+    recognitionTask?.cancel()
+    recognitionTask = nil
+    request = nil
+    recognizer = nil
+  }
+
+  private func begin(recognizer: SFSpeechRecognizer, token: UUID, context: [String]) throws {
+    let input = engine.inputNode
+    let format = input.outputFormat(forBus: 0)
+    guard format.sampleRate > 0, format.channelCount > 0 else {
+      throw CocoaError(.featureUnsupported)
+    }
+    self.recognizer = recognizer
+    let request = SFSpeechAudioBufferRecognitionRequest()
+    request.requiresOnDeviceRecognition = true
+    request.shouldReportPartialResults = true
+    request.contextualStrings = Array(context.prefix(25))
+    self.request = request
+    input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+      request.append(buffer)
+    }
+    tapInstalled = true
+    engine.prepare()
+    try engine.start()
+    recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
+      let text = result?.bestTranscription.formattedString
+      let ended = result?.isFinal == true
+      let failed = error != nil
+      Task { @MainActor in
+        guard let self, self.token == token else { return }
+        if let text { self.transcript = text }
+        if ended || failed {
+          self.stop()
+          if failed { self.message = "Voice tracking stopped. Press Voice follow to resume." }
+        }
+      }
+    }
+  }
+}
