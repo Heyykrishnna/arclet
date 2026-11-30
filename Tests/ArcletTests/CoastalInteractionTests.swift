@@ -132,3 +132,71 @@ func fileDropReadsARealNativeFileProvider() async throws {
   #expect(urls == [input])
 }
 
+@Test
+func backgroundHexColorsAcceptOnlySixHexDigits() throws {
+  let color = try #require(BackdropRGB(hex: "  #1a2B3C "))
+  #expect(color.hex == "#1A2B3C")
+  #expect(BackdropRGB(hex: "FFFFFF")?.hex == "#FFFFFF")
+  #expect(BackdropRGB(hex: "+00000") == nil)
+  #expect(BackdropRGB(hex: "#123") == nil)
+  #expect(BackdropRGB(hex: "#XX1122") == nil)
+}
+
+@Test
+func timerRulerSnapsAndAdjustsAnActiveDeadlineWithoutPausing() {
+  let date = Date(timeIntervalSince1970: 80)
+  var timer = TimerState()
+  timer.reset(mode: .shortBreak, minutes: 5)
+  timer.start(at: date)
+  let now = date.addingTimeInterval(20)
+  let seconds = TimerAdjustment.seconds(from: timer.seconds(at: now), by: 8)
+  #expect(seconds == 310)
+  timer.adjust(remaining: seconds, at: now)
+  #expect(timer.deadline == now.addingTimeInterval(310))
+  #expect(timer.seconds(at: now) == 310)
+  #expect(timer.total == 310)
+  timer.pause(at: now)
+  timer.adjust(remaining: 0, at: now)
+  #expect(timer.deadline == nil)
+  #expect(timer.remaining == 1)
+  #expect(TimerAdjustment.seconds(from: 10_790, by: 120) == 10_800)
+}
+
+@Test
+func timerScrubSignalsOnlyChangedStepsInEitherDirection() {
+  var scrub = TimerScrub(seconds: 60)
+  let reportedChanges = [1, 4, 5, -4, 0].map { scrub.update(translation: CGFloat($0)) }
+  #expect(reportedChanges == [false, true, false, true, true])
+  #expect(scrub.seconds == scrub.initialSeconds)
+
+  var completed = TimerScrub(seconds: 0)
+  let completedChanges = [-30, 4].map { completed.update(translation: CGFloat($0)) }
+  #expect(completedChanges == [false, true])
+  #expect(completed.seconds == 15)
+
+  var maximum = TimerScrub(seconds: TimerState.adjustmentRange.upperBound)
+  let maximumChanges = [20, -4].map { maximum.update(translation: CGFloat($0)) }
+  #expect(maximumChanges == [false, true])
+  #expect(maximum.seconds == 10_785)
+}
+
+@Test
+func playbackMeterRespondsToAudioAndIgnoresInvalidSamples() {
+  let silent: [Float] = [0, .nan, 0, .infinity]
+  let music: [Float] = [0.3, -0.2, 0.5, -0.2]
+  let quietLevels = silent.withUnsafeBufferPointer(PlaybackLevels.measure)
+  let musicLevels = music.withUnsafeBufferPointer(PlaybackLevels.measure)
+  #expect(quietLevels.loudness == 0 && quietLevels.peak == 0)
+  #expect(musicLevels.loudness > 0.8 && musicLevels.loudness <= 1)
+  #expect(musicLevels.peak == 0.625)
+}
+
+@Test
+func albumThemeExtractsColorsFromRealArtwork() throws {
+  let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent()
+  let palette = try #require(
+    AlbumTheme.sample(Data(contentsOf: project.appendingPathComponent("Resources/Coastal.jpg"))))
+  #expect(palette.primary != palette.secondary)
+  #expect(AlbumTheme.sample(Data([0, 1, 2, 3])) == nil)
+}
