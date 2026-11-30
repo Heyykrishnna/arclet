@@ -60,3 +60,92 @@ struct GlassChoice: Identifiable {
   var id: String { key ?? title }
 }
 
+struct GlassMenu: View {
+  let title: String
+  var value: String? = nil
+  var icon: String? = nil
+  var width: CGFloat? = nil
+  let choices: [GlassChoice]
+  @ViewState private var presented = false
+  @Environment(\.notchPopoverChanged) private var popoverChanged
+  @Environment(\.notchFeedback) private var feedback
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
+
+  var body: some View {
+    Button {
+      presented.toggle()
+      if presented { feedback(.selection) }
+    } label: {
+      HStack(spacing: 6) {
+        if let icon {
+          Image(systemName: icon)
+            .font(.system(size: 10, weight: .semibold))
+        }
+        if let value {
+          Text(value)
+            .font(.system(size: 11, weight: .medium))
+            .lineLimit(1)
+          if width != nil { Spacer(minLength: 2) }
+          Image(systemName: "chevron.down")
+            .font(.system(size: 8, weight: .semibold))
+            .foregroundStyle(Ink.secondary)
+            .rotationEffect(.degrees(presented ? 180 : 0))
+        }
+      }
+      .foregroundStyle(Ink.text)
+      .padding(.horizontal, 8)
+      .frame(width: width, height: 25)
+      .background {
+        let shape = RoundedRectangle(cornerRadius: 7)
+        shape.fill(Ink.card.opacity(presented ? 1 : 0.65))
+        shape.strokeBorder(Ink.line.opacity(presented ? 1 : 0.76))
+      }
+      .animation(
+        reducedMotion || systemReducedMotion ? nil : .easeOut(duration: 0.14), value: presented)
+    }
+    .buttonStyle(SurfaceButton(selected: presented, radius: 7))
+    .accessibilityLabel(title)
+    .accessibilityValue(value ?? "")
+    .popover(isPresented: $presented, arrowEdge: .top) {
+      ScrollView {
+        VStack(spacing: 1) {
+          ForEach(choices) { item in
+            Button {
+              presented = false
+              item.action()
+              if !item.selected { feedback(.selection) }
+            } label: {
+              HStack(spacing: 8) {
+                if let icon = item.icon {
+                  Image(systemName: icon)
+                    .frame(width: 13)
+                    .foregroundStyle(Ink.secondary)
+                }
+                Text(item.title).lineLimit(1)
+                Spacer(minLength: 7)
+                if item.selected {
+                  Image(systemName: "checkmark").font(.system(size: 9, weight: .semibold))
+                }
+              }
+              .font(.system(size: 12, weight: item.selected ? .semibold : .regular))
+              .foregroundStyle(item.destructive ? Color(red: 1, green: 0.68, blue: 0.68) : Ink.text)
+              .padding(.horizontal, 8)
+              .frame(height: 28)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(SurfaceButton(selected: item.selected, radius: 6))
+            .accessibilityAddTraits(item.selected ? .isSelected : [])
+            .disabled(item.disabled)
+          }
+        }
+        .padding(6)
+      }
+      .frame(width: max(180, width ?? 0), height: CGFloat(min(7, choices.count) * 29 + 12))
+      .background(Ink.popover)
+    }
+    .onChange(of: presented) { popoverChanged(presented) }
+    .onDisappear { if presented { popoverChanged(false) } }
+  }
+}
+
