@@ -1,0 +1,167 @@
+import SwiftUI
+
+struct ToolsPage: View {
+  @Bindable var workspace: Workspace
+  let accent: Color
+  @ViewState private var shortcut = ""
+
+  var body: some View {
+    HStack(spacing: 9) {
+      Card(padding: 7) {
+        VStack(spacing: 3) {
+          ForEach(ToolPage.allCases) { tool in
+            let active = workspace.tool == tool
+            Button {
+              workspace.select(.tools, tool: tool)
+            } label: {
+              Label(tool.rawValue, systemImage: tool.icon)
+                .font(.system(size: 11, weight: active ? .semibold : .medium))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 26).padding(.horizontal, 7)
+                .foregroundStyle(active ? accent : Ink.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(SurfaceButton(selected: active, accent: accent))
+            .accessibilityAddTraits(active ? .isSelected : [])
+          }
+        }
+      }.frame(width: 116)
+      Card(tint: workspace.tool == .prompter ? accent : .clear) {
+        content.id(workspace.tool)
+      }
+    }
+  }
+
+  @ViewBuilder private var content: some View {
+    switch workspace.tool {
+    case .notes: notes
+    case .prompter: PrompterPage(workspace: workspace, accent: accent)
+    case .mirror: mirror
+    case .clipboard: clipboard
+    case .shortcuts: shortcuts
+    }
+  }
+
+  private var notes: some View {
+    VStack(alignment: .leading, spacing: 7) {
+      HStack {
+        Spacer()
+        GlyphButton(icon: "doc.on.doc", title: "Copy note", size: 23) {
+          workspace.copy(workspace.notes)
+        }
+        .disabled(workspace.notes.isEmpty)
+      }
+      EditorBox(text: $workspace.notes, placeholder: "Write a quick note…", label: "Quick note")
+    }
+  }
+
+  private var mirror: some View {
+    let camera = workspace.mirror
+    return VStack(alignment: .leading, spacing: 7) {
+      if camera.running {
+        ActionButton(title: "Stop camera", icon: "stop.fill") { camera.stop() }
+          .frame(maxWidth: .infinity, alignment: .trailing)
+      }
+      if camera.running {
+        CameraPreview(session: camera.session)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .clipped().clipShape(RoundedRectangle(cornerRadius: 8))
+          .accessibilityLabel("Mirrored camera preview")
+      } else if camera.loading {
+        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).controlSize(.small)
+      } else {
+        EmptyPane(
+          icon: "video", title: "Check your camera",
+          detail: camera.message ?? "A mirrored preview for a quick check before calls.")
+        ActionButton(title: "Start camera", icon: "video", tint: accent) {
+          workspace.pinned = true
+          camera.start()
+        }.frame(maxWidth: .infinity)
+      }
+    }
+  }
+
+  private var clipboard: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack {
+        Spacer()
+        if !workspace.clipboard.isEmpty {
+          ActionButton(title: "Clear") { workspace.clipboard.removeAll() }
+        }
+        Text("Keep history").font(.system(size: 10)).foregroundStyle(Ink.secondary)
+        GlassToggle(title: "Keep clipboard history", isOn: $workspace.trackClipboard)
+      }
+      if !workspace.trackClipboard {
+        EmptyPane(
+          icon: "list.clipboard", title: "Clipboard history is off",
+          detail: "Turn it on to keep up to 25 copied text items until Arclet quits.")
+      } else if workspace.clipboard.isEmpty {
+        EmptyPane(
+          icon: "doc.on.clipboard", title: "No copied text yet",
+          detail: "Copy text in any app and it will appear here.")
+      } else {
+        ScrollView {
+          VStack(spacing: 4) {
+            ForEach(workspace.clipboard) { item in
+              Button {
+                workspace.copy(item.text)
+              } label: {
+                HStack {
+                  Text(item.text).font(.system(size: 11)).lineLimit(1)
+                  Spacer(minLength: 5)
+                  Text(item.date, format: .dateTime.hour().minute())
+                    .font(.system(size: 9, design: .monospaced)).foregroundStyle(Ink.secondary)
+                  Image(systemName: "doc.on.doc").foregroundStyle(accent)
+                }.padding(6).contentShape(Rectangle())
+              }.buttonStyle(SurfaceButton())
+                .accessibilityHint("Copy this item")
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private var shortcuts: some View {
+    VStack(alignment: .leading, spacing: 7) {
+      if workspace.shortcuts.isEmpty {
+        EmptyPane(
+          icon: "command", title: "Run a shortcut from the notch",
+          detail: "Enter the exact name of a shortcut from the Shortcuts app.")
+      } else {
+        ScrollView {
+          VStack(spacing: 3) {
+            ForEach(workspace.shortcuts, id: \.self) { name in
+              HStack {
+                Button {
+                  workspace.runShortcut(name)
+                } label: {
+                  Label(name, systemImage: "play.circle")
+                    .font(.system(size: 12)).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
+                }.buttonStyle(SurfaceButton())
+                GlyphButton(icon: "xmark", title: "Remove \(name)", size: 22) {
+                  workspace.shortcuts.removeAll { $0 == name }
+                }
+              }
+            }
+          }
+        }
+      }
+      HStack(spacing: 6) {
+        GlassField(title: "Shortcut name", icon: "command", text: $shortcut, submit: addShortcut)
+        GlyphButton(
+          icon: "plus", title: "Add shortcut", color: accent, size: 23, action: addShortcut
+        )
+        .disabled(shortcut.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
+    }
+  }
+
+  private func addShortcut() {
+    workspace.addShortcut(shortcut)
+    shortcut = ""
+  }
+}
+
