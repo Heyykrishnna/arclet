@@ -149,3 +149,70 @@ struct GlassMenu: View {
   }
 }
 
+struct GlassSegments<Selection: Hashable>: View {
+  let title: String
+  let choices: [Selection]
+  @Binding var selection: Selection
+  let label: (Selection) -> String
+  @Environment(\.notchFeedback) private var feedback
+
+  var body: some View {
+    HStack(spacing: 2) {
+      ForEach(choices, id: \.self) { value in
+        let selected = value == selection
+        Button {
+          guard !selected else { return }
+          selection = value
+          feedback(.selection)
+        } label: {
+          Text(label(value)).font(.system(size: 10, weight: selected ? .semibold : .medium))
+            .foregroundStyle(selected ? Ink.text : Ink.secondary)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .frame(height: 21)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SurfaceButton(selected: selected, radius: 5))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+      }
+    }
+    .padding(2)
+    .background {
+      let shape = RoundedRectangle(cornerRadius: 7)
+      shape.fill(Ink.field)
+      shape.strokeBorder(Ink.line)
+    }
+    .accessibilityLabel(title)
+  }
+}
+
+struct GlassToggle: View {
+  let title: String
+  @Binding var isOn: Bool
+  @Environment(\.notchFeedback) private var feedback
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
+
+  var body: some View {
+    Button {
+      isOn.toggle()
+      feedback(.selection)
+    } label: {
+      Capsule()
+        .fill(Ink.text.opacity(isOn ? 0.70 : 0.18))
+        .overlay { Capsule().strokeBorder(Ink.line) }
+        .overlay {
+          Circle().fill(Ink.popover)
+            .frame(width: 11, height: 11)
+            .offset(x: isOn ? 7 : -7)
+        }
+        .frame(width: 29, height: 15)
+        .animation(
+          reducedMotion || systemReducedMotion ? nil : .easeOut(duration: 0.14), value: isOn)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(title)
+    .accessibilityValue(isOn ? "On" : "Off")
+    .accessibilityAddTraits(isOn ? .isSelected : [])
+  }
+}
