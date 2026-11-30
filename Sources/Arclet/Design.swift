@@ -83,3 +83,58 @@ struct ShellShape: Shape {
   }
 }
 
+struct Card<Content: View>: View {
+  var tint: Color = .clear
+  var padding: CGFloat = 13
+  var albumTheme: AlbumTheme?
+  @ViewBuilder var content: Content
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  @Environment(\.notchWindowGlassEnabled) private var effectsEnabled
+  @Environment(\.notchGlassFinish) private var finish
+
+  var body: some View {
+    content.padding(padding)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .background {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let coastal = scheme == .light
+        ZStack {
+          if coastal && effectsEnabled && !reduceTransparency {
+            shape.fill(.ultraThinMaterial)
+          }
+          shape.fill(
+            LinearGradient(
+              colors: coastal
+                ? [
+                  Color.white.opacity(0.58),
+                  Color(red: 0.89, green: 0.97, blue: 0.98).opacity(0.30),
+                ]
+                : [Color.white.opacity(0.076), Color.white.opacity(0.025)],
+              startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+          )
+          shape.fill(tint.opacity(0.025))
+          if let albumTheme {
+            AlbumHalo(theme: albumTheme)
+          }
+          if finish == .smoked {
+            shape.fill(Color.black.opacity(coastal ? 0.05 : 0.24))
+          }
+          shape.strokeBorder(
+            LinearGradient(
+              colors: [
+                Color.white.opacity(coastal ? 0.84 : 0.15),
+                Color.white.opacity(coastal ? 0.30 : 0.055),
+              ],
+              startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+          )
+        }
+        .shadow(
+          color: coastal ? Color(red: 0.06, green: 0.30, blue: 0.35).opacity(0.11) : .clear,
+          radius: 8, x: 0, y: 4)
+      }
+  }
+}
+
