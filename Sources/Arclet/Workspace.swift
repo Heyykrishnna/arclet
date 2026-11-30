@@ -334,3 +334,8 @@ final class Workspace {
   }
 }
 
+struct DisplayChoice: Identifiable {
+  let id: Int
+  let name: String
+}
+
