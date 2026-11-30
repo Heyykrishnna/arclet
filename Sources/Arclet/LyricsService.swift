@@ -43,3 +43,174 @@ struct LyricsTrack: Equatable, Sendable {
   }
 }
 
+actor LyricsCatalog {
+  private struct Record: Decodable {
+    let trackName: String
+    let artistName: String
+    let albumName: String?
+    let duration: Double?
+    let instrumental: Bool?
+    let plainLyrics: String?
+    let syncedLyrics: String?
+
+    var state: LyricsState {
+      if let syncedLyrics {
+        let lines = Lyrics.parse(syncedLyrics)
+        if !lines.isEmpty { return .synced(lines, .catalog) }
+      }
+      if instrumental == true { return .instrumental }
+      if let plainLyrics, !plainLyrics.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        return .plain(plainLyrics, .catalog)
+      }
+      return .unavailable
+    }
+
+    func matches(_ track: LyricsTrack, requireDuration: Bool) -> Bool {
+      guard LyricsCatalog.normalized(trackName) == LyricsCatalog.normalized(track.title),
+        LyricsCatalog.normalized(artistName) == LyricsCatalog.normalized(track.artist)
+      else { return false }
+      if let duration, duration > 0, track.duration > 0 {
+        return abs(track.duration - duration) <= 2.25
+      }
+      return !requireDuration
+    }
+
+    func sameAlbum(_ track: LyricsTrack) -> Bool {
+      guard let albumName, !track.album.isEmpty else { return false }
+      return LyricsCatalog.normalized(albumName) == LyricsCatalog.normalized(track.album)
+    }
+  }
+
+  struct Response: Sendable {
+    let data: Data
+    let status: Int
+    var retryAfter: TimeInterval? = nil
+  }
+
+  enum CatalogError: Error, Equatable {
+    case throttled
+  }
+
+  typealias Transport = @Sendable (URLRequest) async throws -> Response
+  private let transport: Transport
+  private let clock = ContinuousClock()
+  private var nextRequest: ContinuousClock.Instant?
+  private var blockedUntil: ContinuousClock.Instant?
+
+  init(transport: @escaping Transport = LyricsCatalog.request) {
+    self.transport = transport
+  }
+
+  func lookup(_ track: LyricsTrack) async throws -> LyricsState {
+    guard track.canLookUp else { return .unavailable }
+    let exact: LyricsState
+    let data = try await load("get", track: track, includeSignature: true)
+    if let data {
+      let record = try JSONDecoder().decode(Record.self, from: data)
+      exact = record.matches(track, requireDuration: false) ? record.state : .unavailable
+    } else {
+      exact = .unavailable
+    }
+    if case .synced = exact { return exact }
+    if exact == .instrumental { return exact }
+
+    do {
+      guard let data = try await load("search", track: track, includeSignature: false) else {
+        return exact
+      }
+      let records = try JSONDecoder().decode([Record].self, from: data)
+        .filter { $0.matches(track, requireDuration: true) }
+      let byAlbum = records.filter { $0.sameAlbum(track) }
+      let candidates = byAlbum.isEmpty ? records : byAlbum
+      let ordered = candidates.sorted {
+        abs(($0.duration ?? 0) - track.duration) < abs(($1.duration ?? 0) - track.duration)
+      }
+      for record in ordered {
+        if case .synced = record.state { return record.state }
+      }
+      if exact != .unavailable { return exact }
+      return ordered.lazy.map(\.state).first(where: { $0 != .unavailable }) ?? .unavailable
+    } catch {
+      if exact != .unavailable, !Task.isCancelled { return exact }
+      throw error
+    }
+  }
+
+  private func load(_ endpoint: String, track: LyricsTrack, includeSignature: Bool) async throws
+    -> Data?
+  {
+    var components = URLComponents()
+    components.scheme = "https"
+    components.host = "lrclib.net"
+    components.path = "/api/" + endpoint
+    var query = [
+      URLQueryItem(name: "track_name", value: track.title),
+      URLQueryItem(name: "artist_name", value: track.artist),
+    ]
+    if includeSignature && !track.album.isEmpty {
+      query.append(URLQueryItem(name: "album_name", value: track.album))
+    }
+    if includeSignature && (1...3600).contains(track.duration) {
+      query.append(URLQueryItem(name: "duration", value: String(Int(track.duration.rounded()))))
+    }
+    components.queryItems = query
+    if let encoded = components.percentEncodedQuery {
+      components.percentEncodedQuery = encoded.replacingOccurrences(of: "+", with: "%2B")
+    }
+    guard let url = components.url else { throw URLError(.badURL) }
+    var request = URLRequest(
+      url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 7)
+    request.setValue("Arclet/1.1 (macOS; local.arclet.workspace)", forHTTPHeaderField: "User-Agent")
+    request.setValue("application/json", forHTTPHeaderField: "Accept")
+    try await waitForRequest()
+    let response = try await transport(request)
+    if response.status == 429 || response.status == 503,
+      let seconds = response.retryAfter ?? (response.status == 429 ? 60 : nil)
+    {
+      let seconds = min(31_536_000, max(0, seconds))
+      let delay = seconds + Double.random(in: 0...min(10, seconds * 0.2))
+      blockedUntil = max(blockedUntil ?? clock.now, clock.now.advanced(by: .seconds(delay)))
+      throw CatalogError.throttled
+    }
+    try Task.checkCancellation()
+    if response.status == 404 { return nil }
+    guard response.status == 200, response.data.count <= 2_000_000 else {
+      throw URLError(.badServerResponse)
+    }
+    return response.data
+  }
+
+  private func waitForRequest() async throws {
+    while let nextRequest, clock.now < nextRequest {
+      if let blockedUntil, clock.now < blockedUntil { throw CatalogError.throttled }
+      try await clock.sleep(until: nextRequest)
+    }
+    if let blockedUntil, clock.now < blockedUntil { throw CatalogError.throttled }
+    try Task.checkCancellation()
+    nextRequest = clock.now.advanced(by: .milliseconds(300))
+  }
+
+  private static func normalized(_ value: String) -> String {
+    value.folding(
+      options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil
+    )
+    .filter { $0.isLetter || $0.isNumber }
+  }
+
+  private static func request(_ request: URLRequest) async throws -> Response {
+    let (data, response) = try await URLSession.shared.data(for: request)
+    guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+    let header = response.value(forHTTPHeaderField: "Retry-After")
+    return Response(data: data, status: response.statusCode, retryAfter: header.flatMap(retryDelay))
+  }
+
+  private static func retryDelay(_ header: String) -> TimeInterval? {
+    if let value = Double(header), value.isFinite, value >= 0 { return value }
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(secondsFromGMT: 0)
+    formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+    return formatter.date(from: header).map { max(0, $0.timeIntervalSinceNow) }
+  }
+}
+
