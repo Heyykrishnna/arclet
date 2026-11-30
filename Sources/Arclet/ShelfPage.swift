@@ -176,3 +176,9 @@ struct ShelfPage: View {
   }
 }
 
+private struct ShelfDropZone: ViewModifier {
+  let destination: FileDropTarget
+  @Binding var activeTarget: FileDropTarget?
+  let color: Color
+  let receive: ([NSItemProvider]) -> Bool
+
