@@ -76,3 +76,51 @@ enum ToolPage: String, CaseIterable, Identifiable {
   }
 }
 
+struct TaskItem: Codable, Identifiable, Equatable {
+  var id = UUID()
+  var title: String
+  var done = false
+}
+
+struct ShelfItem: Codable, Identifiable, Equatable {
+  var id = UUID()
+  let path: String
+  let bookmark: Data?
+
+  init(url: URL) {
+    path = url.standardizedFileURL.path
+    bookmark = try? url.bookmarkData(includingResourceValuesForKeys: nil, relativeTo: nil)
+  }
+
+  var url: URL {
+    if let bookmark {
+      var stale = false
+      if let resolved = try? URL(
+        resolvingBookmarkData: bookmark,
+        options: [.withoutUI, .withoutMounting],
+        relativeTo: nil,
+        bookmarkDataIsStale: &stale
+      ) {
+        return resolved
+      }
+    }
+    return URL(fileURLWithPath: path)
+  }
+}
+
+enum TimerMode: String, Codable, CaseIterable, Identifiable {
+  case focus = "Focus"
+  case shortBreak = "Break"
+  case longBreak = "Long break"
+
+  var id: Self { self }
+
+  var defaults: Int {
+    switch self {
+    case .focus: 25
+    case .shortBreak: 5
+    case .longBreak: 15
+    }
+  }
+}
+
