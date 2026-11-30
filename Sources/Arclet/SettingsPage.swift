@@ -219,3 +219,8 @@ struct SettingsPage: View {
   }
 }
 
+private struct BackgroundColorField: View {
+  let background: BackdropPreferences
+  let report: (String) -> Void
+  @ViewState private var hex = ""
+
