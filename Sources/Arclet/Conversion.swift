@@ -168,3 +168,66 @@ enum FileConversion {
   }
 }
 
+@MainActor
+@Observable
+final class ConversionController {
+  var source: URL?
+  var running = false
+  var result: URL?
+  var message: String?
+  private var task: Task<Void, Never>?
+
+  func choose() {
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.image, .movie, .audio, .pdf, .text]
+    FileDialog.show(panel) { [weak self] response in
+      if response == .OK, let url = panel.url { self?.select(url) }
+    }
+  }
+
+  func select(_ url: URL) {
+    guard !running else { return }
+    source = url
+    result = nil
+    message = OutputFormat.available(for: url).isEmpty ? "This file format is unsupported." : nil
+  }
+
+  func start(_ format: OutputFormat) {
+    guard !running, let source else { return }
+    let panel = NSSavePanel()
+    panel.allowedContentTypes = [format.contentType]
+    panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent
+    if source.pathExtension.lowercased() == format.contentType.preferredFilenameExtension {
+      panel.nameFieldStringValue += " converted"
+    }
+    FileDialog.show(panel) { [weak self] response in
+      guard response == .OK, let target = panel.url, self?.source == source else { return }
+      self?.convert(source, to: target, format: format)
+    }
+  }
+
+  private func convert(_ source: URL, to target: URL, format: OutputFormat) {
+    guard !running else { return }
+    running = true
+    result = nil
+    message = nil
+    task = Task {
+      defer {
+        running = false
+        task = nil
+      }
+      do {
+        try await FileConversion.convert(source, to: target, format: format)
+        result = target
+      } catch is CancellationError {
+        message = "Conversion canceled."
+      } catch {
+        message =
+          (error as? FileConversion.Error)?.errorDescription
+          ?? "The file could not be converted or saved."
+      }
+    }
+  }
+
+  func cancel() { task?.cancel() }
+}
