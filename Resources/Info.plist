@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>Arclet</string>
+    <key>CFBundleExecutable</key>
+    <string>Arclet</string>
+    <key>CFBundleIconFile</key>
+    <string>Arclet</string>
+    <key>CFBundleIdentifier</key>
+    <string>local.arclet.workspace</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Arclet</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.5.1</string>
+    <key>CFBundleVersion</key>
+    <string>10</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Arclet uses Automation to read and control playback in the music player you connect.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Arclet reads your calendar to show your schedule and meeting links in the notch.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Arclet uses live levels from the music player you connect to animate the notch waveform. Audio is not saved.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Arclet uses the camera to show a live mirror when you start it.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Arclet listens when Voice follow is active to keep the teleprompter aligned with your script.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Arclet uses on-device speech recognition to advance your teleprompter as you speak.</string>
+</dict>
+</plist>
