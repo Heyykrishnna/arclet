@@ -229,3 +229,7 @@ private struct SyncedLyricsPanel: View {
   @ViewState private var hovered: Int?
   @ViewState private var follow = true
 
+  private var motion: Animation? {
+    reducedMotion || systemReduceMotion ? nil : .spring(NotchMotion.control)
+  }
+
