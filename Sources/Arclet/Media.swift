@@ -331,3 +331,49 @@ final class MediaController {
     }
   }
 
+  private func update(_ newTrack: Track?) {
+    track = newTrack
+    let key = newTrack?.signature
+    guard key != lastTrackSignature else { return }
+    lastTrackSignature = key
+    artworkTask?.cancel()
+    artwork = nil
+    albumTheme = nil
+    if let newTrack, newTrack.player == .music {
+      let scripts = scripts
+      lyricController.select(newTrack) {
+        try? await scripts.musicLyrics(matching: newTrack)
+      }
+    } else {
+      lyricController.select(newTrack)
+    }
+    guard let newTrack, let key else { return }
+    artworkTask = Task { [weak self] in
+      guard let self else { return }
+      let data: Data?
+      if newTrack.player == .music {
+        data = try? await scripts.musicArtwork(matching: newTrack)
+      } else if let url = URL(string: newTrack.artworkReference),
+        url.scheme == "https", let host = url.host,
+        host == "i.scdn.co" || host.hasSuffix(".spotifycdn.com")
+      {
+        if let (received, response) = try? await URLSession.shared.data(from: url),
+          let status = response as? HTTPURLResponse, status.statusCode == 200,
+          received.count <= 8_000_000
+        {
+          data = received
+        } else {
+          data = nil
+        }
+      } else {
+        data = nil
+      }
+      guard !Task.isCancelled, track?.signature == key, let data else { return }
+      let theme = await Task.detached(priority: .utility) { AlbumTheme.sample(data) }.value
+      guard !Task.isCancelled, track?.signature == key else { return }
+      artwork = NSImage(data: data)
+      albumTheme = theme
+    }
+  }
+
+}
