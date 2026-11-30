@@ -165,3 +165,11 @@ struct ToolsPage: View {
   }
 }
 
+struct EditorBox: View {
+  @Binding var text: String
+  let placeholder: String
+  let label: String
+  @Environment(\.notchSnapshot) private var snapshot
+  @Environment(\.notchRequestKeyboard) private var requestKeyboard
+  @FocusState private var focused: Bool
+
