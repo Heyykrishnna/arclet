@@ -117,3 +117,117 @@ enum BackdropImage {
   }
 }
 
+@MainActor
+@Observable
+final class BackdropPreferences {
+  private let defaults: UserDefaults
+  private let directory: URL
+  private var imageURL: URL { directory.appendingPathComponent("Background.jpg") }
+
+  var style: BackdropStyle = .black {
+    didSet { defaults.set(style.rawValue, forKey: "backgroundStyle") }
+  }
+  var color = BackdropRGB.sea {
+    didSet { defaults.set(try? JSONEncoder().encode(color), forKey: "backgroundColor") }
+  }
+  private(set) var photo: NSImage?
+  private(set) var photoIsLight = false
+  private(set) var importing = false
+
+  init(
+    defaults: UserDefaults,
+    directory: URL = URL.applicationSupportDirectory.appendingPathComponent(
+      "Arclet", isDirectory: true)
+  ) {
+    self.defaults = defaults
+    self.directory = directory
+    style =
+      defaults.string(forKey: "backgroundStyle").flatMap(BackdropStyle.init(rawValue:)) ?? .black
+    if let data = defaults.data(forKey: "backgroundColor"),
+      let value = try? JSONDecoder().decode(BackdropRGB.self, from: data)
+    {
+      color = BackdropRGB(red: value.red, green: value.green, blue: value.blue)
+    }
+    photo = NSImage(contentsOf: imageURL)
+    photoIsLight = defaults.bool(forKey: "backgroundPhotoIsLight")
+    if style == .photo, photo == nil { style = .black }
+  }
+
+  var appearance: ColorScheme {
+    switch style {
+    case .black: .dark
+    case .coast: .light
+    case .color: color.brightness >= 0.52 ? .light : .dark
+    case .photo: photoIsLight ? .light : .dark
+    }
+  }
+
+  func choosePhoto(report: @escaping (String) -> Void) {
+    guard !importing else { return }
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.image]
+    panel.title = "Choose a Background Photo"
+    FileDialog.show(panel) { response in
+      guard response == .OK, let url = panel.url else { return }
+      self.importing = true
+      Task {
+        defer { self.importing = false }
+        do {
+          try await self.importPhoto(from: url)
+        } catch {
+          report(
+            (error as? BackdropImage.ImportError)?.errorDescription
+              ?? "The background photo could not be saved.")
+        }
+      }
+    }
+  }
+
+  func importPhoto(from url: URL) async throws {
+    let imported = try await Task.detached(priority: .userInitiated) {
+      try BackdropImage.load(from: url)
+    }.value
+    guard let image = NSImage(data: imported.data) else { throw BackdropImage.ImportError.decode }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try imported.data.write(to: imageURL, options: .atomic)
+    photo = image
+    photoIsLight = imported.light
+    defaults.set(imported.light, forKey: "backgroundPhotoIsLight")
+    style = .photo
+  }
+}
+
+struct PanelBackdrop: View {
+  let background: BackdropPreferences
+  let width: CGFloat
+  let height: CGFloat
+  let progress: Double
+  @Environment(\.accessibilityReduceTransparency) private var reducedTransparency
+
+  var body: some View {
+    ZStack {
+      Color.black
+      switch background.style {
+      case .black:
+        EmptyView()
+      case .coast:
+        CoastalLighting(width: width, height: height, reducedTransparency: reducedTransparency)
+          .opacity(progress)
+      case .color:
+        background.color.color.opacity(progress)
+      case .photo:
+        if let image = background.photo {
+          Image(nsImage: image).resizable().scaledToFill()
+            .frame(width: width, height: height)
+            .clipped()
+            .overlay {
+              background.photoIsLight ? Color.white.opacity(0.38) : Color.black.opacity(0.34)
+            }
+            .opacity(progress)
+        }
+      }
+    }
+    .frame(width: width, height: height)
+    .accessibilityHidden(true)
+  }
+}
