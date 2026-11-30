@@ -51,3 +51,69 @@ struct BackdropRGB: Codable, Equatable, Sendable {
   var brightness: Double { 0.2126 * red + 0.7152 * green + 0.0722 * blue }
 }
 
+enum BackdropImage {
+  enum ImportError: LocalizedError {
+    case size
+    case decode
+
+    var errorDescription: String? {
+      switch self {
+      case .size: "Choose an image smaller than 40 MB."
+      case .decode: "Arclet could not open that image."
+      }
+    }
+  }
+
+  static func load(from url: URL) throws -> (data: Data, light: Bool) {
+    let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+    guard (1...40_000_000).contains(size) else { throw ImportError.size }
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let image = CGImageSourceCreateThumbnailAtIndex(
+        source, 0,
+        [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceCreateThumbnailWithTransform: true,
+          kCGImageSourceThumbnailMaxPixelSize: 1800,
+          kCGImageSourceShouldCacheImmediately: true,
+        ] as CFDictionary)
+    else { throw ImportError.decode }
+
+    let data = NSMutableData()
+    guard
+      let destination = CGImageDestinationCreateWithData(
+        data, UTType.jpeg.identifier as CFString, 1, nil)
+    else { throw ImportError.decode }
+    CGImageDestinationAddImage(
+      destination, image,
+      [
+        kCGImageDestinationLossyCompressionQuality: 0.86,
+        kCGImageDestinationBackgroundColor: CGColor(gray: 1, alpha: 1),
+      ] as CFDictionary)
+    guard CGImageDestinationFinalize(destination) else { throw ImportError.decode }
+    return (data as Data, light(image))
+  }
+
+  private static func light(_ image: CGImage) -> Bool {
+    let size = 8
+    guard
+      let context = CGContext(
+        data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+      )
+    else { return false }
+    context.setFillColor(CGColor(gray: 1, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+    context.interpolationQuality = .medium
+    context.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+    guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+    let total = (0..<(size * size)).reduce(0.0) { result, index in
+      let first = index * 4
+      return result
+        + (0.2126 * Double(pixels[first]) + 0.7152 * Double(pixels[first + 1])
+          + 0.0722 * Double(pixels[first + 2])) / 255
+    }
+    return total / Double(size * size) >= 0.55
+  }
+}
+
