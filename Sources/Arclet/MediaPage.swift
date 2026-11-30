@@ -233,3 +233,81 @@ private struct SyncedLyricsPanel: View {
     reducedMotion || systemReduceMotion ? nil : .spring(NotchMotion.control)
   }
 
+  private var active: Int? { Lyrics.activeIndex(in: lines, at: elapsed) }
+
+  var body: some View {
+    ScrollViewReader { reader in
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 4) {
+          ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+            let current = index == active
+            let highlighted = current || hovered == index
+            let distance = abs(index - (active ?? 0))
+            Button {
+              follow = true
+              seek(line.time)
+              feedback(.selection)
+            } label: {
+              Text(line.text)
+                .font(.system(size: current ? 19 : 14, weight: current ? .bold : .medium))
+                .foregroundStyle(highlighted ? Ink.text : Ink.secondary)
+                .opacity(highlighted || increasedContrast ? 1 : distance <= 2 ? 0.88 : 0.70)
+                .blur(
+                  radius: highlighted || increasedContrast || motion == nil
+                    ? 0 : distance <= 2 ? 0.2 : 0.7
+                )
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 5)
+                .background(
+                  accent.opacity(current ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 7)
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(SurfaceButton(accent: accent))
+            .onHover { inside in
+              if inside { hovered = index } else if hovered == index { hovered = nil }
+            }
+            .accessibilityAddTraits(current ? .isSelected : [])
+            .accessibilityHint("Seek to this line")
+            .id(index)
+          }
+        }
+        .padding(.vertical, 25)
+      }
+      .scrollIndicators(.hidden)
+      .mask {
+        LinearGradient(
+          stops: [
+            .init(color: .clear, location: 0), .init(color: .black, location: 0.14),
+            .init(color: .black, location: 0.86), .init(color: .clear, location: 1),
+          ],
+          startPoint: .top, endPoint: .bottom
+        )
+      }
+      .onAppear { reader.scrollTo(active ?? 0, anchor: .center) }
+      .onChange(of: active) {
+        guard follow else { return }
+        withAnimation(motion) { reader.scrollTo(active ?? 0, anchor: .center) }
+      }
+      .overlay(alignment: .bottomTrailing) {
+        GlyphButton(
+          icon: follow ? "location.fill" : "location",
+          title: follow ? "Pause lyrics following" : "Follow playback",
+          color: follow ? accent : Ink.secondary, size: 23
+        ) {
+          follow.toggle()
+          if follow {
+            withAnimation(motion) { reader.scrollTo(active ?? 0, anchor: .center) }
+          }
+        }
+        .background(Ink.popover, in: Circle())
+      }
+      .simultaneousGesture(
+        DragGesture(minimumDistance: 8).onChanged { movement in
+          if abs(movement.translation.height) > abs(movement.translation.width) { follow = false }
+        })
+    }
+  }
+}
