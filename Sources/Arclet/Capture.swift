@@ -46,3 +46,74 @@ private final class CameraDriver: @unchecked Sendable {
   }
 }
 
+@MainActor
+@Observable
+final class CameraController {
+  private let driver = CameraDriver()
+  private var token = UUID()
+  var running = false
+  var loading = false
+  var message: String?
+  var session: AVCaptureSession { driver.session }
+
+  func start() {
+    guard !running, !loading else { return }
+    let token = UUID()
+    self.token = token
+    loading = true
+    message = nil
+    Task {
+      let access = AVCaptureDevice.authorizationStatus(for: .video)
+      let granted =
+        access == .notDetermined
+        ? await AVCaptureDevice.requestAccess(for: .video) : access == .authorized
+      guard token == self.token else { return }
+      guard granted else {
+        message = "Allow camera access in System Settings → Privacy & Security."
+        loading = false
+        return
+      }
+      let failure = await driver.start()
+      guard token == self.token else { return }
+      loading = false
+      message = failure
+      running = failure == nil
+    }
+  }
+
+  func stop() {
+    token = UUID()
+    running = false
+    loading = false
+    driver.stop()
+  }
+}
+
+struct CameraPreview: NSViewRepresentable {
+  let session: AVCaptureSession
+
+  func makeNSView(context: Context) -> PreviewView { PreviewView(session: session) }
+  func updateNSView(_ view: PreviewView, context: Context) { view.updateMirroring() }
+
+  final class PreviewView: NSView {
+    private let video: AVCaptureVideoPreviewLayer
+
+    init(session: AVCaptureSession) {
+      video = AVCaptureVideoPreviewLayer(session: session)
+      super.init(frame: .zero)
+      wantsLayer = true
+      layer = video
+      video.videoGravity = .resizeAspectFill
+      updateMirroring()
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func updateMirroring() {
+      guard let connection = video.connection, connection.isVideoMirroringSupported else { return }
+      connection.automaticallyAdjustsVideoMirroring = false
+      connection.isVideoMirrored = true
+    }
+  }
+}
+
