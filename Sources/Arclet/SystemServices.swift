@@ -128,3 +128,96 @@ struct AudioOutput: Identifiable, Equatable {
   let name: String
 }
 
+@MainActor
+@Observable
+final class AudioOutputs {
+  private let system = AudioObjectID(kAudioObjectSystemObject)
+  private var observers: [(AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
+  var devices: [AudioOutput] = []
+  var selected = AudioDeviceID(0)
+  var message: String?
+
+  func start() {
+    guard observers.isEmpty else { return }
+    for selector in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice] {
+      var property = address(selector)
+      let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        Task { @MainActor in self?.refresh() }
+      }
+      if AudioObjectAddPropertyListenerBlock(system, &property, .main, listener) == noErr {
+        observers.append((property, listener))
+      }
+    }
+    refresh()
+  }
+
+  func stop() {
+    for (property, listener) in observers {
+      var property = property
+      AudioObjectRemovePropertyListenerBlock(system, &property, .main, listener)
+    }
+    observers.removeAll()
+  }
+
+  func refresh() {
+    var property = address(kAudioHardwarePropertyDevices)
+    var size: UInt32 = 0
+    guard AudioObjectGetPropertyDataSize(system, &property, 0, nil, &size) == noErr,
+      size > 0, size <= 65_536
+    else {
+      devices = []
+      return
+    }
+    let stride = MemoryLayout<AudioDeviceID>.stride
+    var ids = [AudioDeviceID](repeating: 0, count: Int(size) / stride)
+    let status = ids.withUnsafeMutableBytes { buffer -> OSStatus in
+      guard let pointer = buffer.baseAddress else { return -1 }
+      return AudioObjectGetPropertyData(system, &property, 0, nil, &size, pointer)
+    }
+    guard status == noErr else { return }
+    let nextDevices: [AudioOutput] = ids.compactMap { id in
+      var streams = address(kAudioDevicePropertyStreams, scope: kAudioObjectPropertyScopeOutput)
+      var streamSize: UInt32 = 0
+      guard AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &streamSize) == noErr,
+        streamSize > 0
+      else { return nil }
+      var nameAddress = address(kAudioObjectPropertyName)
+      var name: Unmanaged<CFString>?
+      var nameSize = UInt32(MemoryLayout.size(ofValue: name))
+      guard AudioObjectGetPropertyData(id, &nameAddress, 0, nil, &nameSize, &name) == noErr,
+        let name
+      else { return nil }
+      return AudioOutput(id: id, name: name.takeRetainedValue() as String)
+    }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    if devices != nextDevices { devices = nextDevices }
+
+    var defaultAddress = address(kAudioHardwarePropertyDefaultOutputDevice)
+    var device = AudioDeviceID(0)
+    var deviceSize = UInt32(MemoryLayout.size(ofValue: device))
+    if AudioObjectGetPropertyData(system, &defaultAddress, 0, nil, &deviceSize, &device) == noErr,
+      selected != device
+    {
+      selected = device
+    }
+  }
+
+  func select(_ output: AudioOutput) {
+    var property = address(kAudioHardwarePropertyDefaultOutputDevice)
+    var id = output.id
+    let size = UInt32(MemoryLayout.size(ofValue: id))
+    if AudioObjectSetPropertyData(system, &property, 0, nil, size, &id) == noErr {
+      message = nil
+      refresh()
+    } else {
+      message = "macOS could not switch to \(output.name)."
+    }
+  }
+
+  private func address(
+    _ selector: AudioObjectPropertySelector,
+    scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal
+  ) -> AudioObjectPropertyAddress {
+    AudioObjectPropertyAddress(
+      mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+  }
+}
