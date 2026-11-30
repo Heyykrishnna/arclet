@@ -46,3 +46,47 @@ final class NotchHaptics {
   }
 }
 
+final class NotchInstanceLock {
+  private let descriptor: Int32
+
+  init?(url: URL) {
+    let descriptor = open(url.path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
+    guard descriptor >= 0 else { return nil }
+    guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+      close(descriptor)
+      return nil
+    }
+    self.descriptor = descriptor
+  }
+
+  deinit { close(descriptor) }
+}
+
+private struct NotchFeedbackKey: EnvironmentKey {
+  static let defaultValue: @MainActor @Sendable (NotchFeedback) -> Void = { _ in }
+}
+
+private struct NotchRequestKeyboardKey: EnvironmentKey {
+  static let defaultValue: @MainActor @Sendable () -> Void = {}
+}
+
+private struct NotchReducedMotionKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+extension EnvironmentValues {
+  var notchRequestKeyboard: @MainActor @Sendable () -> Void {
+    get { self[NotchRequestKeyboardKey.self] }
+    set { self[NotchRequestKeyboardKey.self] = newValue }
+  }
+
+  var notchFeedback: @MainActor @Sendable (NotchFeedback) -> Void {
+    get { self[NotchFeedbackKey.self] }
+    set { self[NotchFeedbackKey.self] = newValue }
+  }
+
+  var notchReducedMotion: Bool {
+    get { self[NotchReducedMotionKey.self] }
+    set { self[NotchReducedMotionKey.self] = newValue }
+  }
+}
