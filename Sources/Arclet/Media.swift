@@ -198,3 +198,49 @@ final class MediaController {
   private var queuedSeek: Double?
   private var playbackRevision = 0
 
+  var track: Track?
+  private(set) var artwork: NSImage?
+  private(set) var albumTheme: AlbumTheme?
+  let meter = PlaybackMeter()
+  let lyricController: LyricsController
+  var message: String?
+  var runningPlayers: [Player] = []
+  var chosenPlayer: Player?
+  var hasConnection: Bool { !connected.isEmpty }
+
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+    lyricController = LyricsController(defaults: defaults)
+    connected = Set(defaults.stringArray(forKey: "connectedPlayers") ?? [])
+  }
+
+  func isConnected(_ player: Player) -> Bool { connected.contains(player.id) }
+
+  func connect(_ player: Player) {
+    connected.insert(player.id)
+    denied.remove(player.id)
+    defaults.set(Array(connected), forKey: "connectedPlayers")
+    chosenPlayer = player
+    message = nil
+    if !NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == player.id })
+    {
+      open(player)
+    }
+    refresh()
+  }
+
+  func open(_ player: Player) {
+    guard let location = NSWorkspace.shared.urlForApplication(withBundleIdentifier: player.id)
+    else {
+      message = "\(player.rawValue) is not installed."
+      return
+    }
+    NSWorkspace.shared.openApplication(at: location, configuration: .init()) {
+      [weak self] _, error in
+      let failed = error != nil
+      Task { @MainActor in
+        if failed { self?.message = "Could not open \(player.rawValue)." } else { self?.refresh() }
+      }
+    }
+  }
+
