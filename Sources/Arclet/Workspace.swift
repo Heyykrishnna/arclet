@@ -339,3 +339,8 @@ struct DisplayChoice: Identifiable {
   let name: String
 }
 
+struct ClipboardItem: Identifiable {
+  let id = UUID()
+  let text: String
+  let date: Date
+}
