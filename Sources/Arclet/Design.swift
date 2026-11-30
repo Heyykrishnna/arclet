@@ -232,3 +232,73 @@ struct ActionButton: View {
   }
 }
 
+struct EmptyPane: View {
+  let icon: String
+  let title: String
+  let detail: String
+
+  var body: some View {
+    VStack(spacing: 6) {
+      Image(systemName: icon).font(.system(size: 21, weight: .light)).foregroundStyle(Ink.secondary)
+      Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.text)
+      if !detail.isEmpty {
+        Text(detail).font(.system(size: 11)).foregroundStyle(Ink.secondary).multilineTextAlignment(
+          .center)
+      }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(6)
+  }
+}
+
+struct PlayerArt: View {
+  let artwork: NSImage?
+  let tint: Color
+  let size: CGFloat
+
+  var body: some View {
+    Group {
+      if let artwork {
+        Image(nsImage: artwork).resizable().scaledToFill()
+      } else {
+        ZStack {
+          LinearGradient(
+            colors: [tint.opacity(0.20), tint.opacity(0.025)],
+            startPoint: .topLeading, endPoint: .bottomTrailing)
+          Image(systemName: "waveform")
+            .font(.system(size: size * 0.45, weight: .light))
+            .foregroundStyle(tint)
+        }
+      }
+    }
+    .frame(width: size, height: size)
+    .clipShape(RoundedRectangle(cornerRadius: max(4, size * 0.18), style: .continuous))
+    .overlay {
+      RoundedRectangle(cornerRadius: max(4, size * 0.18), style: .continuous)
+        .strokeBorder(.white.opacity(size >= 40 ? 0.50 : 0.20))
+    }
+    .shadow(color: size >= 40 ? tint.opacity(0.36) : .clear, radius: 13, x: 0, y: 5)
+    .shadow(color: size >= 40 ? .black.opacity(0.34) : .clear, radius: 6, x: 0, y: 4)
+    .accessibilityHidden(true)
+  }
+}
+
+struct PlaybackButtons: View {
+  let media: MediaController
+  let tint: Color
+  var large = false
+
+  var body: some View {
+    HStack(spacing: large ? 12 : 3) {
+      GlyphButton(icon: "backward.end.fill", title: "Previous track", size: large ? 36 : 25) {
+        media.action(.previous)
+      }
+      GlyphButton(
+        icon: media.track?.playing == true ? "pause.fill" : "play.fill",
+        title: media.track?.playing == true ? "Pause" : "Play",
+        color: tint, size: large ? 41 : 29
+      ) { media.action(.toggle) }
+      GlyphButton(icon: "forward.end.fill", title: "Next track", size: large ? 36 : 25) {
+        media.action(.next)
+      }
+    }.disabled(media.track == nil)
+  }
+}
