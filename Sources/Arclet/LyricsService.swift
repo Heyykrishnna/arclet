@@ -214,3 +214,14 @@ actor LyricsCatalog {
   }
 }
 
+@MainActor
+@Observable
+final class LyricsController {
+  private let defaults: UserDefaults
+  private let catalog: LyricsCatalog
+  private var track: Track?
+  private var localLyrics: (@Sendable () async -> String?)?
+  private var cache: [String: LyricsState] = [:]
+  private var cacheOrder: [String] = []
+  private var task: Task<Void, Never>?
+
