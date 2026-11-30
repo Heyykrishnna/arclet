@@ -55,3 +55,38 @@ struct DotClock: View {
   }
 }
 
+enum TimerAdjustment {
+  static let step = 15
+  private static let pointsPerStep: CGFloat = 4
+
+  static func seconds(from start: Int, by points: CGFloat) -> Int {
+    guard points.isFinite else { return start }
+    let limit = CGFloat(TimerState.adjustmentRange.upperBound / step)
+    let steps = min(limit, max(-limit, points / pointsPerStep))
+    return seconds(from: start, adding: Int(steps.rounded()) * step)
+  }
+
+  static func seconds(from start: Int, adding offset: Int) -> Int {
+    guard offset != 0, start != 0 || offset > 0 else { return start }
+    let range = TimerState.adjustmentRange
+    return min(range.upperBound, max(range.lowerBound, start + offset))
+  }
+}
+
+struct TimerScrub {
+  let initialSeconds: Int
+  private(set) var seconds: Int
+
+  init(seconds: Int) {
+    initialSeconds = seconds
+    self.seconds = seconds
+  }
+
+  mutating func update(translation: CGFloat) -> Bool {
+    let next = TimerAdjustment.seconds(from: initialSeconds, by: translation)
+    guard next != seconds else { return false }
+    seconds = next
+    return true
+  }
+}
+
