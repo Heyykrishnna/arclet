@@ -1,0 +1,218 @@
+import SwiftUI
+
+struct MediaPage: View {
+  let workspace: Workspace
+  let accent: Color
+  @ViewState private var scrub: Double?
+  @ViewState private var seeking = false
+
+  private var media: MediaController { workspace.media }
+  private var lyrics: LyricsController { media.lyricController }
+
+  var body: some View {
+    HStack(spacing: 9) {
+      Card(tint: accent, padding: 11, albumTheme: media.albumTheme) {
+        VStack(alignment: .leading, spacing: 7) {
+          HStack {
+            Spacer()
+            playerMenu
+          }
+          if let track = media.track { playing(track) } else { connect }
+          if let message = media.message {
+            Text(message).font(.system(size: 10)).foregroundStyle(Ink.secondary).lineLimit(2)
+          }
+          Rectangle().fill(Ink.line).frame(height: 1)
+          outputs
+        }
+      }
+      Card(padding: 12) { lyricPanel }
+    }
+  }
+
+  private var playerMenu: some View {
+    GlassMenu(
+      title: "Player", value: media.track?.player.rawValue ?? "Player",
+      choices: Player.allCases.flatMap { player in
+        [
+          GlassChoice(
+            title: media.isConnected(player)
+              ? "Use \(player.rawValue)" : "Connect \(player.rawValue)",
+            icon: player == .music ? "music.note" : "waveform",
+            selected: media.track?.player == player
+          ) {
+            media.connect(player)
+          },
+          GlassChoice(title: "Open \(player.rawValue)", icon: "arrow.up.right") {
+            media.open(player)
+          },
+        ]
+      }
+    )
+  }
+
+  private func playing(_ track: Track) -> some View {
+    VStack(alignment: .leading, spacing: 5) {
+      HStack(spacing: 10) {
+        PlayerArt(artwork: media.artwork, tint: media.albumTheme?.primary.color ?? accent, size: 73)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(track.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+          Text(track.artist.isEmpty ? track.player.rawValue : track.artist)
+            .font(.system(size: 11)).foregroundStyle(Ink.secondary).lineLimit(1)
+        }
+        Spacer(minLength: 2)
+        PlaybackButtons(media: media, tint: accent)
+      }
+      Spacer(minLength: 0)
+      let elapsed = min(track.duration, scrub ?? track.elapsed(at: workspace.date))
+      if track.duration > 0 {
+        HStack(spacing: 5) {
+          Text(Workspace.clockText(Int(elapsed)))
+            .frame(minWidth: 32, alignment: .leading)
+          LiquidSlider(
+            title: "Playback position",
+            value: Binding(
+              get: { elapsed },
+              set: { value in
+                scrub = value
+                if !seeking {
+                  media.action(.seek(value))
+                  scrub = nil
+                }
+              }), range: 0...track.duration, increment: 5,
+            valueLabel: Workspace.clockText(Int(elapsed)), accent: accent,
+            onEditingChanged: { active in
+              seeking = active
+              if !active, let scrub {
+                media.action(.seek(scrub))
+                self.scrub = nil
+              }
+            }
+          )
+          Text(Workspace.clockText(Int(track.duration)))
+            .frame(minWidth: 32, alignment: .trailing)
+        }
+        .font(.system(size: 9, design: .monospaced))
+        .foregroundStyle(Ink.secondary)
+      }
+    }.onChange(of: track.signature) {
+      scrub = nil
+      seeking = false
+    }
+  }
+
+  private var connect: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Spacer(minLength: 0)
+      Text("Choose a player").font(.system(size: 19, weight: .semibold)).tracking(-0.4)
+      Text("Connect the desktop player to control playback and see lyrics.")
+        .font(.system(size: 11)).foregroundStyle(Ink.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+      HStack(spacing: 6) {
+        ActionButton(title: "Apple Music", icon: "music.note", tint: accent) {
+          media.connect(.music)
+        }
+        ActionButton(title: "Spotify", icon: "waveform") { media.connect(.spotify) }
+      }.liquidGroup()
+      Spacer(minLength: 0)
+    }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var outputs: some View {
+    HStack(spacing: 5) {
+      Text("Audio output").font(.system(size: 11)).foregroundStyle(Ink.secondary)
+      Spacer(minLength: 0)
+      if workspace.audio.devices.isEmpty {
+        Text("Unavailable").font(.system(size: 10)).foregroundStyle(Ink.secondary)
+      } else {
+        GlassMenu(
+          title: "Audio output",
+          value: workspace.audio.devices.first { $0.id == workspace.audio.selected }?.name
+            ?? "Choose",
+          width: 140,
+          choices: workspace.audio.devices.map { device in
+            GlassChoice(
+              title: device.name, key: "audio-\(device.id)", icon: "speaker.wave.2",
+              selected: device.id == workspace.audio.selected
+            ) { workspace.audio.select(device) }
+          }
+        )
+      }
+    }
+    .help(workspace.audio.message ?? "Select your Mac’s current sound output.")
+  }
+
+  private var lyricPanel: some View {
+    VStack(alignment: .leading, spacing: 7) {
+      HStack {
+        Spacer()
+        GlyphButton(icon: "arrow.clockwise", title: "Find lyrics now", size: 22) { lyrics.retry() }
+          .disabled(media.track == nil || lyrics.state == .loading)
+        if lyrics.importing {
+          ProgressView().controlSize(.small).accessibilityLabel("Importing lyrics")
+        }
+        GlyphButton(icon: "square.and.arrow.down", title: "Import LRC lyrics", size: 22) {
+          lyrics.chooseFile()
+        }.disabled(media.track == nil || lyrics.importing)
+      }
+      lyricContent.frame(maxWidth: .infinity, maxHeight: .infinity)
+      if let message = lyrics.importError {
+        Text(message).font(.system(size: 10)).foregroundStyle(Ink.secondary).lineLimit(2)
+      }
+    }
+  }
+
+  @ViewBuilder private var lyricContent: some View {
+    switch lyrics.state {
+    case .idle:
+      EmptyPane(
+        icon: "music.note.list", title: "Waiting for playback",
+        detail: "Play a track in a connected player.")
+    case .loading:
+      VStack(spacing: 8) {
+        ProgressView().controlSize(.small)
+        Text("Finding lyrics…").font(.system(size: 11)).foregroundStyle(Ink.secondary)
+      }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    case .synced(let lines, let source):
+      VStack(alignment: .leading, spacing: 5) {
+        SyncedLyricsPanel(
+          lines: lines, elapsed: media.track?.elapsed(at: workspace.date) ?? 0,
+          accent: accent, reducedMotion: workspace.reduceMotion
+        ) { media.action(.seek($0)) }
+        sourceLine(source, timing: "Synced")
+      }
+    case .plain(let text, let source):
+      VStack(alignment: .leading, spacing: 5) {
+        ScrollView {
+          Text(text).font(.system(size: 13, weight: .medium)).lineSpacing(6)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 4)
+        }
+        sourceLine(source, timing: "Text")
+      }
+    case .instrumental:
+      EmptyPane(icon: "waveform", title: "Instrumental track", detail: "")
+    case .unavailable:
+      EmptyPane(
+        icon: "quote.bubble", title: lyrics.automatic ? "No matching lyrics" : "Auto-lookup is off",
+        detail: lyrics.automatic
+          ? "Try another track or import an LRC file."
+          : "Use Find lyrics now or import an LRC file."
+      )
+    case .offline:
+      EmptyPane(
+        icon: "wifi.slash", title: "Lyrics lookup unavailable",
+        detail: "Try again or import an LRC file for this track.")
+    }
+  }
+
+  private func sourceLine(_ source: LyricsSource, timing: String) -> some View {
+    HStack(spacing: 5) {
+      Image(systemName: timing == "Synced" ? "dot.radiowaves.left.and.right" : "text.alignleft")
+      Text("\(timing) · \(source.rawValue)")
+    }
+    .font(.system(size: 9, weight: .medium)).foregroundStyle(Ink.secondary)
+    .accessibilityElement(children: .combine)
+  }
+}
+
