@@ -88,3 +88,152 @@ private actor PlaybackTapDriver {
   }
 }
 
+private final class PlaybackTap {
+  private var tapID = AudioObjectID(kAudioObjectUnknown)
+  private var deviceID = AudioObjectID(kAudioObjectUnknown)
+  private var procedure: AudioDeviceIOProcID?
+  private var started = false
+  private var closed = false
+
+  @available(macOS 14.2, *)
+  init?(target: PlaybackTapTarget, meter: PlaybackMeter) {
+    let processes = Self.processes(for: target)
+    guard !processes.isEmpty else { return nil }
+    let description = CATapDescription(monoMixdownOfProcesses: processes)
+    description.name = "Arclet Playback Wave"
+    description.isPrivate = true
+    description.muteBehavior = .unmuted
+    guard AudioHardwareCreateProcessTap(description, &tapID) == noErr else { return nil }
+
+    var format = AudioStreamBasicDescription()
+    var formatSize = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+    var formatAddress = Self.address(kAudioTapPropertyFormat)
+    guard AudioObjectGetPropertyData(tapID, &formatAddress, 0, nil, &formatSize, &format) == noErr,
+      format.mFormatID == kAudioFormatLinearPCM,
+      format.mFormatFlags & kAudioFormatFlagIsFloat != 0,
+      format.mBitsPerChannel == 32
+    else {
+      close()
+      return nil
+    }
+    let aggregate: [String: Any] = [
+      kAudioAggregateDeviceNameKey: "Arclet Playback Wave",
+      kAudioAggregateDeviceUIDKey: UUID().uuidString,
+      kAudioAggregateDeviceIsPrivateKey: true,
+      kAudioAggregateDeviceTapAutoStartKey: true,
+      kAudioAggregateDeviceTapListKey: [
+        [kAudioSubTapUIDKey: description.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]
+      ],
+    ]
+    guard AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &deviceID) == noErr,
+      AudioDeviceCreateIOProcIDWithBlock(
+        &procedure, deviceID, nil,
+        { [weak meter] _, input, _, _, _ in
+          meter?.measure(input)
+        }) == noErr,
+      let procedure,
+      AudioDeviceStart(deviceID, procedure) == noErr
+    else {
+      close()
+      return nil
+    }
+    started = true
+  }
+
+  deinit {
+    if #available(macOS 14.2, *) { close() }
+  }
+
+  @available(macOS 14.2, *)
+  private func close() {
+    guard !closed else { return }
+    closed = true
+    if let procedure {
+      if started { AudioDeviceStop(deviceID, procedure) }
+      AudioDeviceDestroyIOProcID(deviceID, procedure)
+    }
+    if deviceID != kAudioObjectUnknown { AudioHardwareDestroyAggregateDevice(deviceID) }
+    if tapID != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tapID) }
+  }
+
+  private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress
+  {
+    AudioObjectPropertyAddress(
+      mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain)
+  }
+
+  @available(macOS 14.2, *)
+  private static func processes(for target: PlaybackTapTarget) -> [AudioObjectID] {
+    let system = AudioObjectID(kAudioObjectSystemObject)
+    var listAddress = address(kAudioHardwarePropertyProcessObjectList)
+    var byteCount: UInt32 = 0
+    guard AudioObjectGetPropertyDataSize(system, &listAddress, 0, nil, &byteCount) == noErr,
+      byteCount > 0
+    else { return [] }
+    var ids = [AudioObjectID](
+      repeating: kAudioObjectUnknown, count: Int(byteCount) / MemoryLayout<AudioObjectID>.stride)
+    let status = ids.withUnsafeMutableBytes { access in
+      guard let storage = access.baseAddress else {
+        return OSStatus(kAudioHardwareBadPropertySizeError)
+      }
+      return AudioObjectGetPropertyData(system, &listAddress, 0, nil, &byteCount, storage)
+    }
+    guard status == noErr else { return [] }
+    return ids.filter { id in
+      guard id != kAudioObjectUnknown else { return false }
+      var pid: pid_t = 0
+      var pidSize = UInt32(MemoryLayout<pid_t>.size)
+      var pidAddress = address(kAudioProcessPropertyPID)
+      if AudioObjectGetPropertyData(id, &pidAddress, 0, nil, &pidSize, &pid) == noErr,
+        pid == target.pid
+      {
+        return true
+      }
+      var bundleAddress = address(kAudioProcessPropertyBundleID)
+      var bundleSize = UInt32(MemoryLayout<CFString?>.size)
+      var bundle: CFString?
+      let bundleStatus = withUnsafeMutablePointer(to: &bundle) { pointer in
+        AudioObjectGetPropertyData(id, &bundleAddress, 0, nil, &bundleSize, pointer)
+      }
+      guard bundleStatus == noErr, let bundle else { return false }
+      let id = bundle as String
+      return id == target.player.id || id.hasPrefix(target.player.id + ".")
+    }
+  }
+}
+
+struct CompactPlaybackWave: View {
+  let track: Track
+  let theme: AlbumTheme?
+  let fallback: Color
+  let meter: PlaybackMeter
+  let reactive: Bool
+  let paused: Bool
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
+
+  var body: some View {
+    TimelineView(
+      .animation(minimumInterval: 1.0 / 30, paused: paused || reducedMotion || systemReducedMotion)
+    ) { context in
+      let elapsed = track.elapsed(at: context.date)
+      let levels = reactive ? meter.levels : nil
+      let tint = theme?.primary.color ?? fallback
+      let end = theme?.secondary.color ?? fallback
+      HStack(spacing: 1.8) {
+        ForEach(0..<5) { index in
+          let offset = Double(index)
+          let phase = sin(elapsed * (5.2 + offset * 0.36) - offset * 1.35)
+          let motion = reducedMotion || systemReducedMotion ? 0.42 : (phase + 1) / 2
+          let strength = levels.map { $0.loudness * 0.75 + $0.peak * 0.25 } ?? 0.40
+          Capsule().fill(LinearGradient(colors: [end, tint], startPoint: .top, endPoint: .bottom))
+            .frame(width: 1.7, height: 2.5 + 11 * strength * (0.32 + motion * 0.68))
+        }
+      }
+      .frame(width: 22, height: 16)
+      .shadow(color: tint.opacity(0.43), radius: 3)
+    }
+    .accessibilityHidden(true)
+  }
+}
