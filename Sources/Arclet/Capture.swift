@@ -117,3 +117,57 @@ struct CameraPreview: NSViewRepresentable {
   }
 }
 
+@MainActor
+@Observable
+final class SpeechController {
+  private let engine = AVAudioEngine()
+  private var recognitionTask: SFSpeechRecognitionTask?
+  private var request: SFSpeechAudioBufferRecognitionRequest?
+  private var recognizer: SFSpeechRecognizer?
+  private var tapInstalled = false
+  private var token = UUID()
+  var listening = false
+  var loading = false
+  var message: String?
+  var transcript = ""
+
+  func start(context: [String]) {
+    guard !listening, !loading else { return }
+    let token = UUID()
+    self.token = token
+    loading = true
+    message = nil
+    transcript = ""
+    Task {
+      defer { if token == self.token { loading = false } }
+      guard let recognizer = SFSpeechRecognizer(), recognizer.supportsOnDeviceRecognition,
+        recognizer.isAvailable
+      else {
+        message = "On-device speech recognition is unavailable for this Mac or language."
+        return
+      }
+      let speechAllowed = await withCheckedContinuation { continuation in
+        SFSpeechRecognizer.requestAuthorization { status in
+          continuation.resume(returning: status == .authorized)
+        }
+      }
+      guard token == self.token else { return }
+      let micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+      let micAllowed =
+        micStatus == .notDetermined
+        ? await AVCaptureDevice.requestAccess(for: .audio) : micStatus == .authorized
+      guard token == self.token else { return }
+      guard speechAllowed && micAllowed else {
+        message = "Allow Speech Recognition and Microphone access in System Settings."
+        return
+      }
+      do {
+        try begin(recognizer: recognizer, token: token, context: context)
+        listening = true
+      } catch {
+        stop()
+        message = "The microphone could not start."
+      }
+    }
+  }
+
