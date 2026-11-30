@@ -58,3 +58,29 @@ struct HomePage: View {
     }
   }
 
+  private var timer: some View {
+    Card(padding: 10) {
+      HStack(spacing: 9) {
+        Image(systemName: "timer").font(.system(size: 17, weight: .light)).foregroundStyle(accent)
+          .frame(width: 29, height: 29).background(
+            accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
+        Button {
+          workspace.select(.focus)
+        } label: {
+          DotClock(time: workspace.timerText, color: accent)
+            .frame(width: 90, height: 20)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Open focus timer")
+        .accessibilityValue(workspace.timerText)
+        Spacer()
+        GlyphButton(
+          icon: workspace.timer.deadline == nil ? "play.fill" : "pause.fill",
+          title: workspace.timer.deadline == nil ? "Start timer" : "Pause timer", color: accent
+        ) {
+          workspace.toggleTimer()
+        }
+      }.frame(maxHeight: .infinity)
+    }
+  }
+
