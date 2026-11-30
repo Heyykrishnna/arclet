@@ -58,3 +58,75 @@ func openPanelStaysOpenWhilePinnedOrAControlHasFocus() {
   #expect(elapsed)
 }
 
+@Test
+func hoverSpringsGetThePanelMovingEarlyAndSettleWithoutAVisibleBounce() {
+  let firstFrame = NotchMotion.spring.value(target: 1.0, initialVelocity: 0.0, time: 1.0 / 60)
+  let early = NotchMotion.spring.value(target: 1.0, initialVelocity: 0.0, time: 0.075)
+  let settled = NotchMotion.spring.value(target: 1.0, initialVelocity: 0.0, time: 0.32)
+  let reverse = NotchMotion.spring.value(target: -1.0, initialVelocity: 0.0, time: 0.075)
+  #expect((0.035...0.055).contains(firstFrame))
+  #expect(NotchPhase(progress: early).panelOpacity > 0.24)
+  #expect((0.98...1.01).contains(settled))
+  #expect(abs(early + reverse) < 0.0001)
+}
+
+@Test
+func compactAndExpandedNotchesUseTheSameAnchorAtADisplayEdge() {
+  let geometry = NotchGeometry(
+    screen: CGRect(x: -840, y: 30, width: 840, height: 700),
+    left: nil, right: nil, safeTop: 0
+  )
+  let frames = geometry.alignedFrames(
+    compact: CGSize(width: 156, height: 30),
+    expanded: CGSize(width: 740, height: 310),
+    offset: 80
+  )
+  #expect(frames.expanded.maxX == geometry.screen.maxX)
+  #expect(frames.expanded.midX == frames.compact.midX)
+  #expect(frames.expanded.maxY == frames.compact.maxY)
+  #expect(PanelDensity.standard.width > 700)
+  #expect(PanelDensity.standard.height < 330)
+}
+
+@Test @MainActor
+func hapticFeedbackRespectsItsSettingAndCoalescesRapidActions() {
+  var delivered: [NotchFeedback] = []
+  let haptics = NotchHaptics { delivered.append($0) }
+  haptics.send(.open, enabled: false, at: 10)
+  haptics.send(.open, enabled: true, at: 10)
+  haptics.send(.selection, enabled: true, at: 10.03)
+  haptics.send(.selection, enabled: true, at: 10.08)
+  haptics.send(.control, enabled: true, at: 10.10)
+  haptics.send(.control, enabled: true, at: 10.16)
+  haptics.send(.dropTarget, enabled: true, at: 10.24)
+  haptics.send(.close, enabled: true, at: 10.33)
+  #expect(delivered == [.open, .selection, .control, .dropTarget, .close])
+}
+
+@Test @MainActor
+func timerDetentsUseLevelFeedbackAndCoalesceRapidUpdates() {
+  var delivered: [NotchFeedback] = []
+  let haptics = NotchHaptics { delivered.append($0) }
+  haptics.send(.timerStep, enabled: false, at: 20)
+  haptics.send(.timerStep, enabled: true, at: 20.01)
+  haptics.send(.timerStep, enabled: true, at: 20.031)
+  haptics.send(.timerStep, enabled: true, at: 20.06)
+  haptics.send(.control, enabled: true, at: 20.061)
+  #expect(NotchFeedback.timerStep.pattern == .levelChange)
+  #expect(delivered == [.timerStep, .timerStep])
+}
+
+@Test
+func onlyOneInstanceCanOwnTheNotchAtATime() throws {
+  let url = FileManager.default.temporaryDirectory.appendingPathComponent("arclet-lock-\(UUID())")
+  defer { try? FileManager.default.removeItem(at: url) }
+  do {
+    let owner = try #require(NotchInstanceLock(url: url))
+    withExtendedLifetime(owner) {
+      let duplicate = NotchInstanceLock(url: url)
+      #expect(duplicate == nil)
+    }
+  }
+  let replacement = NotchInstanceLock(url: url)
+  #expect(replacement != nil)
+}
