@@ -37,3 +37,59 @@ func exactLyricsLookupEncodesMetadataAndSynchronizesTheCorrectLines() async thro
   #expect(Lyrics.activeIndex(in: lines, at: 5) == 0)
 }
 
+@Test
+func catalogFallbackSelectsTheMatchingVersionAndRejectsWrongDurations() async throws {
+  let song = LyricsTrack(title: "Moon Track", artist: "Studio A", album: "Sessions", duration: 160)
+  let catalog = LyricsCatalog { request in
+    if request.url?.path == "/api/get" { return .init(data: Data(), status: 404) }
+    return .init(
+      data: Data(
+        #"""
+        [
+          {"trackName":"Moon Track","artistName":"Studio A","albumName":"Live","duration":160,"syncedLyrics":"[00:12]Different album"},
+          {"trackName":"Moon Track","artistName":"Studio A","albumName":"Sessions","duration":201,"syncedLyrics":"[00:12]Different cut"},
+          {"trackName":"Moon Track","artistName":"Studio A","albumName":"Sessions","duration":161,"syncedLyrics":"[00:12]Correct version"}
+        ]
+        """#.utf8
+      ), status: 200
+    )
+  }
+
+  let result = try await catalog.lookup(song)
+  #expect(result == .synced([LyricLine(id: 0, time: 12, text: "Correct version")], .catalog))
+}
+
+@Test
+func rateLimitBackoffPreventsFurtherRequests() async {
+  let counter = RequestCounter()
+  let song = LyricsTrack(title: "Moon Track", artist: "Studio A", album: "", duration: 160)
+  let catalog = LyricsCatalog { _ in
+    await counter.add()
+    return .init(data: Data(), status: 429, retryAfter: 30)
+  }
+  await #expect(throws: LyricsCatalog.CatalogError.throttled) { try await catalog.lookup(song) }
+  await #expect(throws: LyricsCatalog.CatalogError.throttled) { try await catalog.lookup(song) }
+  let count = await counter.count
+  #expect(count == 1)
+}
+
+@Test
+func notchMorphKeepsDimensionsAndFadesWithinTheirBounds() {
+  let closed = NotchPhase(progress: -0.03)
+  let middle = NotchPhase(progress: 0.50)
+  let open = NotchPhase(progress: 1.05)
+  #expect(closed.width(from: 266, to: 650) == 266)
+  #expect(middle.width(from: 266, to: 650) > 458)
+  #expect(open.width(from: 266, to: 650) == 650)
+  #expect(closed.height(from: 32, to: 310) == 32)
+  #expect(middle.height(from: 32, to: 310) < 171)
+  #expect(open.height(from: 32, to: 310) == 310)
+  #expect(closed.chipOpacity == 1 && closed.panelOpacity == 0)
+  #expect(middle.chipOpacity == 0 && (0.5...0.7).contains(middle.panelOpacity))
+  #expect(open.chipOpacity == 0 && open.panelOpacity == 1)
+}
+
+private actor RequestCounter {
+  private(set) var count = 0
+  func add() { count += 1 }
+}
