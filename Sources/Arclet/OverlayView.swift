@@ -182,3 +182,59 @@ struct OverlayView: View {
   }
 }
 
+private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
+  let layout: PanelLayout
+  let background: BackdropPreferences
+  var progress: CGFloat
+  let expanded: Bool
+  let dropTarget: Bool
+  let compact: Compact
+  let panel: Panel
+
+  nonisolated var animatableData: CGFloat {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  var body: some View {
+    let phase = NotchPhase(progress: progress)
+    let shell = ShellShape(hardware: layout.hardware, progress: phase.progress)
+    let width = phase.width(from: layout.compactWidth, to: layout.width)
+    let height = phase.height(from: layout.compactHeight, to: layout.height)
+    ZStack(alignment: .top) {
+      if expanded || phase.progress > 0 {
+        panel
+          .frame(width: layout.width, height: layout.height)
+          .opacity(phase.panelOpacity)
+          .offset(y: -10 * (1 - phase.progress))
+          .allowsHitTesting(expanded)
+          .accessibilityHidden(!expanded)
+      }
+      if !expanded || phase.progress < 1 {
+        compact
+          .frame(width: layout.compactWidth, height: layout.compactHeight)
+          .opacity(phase.chipOpacity)
+          .allowsHitTesting(!expanded)
+          .accessibilityHidden(expanded)
+      }
+    }
+    .frame(width: width, height: height, alignment: Alignment(horizontal: .center, vertical: .top))
+    .background(alignment: .top) {
+      PanelBackdrop(
+        background: background, width: layout.width, height: layout.height,
+        progress: phase.glassOpacity)
+    }
+    .clipShape(shell)
+    .overlay {
+      let rim = background.style == .black ? 0.09 : 0.44
+      shell.stroke(
+        .white.opacity(dropTarget ? 0.78 : rim * phase.progress), lineWidth: 1.5
+      )
+      .clipShape(shell)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+    }
+    .contentShape(shell)
+  }
+}
+
