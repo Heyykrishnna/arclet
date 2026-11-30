@@ -186,3 +186,23 @@ private struct ShelfDropZone: ViewModifier {
 
   func body(content: Content) -> some View {
     content
+      .background {
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .fill(targeted ? color.opacity(0.17) : .clear)
+      }
+      .overlay {
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .strokeBorder(targeted ? color.opacity(0.82) : .clear, lineWidth: 2)
+          .allowsHitTesting(false)
+      }
+      .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .onDrop(
+        of: [UTType.fileURL],
+        isTargeted: Binding(
+          get: { targeted },
+          set: { active in
+            if active { activeTarget = destination } else if targeted { activeTarget = nil }
+          }
+        ), perform: receive)
+  }
+}
