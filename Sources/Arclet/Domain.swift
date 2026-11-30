@@ -292,3 +292,81 @@ enum PrompterText {
   }
 }
 
+extension PrompterText {
+  static func follow(transcript: String, lines: [String], from index: Int) -> Int? {
+    guard lines.indices.contains(index) else { return nil }
+    let spoken = words(transcript)
+    guard spoken.count >= 2 else { return nil }
+    let last = min(lines.count - 1, index + 3)
+    for candidate in (index...last).reversed() {
+      let expected = words(lines[candidate])
+      let count = min(4, expected.count, spoken.count)
+      guard count >= 2 else { continue }
+      let phrase = Array(spoken.suffix(count))
+      if candidate < lines.count - 1, Array(expected.suffix(count)) == phrase {
+        return candidate + 1
+      }
+      if candidate > index, expected.windows(of: count).contains(phrase) { return candidate }
+    }
+    return nil
+  }
+}
+
+extension Array where Element == String {
+  fileprivate func windows(of length: Int) -> [[String]] {
+    guard length > 0, length <= count else { return [] }
+    return (0...count - length).map { Array(self[$0..<$0 + length]) }
+  }
+}
+
+struct NotchPhase {
+  let progress: CGFloat
+
+  init(progress: CGFloat) {
+    self.progress = min(1, max(0, progress))
+  }
+
+  func width(from start: CGFloat, to end: CGFloat) -> CGFloat {
+    start + (end - start) * (progress + 0.55 * progress * (1 - progress))
+  }
+
+  func height(from start: CGFloat, to end: CGFloat) -> CGFloat {
+    start + (end - start) * (progress - 0.40 * progress * (1 - progress))
+  }
+
+  var chipOpacity: Double { 1 - fade(from: 0.03, to: 0.28) }
+  var panelOpacity: Double { fade(from: 0.20, to: 0.73) }
+  var glassOpacity: Double { fade(from: 0.10, to: 0.78) }
+
+  private func fade(from start: CGFloat, to end: CGFloat) -> Double {
+    let position = min(1, max(0, (progress - start) / (end - start)))
+    return Double(position * position * (3 - 2 * position))
+  }
+}
+
+struct NotchHover {
+  private var outsideSince: TimeInterval?
+  private var inhibited = false
+
+  mutating func shouldOpen(insideChip: Bool, insideRearmArea: Bool, hoverEnabled: Bool) -> Bool {
+    if !insideRearmArea { inhibited = false }
+    return hoverEnabled && insideChip && !inhibited
+  }
+
+  mutating func shouldClose(insidePanel: Bool, heldOpen: Bool, at time: TimeInterval) -> Bool {
+    guard !insidePanel, !heldOpen else {
+      resetExit()
+      return false
+    }
+    if let outsideSince { return time >= outsideSince + 0.16 }
+    outsideSince = time
+    return false
+  }
+
+  mutating func closed(manually: Bool) {
+    inhibited = manually
+    resetExit()
+  }
+
+  mutating func resetExit() { outsideSince = nil }
+}
