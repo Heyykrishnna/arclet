@@ -90,3 +90,82 @@ struct TimerScrub {
   }
 }
 
+struct TimerRuler: View {
+  let seconds: Int
+  let color: Color
+  let engaged: Bool
+  @ViewState private var hovered = false
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
+
+  var body: some View {
+    let emphasized = engaged || hovered
+    Canvas { context, size in
+      let spacing = size.width / 30
+      let phase = (Double(seconds) / Double(TimerAdjustment.step)).truncatingRemainder(
+        dividingBy: 4)
+      for index in -20...20 {
+        let x = size.width / 2 + (CGFloat(index) + phase) * spacing
+        let major = index.isMultiple(of: 4)
+        let length: CGFloat = major ? 12 : 6
+        let bounds = CGRect(x: x - 0.5, y: (size.height - length) / 2, width: 1, height: length)
+        let opacity = major ? 0.44 : 0.22
+        context.fill(
+          Path(roundedRect: bounds, cornerRadius: 0.5),
+          with: .color(color.opacity(emphasized ? opacity + 0.10 : opacity)))
+      }
+    }
+    .mask {
+      LinearGradient(
+        stops: [
+          .init(color: .clear, location: 0), .init(color: .black, location: 0.15),
+          .init(color: .black, location: 0.85), .init(color: .clear, location: 1),
+        ], startPoint: .leading, endPoint: .trailing)
+    }
+    .overlay {
+      Capsule().fill(color)
+        .frame(width: emphasized ? 3 : 2, height: emphasized ? 22 : 18)
+        .shadow(color: color.opacity(emphasized ? 0.33 : 0.16), radius: 3)
+    }
+    .frame(height: 30)
+    .contentShape(Rectangle())
+    .onHover { hovered = $0 }
+    .animation(
+      reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control), value: hovered)
+  }
+}
+
+struct TimerGlass: View {
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    let light = scheme == .light
+    shape.fill(
+      LinearGradient(
+        colors: light
+          ? [
+            Color(red: 1, green: 0.88, blue: 0.64),
+            Color(red: 0.99, green: 0.74, blue: 0.53).opacity(0.73),
+            Color(red: 0.99, green: 0.89, blue: 0.78).opacity(0.90),
+          ]
+          : [Color(red: 0.32, green: 0.18, blue: 0.10), Color(red: 0.14, green: 0.09, blue: 0.06)],
+        startPoint: .topLeading, endPoint: .bottomTrailing
+      )
+    )
+    .overlay {
+      shape.fill(
+        RadialGradient(
+          colors: [Color.white.opacity(light ? 0.46 : 0.16), .clear],
+          center: .topLeading, startRadius: 0, endRadius: 230)
+      )
+    }
+    .overlay {
+      shape.strokeBorder(
+        LinearGradient(
+          colors: [.white.opacity(light ? 0.75 : 0.24), .white.opacity(0.18)],
+          startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+    .accessibilityHidden(true)
+  }
+}
