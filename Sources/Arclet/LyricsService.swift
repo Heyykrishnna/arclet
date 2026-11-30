@@ -225,3 +225,28 @@ final class LyricsController {
   private var cacheOrder: [String] = []
   private var task: Task<Void, Never>?
 
+  private(set) var automatic: Bool
+  private(set) var state: LyricsState = .idle
+  private(set) var importError: String?
+  private(set) var importing = false
+
+  init(defaults: UserDefaults, catalog: LyricsCatalog = LyricsCatalog()) {
+    self.defaults = defaults
+    self.catalog = catalog
+    automatic = defaults.object(forKey: "automaticLyrics") as? Bool ?? true
+  }
+
+  func setAutomatic(_ enabled: Bool) {
+    guard automatic != enabled else { return }
+    automatic = enabled
+    defaults.set(enabled, forKey: "automaticLyrics")
+    reload()
+  }
+
+  func select(_ track: Track?, localLyrics: (@Sendable () async -> String?)? = nil) {
+    self.track = track
+    self.localLyrics = localLyrics
+    importError = nil
+    reload()
+  }
+
