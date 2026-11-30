@@ -56,3 +56,42 @@ struct CoastalLighting: View {
   }
 }
 
+struct LiquidFinish<S: InsettableShape>: ViewModifier {
+  let shape: S
+  var tint: Color?
+  var clear = false
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
+  @Environment(\.notchWindowGlassEnabled) private var effectsEnabled
+  @Environment(\.notchGlassFinish) private var finish
+
+  @ViewBuilder func body(content: Content) -> some View {
+    if #available(macOS 26, *), effectsEnabled, !reduceTransparency {
+      content.glassEffect(
+        (clear && finish != .smoked ? Glass.clear : .regular).tint(tint).interactive(
+          !reducedMotion && !systemReducedMotion),
+        in: shape
+      )
+    } else {
+      content.background {
+        ZStack {
+          if effectsEnabled && !reduceTransparency {
+            shape.fill(.regularMaterial)
+          } else {
+            shape.fill(scheme == .light ? Color(white: 0.96) : Color(white: 0.19))
+          }
+          if let tint { shape.fill(tint.opacity(0.12)) }
+          shape.strokeBorder(
+            LinearGradient(
+              colors: [Color.white.opacity(0.68), Color.white.opacity(0.14)],
+              startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+          )
+        }
+      }
+    }
+  }
+}
+
