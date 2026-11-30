@@ -141,3 +141,75 @@ func textAndPDFRoundTripThroughAReplacementDestination() async throws {
   #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).count == 3)
 }
 
+@Test
+func conversionRejectsTheSourcePathAndUnsupportedFormats() async throws {
+  let dir = try temporaryFolder()
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let source = dir.appendingPathComponent("notes.txt")
+  let alias = dir.appendingPathComponent("alias.txt")
+  try Data("original".utf8).write(to: source)
+  try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: source)
+  await #expect(throws: FileConversion.Error.sameFile) {
+    try await FileConversion.convert(source, to: alias, format: .pdf)
+  }
+  await #expect(throws: FileConversion.Error.unsupported) {
+    try await FileConversion.convert(
+      source, to: dir.appendingPathComponent("notes.mp4"), format: .mp4)
+  }
+  #expect(try String(contentsOf: source, encoding: .utf8) == "original")
+}
+
+@Test @MainActor
+func panelCanRenderEveryPageInBothDensities() throws {
+  let defaults = try #require(UserDefaults(suiteName: "app.arclet.render.\(UUID())"))
+  let workspace = Workspace(defaults: defaults)
+  let panel = PanelLayout()
+  workspace.expanded = true
+  let geometry = NotchGeometry(
+    screen: CGRect(x: 0, y: 0, width: 1_510, height: 982),
+    left: CGRect(x: 0, y: 945, width: 650, height: 37),
+    right: CGRect(x: 860, y: 945, width: 650, height: 37), safeTop: 37
+  )
+  let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"].map {
+    URL(fileURLWithPath: $0, isDirectory: true)
+  }
+
+  for density in PanelDensity.allCases {
+    panel.update(geometry, density: density)
+    for tab in WorkspaceTab.allCases {
+      workspace.select(tab)
+      let view = OverlayView(
+        workspace: workspace, layout: panel, chipAction: {}, close: {}, pin: {}
+      )
+      .frame(width: panel.width, height: panel.height)
+      let renderer = ImageRenderer(
+        content:
+          view
+          .environment(\.notchWindowGlassEnabled, false)
+          .environment(\.notchSnapshot, true)
+      )
+      renderer.scale = 2
+      let image = try #require(renderer.cgImage)
+      #expect(image.width == Int(panel.width * 2))
+      #expect(image.height == Int(panel.height * 2))
+      let rep = NSBitmapImageRep(cgImage: image)
+      let upperCenter = try #require(rep.colorAt(x: image.width / 2, y: 6)?.usingColorSpace(.sRGB))
+      #expect(upperCenter.alphaComponent > 0.99)
+      #expect(upperCenter.redComponent < 0.01)
+      #expect(upperCenter.greenComponent < 0.01)
+      #expect(upperCenter.blueComponent < 0.01)
+      if let directory {
+        let url = directory.appendingPathComponent("\(density.rawValue)-\(tab.rawValue).png")
+        let data = try #require(rep.representation(using: .png, properties: [:]))
+        try data.write(to: url)
+      }
+    }
+  }
+}
+
+private func temporaryFolder() throws -> URL {
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+    "arclet-test-\(UUID())")
+  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+  return directory
+}
