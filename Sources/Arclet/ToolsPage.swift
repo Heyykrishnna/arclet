@@ -173,3 +173,7 @@ struct EditorBox: View {
   @Environment(\.notchRequestKeyboard) private var requestKeyboard
   @FocusState private var focused: Bool
 
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      if snapshot {
+        Text(text).font(.system(size: 13)).foregroundStyle(Ink.text)
