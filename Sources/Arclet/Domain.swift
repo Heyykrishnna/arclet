@@ -124,3 +124,94 @@ enum TimerMode: String, Codable, CaseIterable, Identifiable {
   }
 }
 
+struct TimerState: Codable, Equatable {
+  static let adjustmentRange = 1...(180 * 60)
+
+  var mode: TimerMode = .focus
+  private(set) var total = 25 * 60
+  private(set) var remaining = 25 * 60
+  private(set) var deadline: Date?
+
+  func seconds(at date: Date) -> Int {
+    guard let deadline else { return remaining }
+    return max(0, Int(ceil(deadline.timeIntervalSince(date))))
+  }
+
+  mutating func reset(mode: TimerMode, minutes: Int) {
+    self.mode = mode
+    total = min(180, max(1, minutes)) * 60
+    remaining = total
+    deadline = nil
+  }
+
+  mutating func start(at date: Date) {
+    guard deadline == nil else { return }
+    if remaining == 0 { remaining = total }
+    deadline = date.addingTimeInterval(Double(remaining))
+  }
+
+  mutating func adjust(remaining seconds: Int, at date: Date) {
+    let adjusted = min(
+      Self.adjustmentRange.upperBound, max(Self.adjustmentRange.lowerBound, seconds))
+    total = max(total, adjusted)
+    remaining = adjusted
+    if deadline != nil { deadline = date.addingTimeInterval(Double(adjusted)) }
+  }
+
+  mutating func pause(at date: Date) {
+    remaining = seconds(at: date)
+    deadline = nil
+  }
+
+  @discardableResult
+  mutating func finishIfNeeded(at date: Date) -> Bool {
+    guard deadline != nil, seconds(at: date) == 0 else { return false }
+    pause(at: date)
+    return true
+  }
+}
+
+struct NotchGeometry {
+  let screen: CGRect
+  let left: CGRect?
+  let right: CGRect?
+  let safeTop: CGFloat
+
+  var cutoutWidth: CGFloat? {
+    guard safeTop > 0, let left, let right, right.minX > left.maxX else { return nil }
+    return right.minX - left.maxX
+  }
+
+  var center: CGFloat {
+    guard cutoutWidth != nil, let left, let right else { return screen.midX }
+    return (left.maxX + right.minX) / 2
+  }
+
+  var topInset: CGFloat { cutoutWidth == nil ? 6 : 0 }
+  var compactHeight: CGFloat { cutoutWidth == nil ? 30 : max(safeTop, 28) }
+
+  func alignedFrames(compact: CGSize, expanded: CGSize, offset: CGFloat) -> (
+    compact: CGRect, expanded: CGRect
+  ) {
+    let expandedFrame = frame(width: expanded.width, height: expanded.height, offset: offset)
+    let compactFrame = frame(
+      width: compact.width, height: compact.height, offset: expandedFrame.midX - center
+    )
+    return (compactFrame, expandedFrame)
+  }
+
+  func frame(width: CGFloat, height: CGFloat, offset: CGFloat = 0) -> CGRect {
+    let width = min(max(width, 1), screen.width)
+    let height = min(max(height, 1), max(1, screen.height - topInset))
+    let proposedOrigin = center + offset - width / 2
+    let x = max(screen.minX, min(proposedOrigin, screen.maxX - width))
+    return CGRect(x: x, y: screen.maxY - topInset - height, width: width, height: height)
+  }
+}
+
+struct LyricLine: Identifiable, Equatable, Sendable {
+  let id: Int
+  let time: Double
+  let text: String
+}
+
