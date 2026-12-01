@@ -170,6 +170,94 @@ func upcomingCalendarEventStarts60SecondCountdownAndClearsOnStart() throws {
   #expect(!Workspace(defaults: defaults).showEventCountdown)
 }
 
+@Test @MainActor
+func pickedColorFormattingStopwatchAndClipboardPinningWork() throws {
+  let picked = PickedColor(red: 1.0, green: 0.5, blue: 0.0)
+  #expect(picked.hex == "#FF8000")
+  #expect(picked.rgbString == "rgb(255, 128, 0)")
+  #expect(picked.hslString == "hsl(30, 100%, 50%)")
+  #expect(picked.swiftUILiteral == "Color(red: 1.000, green: 0.500, blue: 0.000)")
+
+  let start = Date(timeIntervalSince1970: 5_000)
+  var stopwatch = StopwatchState()
+  stopwatch.start(at: start)
+  #expect(stopwatch.running)
+  #expect(stopwatch.elapsed(at: start.addingTimeInterval(12.5)) == 12.5)
+  stopwatch.recordLap(at: start.addingTimeInterval(12.5))
+  stopwatch.pause(at: start.addingTimeInterval(20))
+  #expect(!stopwatch.running)
+  #expect(stopwatch.elapsed(at: start.addingTimeInterval(100)) == 20)
+  #expect(stopwatch.laps == [12.5])
+  stopwatch.reset()
+  #expect(stopwatch.elapsed(at: start) == 0 && stopwatch.laps.isEmpty)
+
+  let suite = "app.arclet.tools.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+
+  let workspace = Workspace(defaults: defaults)
+  workspace.recordPickedColor(picked)
+  #expect(Workspace(defaults: defaults).pickedColors.map(\.hex) == ["#FF8000"])
+
+  workspace.clipboard = [
+    ClipboardItem(
+      text: "https://example.com", date: start,
+      linkURL: ClipboardItem.detectURL(in: "https://example.com")),
+    ClipboardItem(text: "#FF8000", date: start, hexColor: BackdropRGB(hex: "#FF8000")),
+  ]
+  #expect(workspace.clipboard[0].linkURL?.absoluteString == "https://example.com")
+  #expect(ClipboardItem.detectURL(in: "not a url") == nil)
+  workspace.togglePinClipboard(workspace.clipboard[1].id)
+  #expect(workspace.clipboard.first?.text == "#FF8000")
+  workspace.clearUnpinnedClipboard()
+  #expect(workspace.clipboard.map(\.text) == ["#FF8000"])
+}
+
+@Test @MainActor
+func powerTransitionsDetectChargerConnectAndDisconnectCleanly() throws {
+  let onBattery = BatteryStatus(
+    percent: 64, charging: false, onACPower: false, timeRemainingMinutes: 185)
+  let acConnected = BatteryStatus(
+    percent: 64, charging: false, onACPower: true, timeRemainingMinutes: nil)
+  let charging = BatteryStatus(
+    percent: 65, charging: true, onACPower: true, timeRemainingMinutes: 42)
+
+  #expect(!onBattery.pluggedIn)
+  #expect(acConnected.pluggedIn)
+  #expect(charging.pluggedIn)
+  #expect(acConnected.symbol == "battery.100.bolt")
+  #expect(onBattery.symbol == "battery.75")
+
+  #expect(PowerTransition.detect(from: nil, to: charging) == nil)
+  #expect(PowerTransition.detect(from: onBattery, to: acConnected) == .connected)
+  #expect(PowerTransition.detect(from: acConnected, to: charging) == nil)
+  #expect(PowerTransition.detect(from: charging, to: onBattery) == .disconnected)
+
+  let suite = "app.arclet.power.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  workspace.battery = charging
+  workspace.powerHUD = PowerHUDState(connected: true, percent: 65, timeRemainingMinutes: 42)
+
+  let layout = PanelLayout()
+  let geometry = NotchGeometry(
+    screen: CGRect(x: 0, y: 0, width: 1_510, height: 982),
+    left: CGRect(x: 0, y: 945, width: 650, height: 37),
+    right: CGRect(x: 860, y: 945, width: 650, height: 37), safeTop: 37)
+  layout.update(geometry, density: .standard)
+
+  let view = OverlayView(
+    workspace: workspace, layout: layout, chipAction: {}, close: {}, pin: {}
+  )
+  .frame(width: layout.compactWidth + 68, height: layout.compactHeight)
+  let renderer = ImageRenderer(
+    content: view.environment(\.notchWindowGlassEnabled, false).environment(\.notchSnapshot, true))
+  renderer.scale = 2
+  let image = try #require(renderer.cgImage)
+  #expect(image.width == Int((layout.compactWidth + 68) * 2))
+}
+
 @Test
 func timedLyricsHandleOffsetsMultipleTimestampsAndInvalidRows() {
   let lyrics = Lyrics.parse(
