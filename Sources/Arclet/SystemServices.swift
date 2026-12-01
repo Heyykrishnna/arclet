@@ -238,9 +238,16 @@ struct AudioOutput: Identifiable, Equatable {
 final class AudioOutputs {
   private let system = AudioObjectID(kAudioObjectSystemObject)
   private var observers: [(AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
+  private var deviceObservers:
+    [(AudioDeviceID, AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
+  private var initializedVolume = false
   var devices: [AudioOutput] = []
   var selected = AudioDeviceID(0)
+  var volume = 0.5
+  var muted = false
+  var volumeControlSupported = false
   var message: String?
+  var onVolumeChanged: (@MainActor () -> Void)?
 
   func start() {
     guard observers.isEmpty else { return }
@@ -262,6 +269,7 @@ final class AudioOutputs {
       AudioObjectRemovePropertyListenerBlock(system, &property, .main, listener)
     }
     observers.removeAll()
+    clearDeviceObservers()
   }
 
   func refresh() {
@@ -303,7 +311,10 @@ final class AudioOutputs {
       selected != device
     {
       selected = device
+      initializedVolume = false
+      observeDevice(device)
     }
+    refreshVolume(notify: false)
   }
 
   func select(_ output: AudioOutput) {
@@ -316,6 +327,110 @@ final class AudioOutputs {
     } else {
       message = "macOS could not switch to \(output.name)."
     }
+  }
+
+  func setVolume(_ value: Double) {
+    guard selected != 0, volumeControlSupported else { return }
+    let clamped = min(1, max(0, value))
+    var scalar = Float32(clamped)
+    var property = address(
+      kAudioHardwareServiceDeviceProperty_VirtualMainVolume, scope: kAudioDevicePropertyScopeOutput)
+    let size = UInt32(MemoryLayout<Float32>.size)
+    if AudioObjectSetPropertyData(selected, &property, 0, nil, size, &scalar) == noErr {
+      volume = clamped
+      if muted && clamped > 0 { setMute(false) }
+      onVolumeChanged?()
+    }
+  }
+
+  func toggleMute() {
+    guard selected != 0 else { return }
+    setMute(!muted)
+  }
+
+  private func setMute(_ nextMuted: Bool) {
+    var muteAddress = address(kAudioDevicePropertyMute, scope: kAudioDevicePropertyScopeOutput)
+    var settable: DarwinBoolean = false
+    guard AudioObjectIsPropertySettable(selected, &muteAddress, &settable) == noErr,
+      settable.boolValue
+    else { return }
+    var raw: UInt32 = nextMuted ? 1 : 0
+    let size = UInt32(MemoryLayout<UInt32>.size)
+    if AudioObjectSetPropertyData(selected, &muteAddress, 0, nil, size, &raw) == noErr {
+      muted = nextMuted
+      onVolumeChanged?()
+    }
+  }
+
+  private func observeDevice(_ device: AudioDeviceID) {
+    clearDeviceObservers()
+    guard device != 0 else { return }
+    for selector in [
+      kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyMute,
+    ] {
+      var property = address(selector, scope: kAudioDevicePropertyScopeOutput)
+      let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        Task { @MainActor in self?.refreshVolume(notify: true) }
+      }
+      if AudioObjectAddPropertyListenerBlock(device, &property, .main, listener) == noErr {
+        deviceObservers.append((device, property, listener))
+      }
+    }
+  }
+
+  private func clearDeviceObservers() {
+    for (device, property, listener) in deviceObservers {
+      var property = property
+      AudioObjectRemovePropertyListenerBlock(device, &property, .main, listener)
+    }
+    deviceObservers.removeAll()
+  }
+
+  private func refreshVolume(notify: Bool) {
+    guard selected != 0 else {
+      volumeControlSupported = false
+      return
+    }
+    var property = address(
+      kAudioHardwareServiceDeviceProperty_VirtualMainVolume, scope: kAudioDevicePropertyScopeOutput)
+    var settable: DarwinBoolean = false
+    let hasVol = AudioObjectHasProperty(selected, &property)
+    let canSet =
+      hasVol
+      && AudioObjectIsPropertySettable(selected, &property, &settable) == noErr
+      && settable.boolValue
+    volumeControlSupported = canSet
+
+    var changed = false
+    if hasVol {
+      var scalar: Float32 = 0
+      var size = UInt32(MemoryLayout<Float32>.size)
+      if AudioObjectGetPropertyData(selected, &property, 0, nil, &size, &scalar) == noErr {
+        let next = Double(min(1, max(0, scalar)))
+        if abs(next - volume) > 0.005 {
+          volume = next
+          changed = true
+        }
+      }
+    }
+    var muteAddress = address(kAudioDevicePropertyMute, scope: kAudioDevicePropertyScopeOutput)
+    var rawMute: UInt32 = 0
+    var muteSize = UInt32(MemoryLayout<UInt32>.size)
+    if AudioObjectHasProperty(selected, &muteAddress),
+      AudioObjectGetPropertyData(selected, &muteAddress, 0, nil, &muteSize, &rawMute) == noErr
+    {
+      let nextMuted = rawMute != 0
+      if nextMuted != muted {
+        muted = nextMuted
+        changed = true
+      }
+    } else if muted {
+      muted = false
+    }
+    if notify && changed && initializedVolume {
+      onVolumeChanged?()
+    }
+    initializedVolume = true
   }
 
   private func address(
