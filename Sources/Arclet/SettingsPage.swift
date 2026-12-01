@@ -230,6 +230,47 @@ struct SettingsPage: View {
     }
   }
 
+  private var behavior: some View {
+    Group {
+      row("Open with") {
+        GlassMenu(
+          title: "Open with", value: workspace.trigger.rawValue, width: 148,
+          choices: Trigger.allCases.map { trigger in
+            GlassChoice(title: trigger.rawValue, selected: trigger == workspace.trigger) {
+              workspace.trigger = trigger
+            }
+          }
+        )
+      }
+      row("Panel motion") {
+        GlassSegments(
+          title: "Panel motion", choices: MotionProfile.allCases,
+          selection: $workspace.motionProfile
+        ) { $0.rawValue }
+        .frame(width: 196)
+        .disabled(workspace.reduceMotion || systemReducedMotion)
+      }
+      toggle("Reduce motion", value: $workspace.reduceMotion)
+      toggle("Trackpad haptics", value: $workspace.trackpadFeedback)
+      toggle("Remember last section", value: $workspace.rememberSection)
+      toggle(
+        "Launch at login",
+        value: Binding(
+          get: {
+            workspace.loginStatus == .enabled || workspace.loginStatus == .requiresApproval
+          },
+          set: workspace.toggleLogin
+        ))
+      row("Keyboard shortcut") {
+        Text(workspace.keyboardAvailable ? "⇧⌥Space" : "Unavailable")
+          .font(.system(size: 11, weight: .medium))
+          .foregroundStyle(Ink.secondary)
+          .accessibilityLabel(
+            workspace.keyboardAvailable ? "Shift Option Space" : "Unavailable")
+      }
+    }
+  }
+
   @ViewBuilder private var backgroundSettings: some View {
     row("Background") {
       GlassMenu(
