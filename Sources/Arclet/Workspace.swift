@@ -155,7 +155,13 @@ final class Workspace {
   }
 
   func select(_ newTab: WorkspaceTab, tool: ToolPage? = nil, animated: Bool = true) {
-    if newTab != tab { animateTabChange = animated }
+    if newTab != tab {
+      animateTabChange = animated
+      if newTab != .settings {
+        lastContentSection = newTab
+        if rememberSection { defaults.set(newTab.rawValue, forKey: "lastSection") }
+      }
+    }
     if tab == .tools && (newTab != .tools || tool != nil && tool != self.tool) {
       stopCapture()
     }
