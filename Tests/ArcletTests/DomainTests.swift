@@ -258,6 +258,58 @@ func powerTransitionsDetectChargerConnectAndDisconnectCleanly() throws {
   #expect(image.width == Int((layout.compactWidth + 68) * 2))
 }
 
+@Test @MainActor
+func prompterWordTrackerAdvancesWordByWordAndScriptsPersist() throws {
+  let sample = "Hi! This turns the notch into your workspace."
+  let tokens = PrompterWordTracker.tokens(for: sample)
+  #expect(
+    tokens.map(\.normalized) == [
+      "hi", "this", "turns", "the", "notch", "into", "your", "workspace",
+    ])
+  let lines = PrompterWordTracker.lines(from: tokens, maxCharacters: 20)
+  #expect(lines.count >= 2)
+  #expect(PrompterWordTracker.lineID(forWord: 0, in: lines) == 0)
+
+  let nextAfterTwo = PrompterWordTracker.advanceWordIndex(
+    transcript: "hi this", tokens: tokens, from: 0)
+  #expect(nextAfterTwo == 2)
+  #expect(tokens[2].text == "turns")
+
+  let nextAfterOne = PrompterWordTracker.advanceWordIndex(
+    transcript: "hi this turns", tokens: tokens, from: 2)
+  #expect(nextAfterOne == 3)
+
+  let suite = "app.arclet.prompter.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+
+  let workspace = Workspace(defaults: defaults)
+  #expect(workspace.prompterScripts.count == 1)
+  workspace.addPrompterScript(title: "Demo Pitch", body: sample)
+  #expect(workspace.prompterScripts.count == 2)
+  #expect(workspace.currentPrompterScript.title == "Demo Pitch")
+  workspace.prompterMode = .scroll
+  workspace.prompterFontStep = 3
+
+  let restored = Workspace(defaults: defaults)
+  #expect(restored.currentPrompterScript.title == "Demo Pitch")
+  #expect(restored.script == sample)
+  #expect(restored.prompterMode == .scroll)
+  #expect(restored.prompterFontStep == 3)
+
+  restored.renameCurrentPrompterScript("Keynote")
+  #expect(restored.currentPrompterScript.title == "Keynote")
+  restored.deleteCurrentPrompterScript()
+  #expect(restored.prompterScripts.count == 1)
+
+  restored.select(.tools, tool: .prompter)
+  restored.expanded = true
+  let view = PrompterPage(workspace: restored, accent: .white).frame(width: 560, height: 240)
+  let renderer = ImageRenderer(content: view.environment(\.notchSnapshot, true))
+  renderer.scale = 2
+  #expect(renderer.cgImage != nil)
+}
+
 @Test
 func timedLyricsHandleOffsetsMultipleTimestampsAndInvalidRows() {
   let lyrics = Lyrics.parse(
