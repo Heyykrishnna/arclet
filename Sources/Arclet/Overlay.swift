@@ -209,7 +209,7 @@ final class OverlayController {
   private var motion: Animation? {
     let reduced =
       workspace.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    return reduced ? nil : .spring(NotchMotion.spring)
+    return reduced ? nil : .spring(workspace.motionProfile.spring)
   }
 
   private func requestKeyboard() {
