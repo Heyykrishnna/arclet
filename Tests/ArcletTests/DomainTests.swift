@@ -75,6 +75,32 @@ func focusCompletionCanStartExactlyOneConfiguredShortBreak() {
   #expect(timer.deadline == nil)
 }
 
+@Test @MainActor
+func optInPreferencesRestoreMotionAndLastContentSection() throws {
+  let suite = "app.arclet.navigation.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let original = Workspace(defaults: defaults)
+  #expect(original.motionProfile == .balanced)
+  #expect(!original.automaticallyStartBreak)
+
+  original.select(.shelf)
+  original.select(.settings)
+  original.rememberSection = true
+  original.motionProfile = .gentle
+  original.automaticallyStartBreak = true
+
+  let restored = Workspace(defaults: defaults)
+  #expect(restored.tab == .shelf)
+  #expect(restored.motionProfile == .gentle)
+  #expect(restored.automaticallyStartBreak)
+  restored.select(.focus)
+  restored.select(.settings)
+  #expect(Workspace(defaults: defaults).tab == .focus)
+  restored.rememberSection = false
+  #expect(Workspace(defaults: defaults).tab == .home)
+}
+
 @Test
 func timedLyricsHandleOffsetsMultipleTimestampsAndInvalidRows() {
   let lyrics = Lyrics.parse(
