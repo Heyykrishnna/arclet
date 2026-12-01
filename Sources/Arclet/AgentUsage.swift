@@ -1,0 +1,164 @@
+import Foundation
+
+enum AgentProvider: String, CaseIterable, Identifiable, Sendable {
+  case codex = "Codex"
+  case claude = "Claude Code"
+
+  var id: Self { self }
+
+  var applicationID: String {
+    switch self {
+    case .codex: "com.openai.codex"
+    case .claude: "com.anthropic.claudefordesktop"
+    }
+  }
+}
+
+struct AgentRateWindow: Codable, Equatable, Identifiable, Sendable {
+  let id: String
+  let label: String
+  let usedPercent: Double
+  let resetsAt: Date?
+
+  init?(id: String, label: String, usedPercent: Double?, resetsAt: Double?) {
+    guard let usedPercent, usedPercent.isFinite, usedPercent >= 0 else { return nil }
+    self.id = id
+    self.label = label
+    self.usedPercent = usedPercent
+    self.resetsAt = resetsAt.flatMap { value in
+      value.isFinite && value > 0 ? Date(timeIntervalSince1970: value) : nil
+    }
+  }
+
+  var remaining: Double { min(100, max(0, 100 - usedPercent)) }
+
+  func elapsed(at now: Date) -> Bool { resetsAt.map { $0 <= now } ?? false }
+}
+
+struct AgentTokenUsage: Codable, Equatable, Sendable {
+  let label: String
+  let input: Int?
+  let output: Int?
+  let cached: Int?
+  let reasoning: Int?
+  let total: Int?
+
+  init?(
+    label: String, input: Int?, output: Int?, cached: Int? = nil, reasoning: Int? = nil,
+    total: Int? = nil
+  ) {
+    self.label = label
+    self.input = Self.count(input)
+    self.output = Self.count(output)
+    self.cached = Self.count(cached)
+    self.reasoning = Self.count(reasoning)
+    self.total = Self.count(total)
+    guard
+      [self.input, self.output, self.cached, self.reasoning, self.total].contains(where: {
+        $0 != nil
+      })
+    else { return nil }
+  }
+
+  static func count(_ value: Int?) -> Int? {
+    value.flatMap { (0...1_000_000_000_000).contains($0) ? $0 : nil }
+  }
+
+  static func sum(_ values: Int?...) -> Int? {
+    let counts = values.compactMap(count)
+    return counts.isEmpty ? nil : counts.reduce(0, +)
+  }
+}
+
+struct AgentSessionUsage: Codable, Equatable, Sendable {
+  let model: String?
+  let modelID: String?
+  let effort: String?
+  let sampledAt: Date
+  let tokens: AgentTokenUsage?
+  let contextCapacity: Int?
+  let contextRemaining: Int?
+  let contextRemainingPercent: Double?
+  let windows: [AgentRateWindow]
+}
+
+struct CodexAccountUsage: Equatable, Sendable {
+  let sampledAt: Date
+  let windows: [AgentRateWindow]?
+  let plan: String?
+  let todayTokens: Int?
+  let lifetimeTokens: Int?
+  let resetCredits: Int?
+}
+
+enum AgentUsageText {
+  static func clean(_ value: String?) -> String? {
+    guard let value else { return nil }
+    let cleaned = String(
+      value.unicodeScalars.filter {
+        !CharacterSet.controlCharacters.contains($0)
+      }
+    )
+    .trimmingCharacters(in: .whitespacesAndNewlines)
+    return cleaned.isEmpty ? nil : String(cleaned.prefix(80))
+  }
+
+  static func modelName(_ value: String?) -> String? {
+    guard let id = clean(value), id != "<synthetic>" else { return nil }
+    if id.hasPrefix("gpt-") { return "GPT-" + id.dropFirst(4) }
+    if id.hasPrefix("claude-") {
+      let parts = id.dropFirst(7).split(separator: "-")
+      if let family = parts.first, ["opus", "sonnet", "haiku"].contains(String(family)) {
+        let version = parts.dropFirst().prefix { $0.count < 4 && $0.allSatisfy(\.isNumber) }
+        if !version.isEmpty {
+          return "Claude \(family.capitalized) \(version.joined(separator: "."))"
+        }
+      }
+    }
+    return id
+  }
+
+  static func timestamp(_ value: String, using parser: ISO8601DateFormatter) -> Date? {
+    parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let exact = parser.date(from: value) { return exact }
+    parser.formatOptions = [.withInternetDateTime]
+    return parser.date(from: value)
+  }
+}
+
+struct CodexLimitBucket: Decodable, Sendable {
+  let limitId: String?
+  let limitName: String?
+  let primary: Window?
+  let secondary: Window?
+  let planType: String?
+
+  struct Window: Decodable, Sendable {
+    let usedPercent: Double?
+    let windowDurationMins: Int?
+    let windowMinutes: Int?
+    let resetsAt: Double?
+  }
+
+  func windows(fallbackID: String = "codex", includeBucket: Bool = false) -> [AgentRateWindow] {
+    let id = AgentUsageText.clean(limitId) ?? fallbackID
+    let bucket = AgentUsageText.clean(limitName) ?? id
+    return [primary, secondary].enumerated().compactMap { index, window in
+      guard let window else { return nil }
+      let name: String
+      switch window.windowDurationMins ?? window.windowMinutes {
+      case 300: name = "5-hour"
+      case 1_440: name = "Daily"
+      case 10_080: name = "Weekly"
+      case let minutes? where minutes > 0 && minutes.isMultiple(of: 60):
+        name = "\(minutes / 60)-hour"
+      case let minutes? where minutes > 0: name = "\(minutes)-minute"
+      default: name = index == 0 ? "Current window" : "Longer window"
+      }
+      let label = includeBucket && id != "codex" ? "\(bucket) · \(name)" : name
+      return AgentRateWindow(
+        id: "\(id)-\(index)", label: label, usedPercent: window.usedPercent,
+        resetsAt: window.resetsAt)
+    }
+  }
+}
