@@ -290,6 +290,17 @@ struct SettingsPage: View {
     }
   }
 
+  private var focus: some View {
+    Group {
+      ForEach(TimerMode.allCases) { mode in
+        timerDuration(mode)
+      }
+      Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, 4)
+      toggle("Start short break automatically", value: $workspace.automaticallyStartBreak)
+        .help("Starts the configured short break when a focus session ends.")
+    }
+  }
+
   @ViewBuilder private var backgroundSettings: some View {
     row("Background") {
       GlassMenu(
