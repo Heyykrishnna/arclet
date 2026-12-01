@@ -1,14 +1,57 @@
 import AppKit
+import CoreAudio
 import Observation
 
 enum Player: String, CaseIterable, Identifiable, Sendable {
   case music = "Apple Music"
   case spotify = "Spotify"
+  case chrome = "Google Chrome"
+  case safari = "Safari"
+  case arc = "Arc"
+  case brave = "Brave"
+  case edge = "Microsoft Edge"
 
-  var id: String { self == .music ? "com.apple.Music" : "com.spotify.client" }
+  var id: String {
+    switch self {
+    case .music: "com.apple.Music"
+    case .spotify: "com.spotify.client"
+    case .chrome: "com.google.Chrome"
+    case .safari: "com.apple.Safari"
+    case .arc: "company.thebrowser.Browser"
+    case .brave: "com.brave.Browser"
+    case .edge: "com.microsoft.edgemac"
+    }
+  }
+
+  var isBrowser: Bool {
+    switch self {
+    case .music, .spotify: false
+    case .chrome, .safari, .arc, .brave, .edge: true
+    }
+  }
+
+  var appName: String {
+    switch self {
+    case .brave: "Brave Browser"
+    default: rawValue
+    }
+  }
+
+  var icon: String {
+    switch self {
+    case .music: "music.note"
+    case .spotify: "waveform"
+    case .safari: "safari"
+    case .chrome, .arc, .brave, .edge: "globe"
+    }
+  }
 
   var scriptTarget: String {
-    self == .music ? #""/System/Applications/Music.app""# : #"id "com.spotify.client""#
+    switch self {
+    case .music: #""/System/Applications/Music.app""#
+    case .spotify: #"id "com.spotify.client""#
+    case .chrome, .safari, .arc, .brave, .edge: #""\#(appName)""#
+    }
   }
 
   var artworkProperty: String {
@@ -26,15 +69,26 @@ struct Track: Equatable, Sendable {
   let duration: Double
   let artworkReference: String
   let sampledAt: Date
+  var sourceURL: URL? = nil
+  var faviconURL: URL? = nil
+  var siteName: String? = nil
+  var tabWindowIndex: Int? = nil
+  var tabIndex: Int? = nil
 
-  var signature: String { [player.id, artist, title, album].joined(separator: "\u{1f}") }
+  var signature: String {
+    var parts = [player.id, artist, title, album]
+    if let sourceURL { parts.append(sourceURL.absoluteString) }
+    return parts.joined(separator: "\u{1f}")
+  }
 
   func seeking(to requested: Double, at date: Date) -> Track {
     let seconds = requested.isFinite ? max(0, requested) : position
     return Track(
       title: title, artist: artist, album: album, player: player, playing: playing,
       position: duration > 0 ? min(duration, seconds) : seconds,
-      duration: duration, artworkReference: artworkReference, sampledAt: date)
+      duration: duration, artworkReference: artworkReference, sampledAt: date,
+      sourceURL: sourceURL, faviconURL: faviconURL, siteName: siteName,
+      tabWindowIndex: tabWindowIndex, tabIndex: tabIndex)
   }
 
   func elapsed(at date: Date) -> Double {
@@ -59,6 +113,343 @@ enum MediaAction: Sendable {
 
 private struct ScriptFailure: Error, Sendable {
   var permissionDenied: Bool
+  var javascriptDisabled = false
+}
+
+struct BrowserJSMetadata: Equatable, Sendable {
+  let title: String
+  let artist: String
+  let album: String
+  let playing: Bool
+  let position: Double
+  let duration: Double
+  let artworkURL: URL?
+  let faviconURL: URL?
+
+  static func parse(_ raw: String) -> BrowserJSMetadata? {
+    guard !raw.isEmpty else { return nil }
+    let fields = raw.components(separatedBy: "\u{1f}")
+    guard fields.count == 8 else { return nil }
+    let title = fields[0].trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !title.isEmpty else { return nil }
+    let position = Double(fields[4].replacingOccurrences(of: ",", with: ".")) ?? 0
+    let duration = Double(fields[5].replacingOccurrences(of: ",", with: ".")) ?? 0
+    return BrowserJSMetadata(
+      title: title,
+      artist: fields[1].trimmingCharacters(in: .whitespacesAndNewlines),
+      album: fields[2].trimmingCharacters(in: .whitespacesAndNewlines),
+      playing: fields[3] == "1",
+      position: min(604_800, max(0, position.isFinite ? position : 0)),
+      duration: min(604_800, max(0, duration.isFinite ? duration : 0)),
+      artworkURL: URL(string: fields[6].trimmingCharacters(in: .whitespacesAndNewlines)),
+      faviconURL: URL(string: fields[7].trimmingCharacters(in: .whitespacesAndNewlines))
+    )
+  }
+}
+
+enum BrowserMediaSite {
+  private struct SiteRule {
+    let hostSuffix: String
+    let name: String
+    let titleSuffixes: [String]
+    let watchPathPrefixes: [String]
+  }
+
+  private static let rules: [SiteRule] = [
+    SiteRule(
+      hostSuffix: "music.youtube.com", name: "YouTube Music",
+      titleSuffixes: [" - YouTube Music"], watchPathPrefixes: ["/watch"]),
+    SiteRule(
+      hostSuffix: "youtube.com", name: "YouTube",
+      titleSuffixes: [" - YouTube"], watchPathPrefixes: ["/watch", "/shorts/", "/live/"]),
+    SiteRule(
+      hostSuffix: "youtu.be", name: "YouTube",
+      titleSuffixes: [" - YouTube"], watchPathPrefixes: ["/"]),
+    SiteRule(
+      hostSuffix: "open.spotify.com", name: "Spotify",
+      titleSuffixes: [" | Spotify", " - song and lyrics by ", " - Spotify"],
+      watchPathPrefixes: ["/track/", "/episode/", "/album/", "/playlist/", "/show/"]),
+    SiteRule(
+      hostSuffix: "soundcloud.com", name: "SoundCloud",
+      titleSuffixes: [" | Listen online for free on SoundCloud", " on SoundCloud"],
+      watchPathPrefixes: ["/"]),
+    SiteRule(
+      hostSuffix: "music.apple.com", name: "Apple Music",
+      titleSuffixes: [" - Apple Music", " — Apple Music"],
+      watchPathPrefixes: ["/album/", "/song/", "/playlist/", "/station/"]),
+    SiteRule(
+      hostSuffix: "twitch.tv", name: "Twitch",
+      titleSuffixes: [" - Twitch"], watchPathPrefixes: ["/"]),
+    SiteRule(
+      hostSuffix: "vimeo.com", name: "Vimeo",
+      titleSuffixes: [" on Vimeo"], watchPathPrefixes: ["/"]),
+    SiteRule(
+      hostSuffix: "netflix.com", name: "Netflix",
+      titleSuffixes: [" - Netflix"], watchPathPrefixes: ["/watch/"]),
+    SiteRule(
+      hostSuffix: "bandcamp.com", name: "Bandcamp",
+      titleSuffixes: [" | Bandcamp"], watchPathPrefixes: ["/track/", "/album/"]),
+    SiteRule(
+      hostSuffix: "tidal.com", name: "TIDAL",
+      titleSuffixes: [" - TIDAL"], watchPathPrefixes: ["/browse/", "/track/", "/album/"]),
+    SiteRule(
+      hostSuffix: "deezer.com", name: "Deezer",
+      titleSuffixes: [" - Deezer"], watchPathPrefixes: ["/track/", "/album/", "/playlist/"]),
+    SiteRule(
+      hostSuffix: "mixcloud.com", name: "Mixcloud",
+      titleSuffixes: [" | Mixcloud"], watchPathPrefixes: ["/"]),
+    SiteRule(
+      hostSuffix: "kick.com", name: "Kick",
+      titleSuffixes: [" - Kick"], watchPathPrefixes: ["/"]),
+    SiteRule(
+      hostSuffix: "podcasts.apple.com", name: "Apple Podcasts",
+      titleSuffixes: [" - Apple Podcasts"], watchPathPrefixes: ["/podcast/"]),
+    SiteRule(
+      hostSuffix: "overcast.fm", name: "Overcast",
+      titleSuffixes: [" — Overcast"], watchPathPrefixes: ["/+"]),
+    SiteRule(
+      hostSuffix: "pocketcasts.com", name: "Pocket Casts",
+      titleSuffixes: [" - Pocket Casts"], watchPathPrefixes: ["/"]),
+    SiteRule(
+      hostSuffix: "bilibili.com", name: "Bilibili",
+      titleSuffixes: ["_哔哩哔哩_bilibili", " - Bilibili"],
+      watchPathPrefixes: ["/video/"]),
+    SiteRule(
+      hostSuffix: "udemy.com", name: "Udemy",
+      titleSuffixes: [" | Udemy"], watchPathPrefixes: ["/course/"]),
+    SiteRule(
+      hostSuffix: "coursera.org", name: "Coursera",
+      titleSuffixes: [" | Coursera"], watchPathPrefixes: ["/learn/"]),
+  ]
+
+  static func isSupportedWebURL(_ url: URL) -> Bool {
+    guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+      let host = url.host?.lowercased(), !host.isEmpty
+    else { return false }
+    return true
+  }
+
+  static func isKnownMediaPage(url: URL) -> Bool {
+    guard isSupportedWebURL(url), let host = url.host?.lowercased() else { return false }
+    guard let rule = matchingRule(for: host) else { return false }
+    if rule.hostSuffix == "youtube.com" {
+      let path = url.path.lowercased()
+      return rule.watchPathPrefixes.contains { path.hasPrefix($0) }
+    }
+    return true
+  }
+
+  static func siteName(for url: URL) -> String {
+    guard let host = url.host?.lowercased() else { return "Web" }
+    if let rule = matchingRule(for: host) { return rule.name }
+    return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+  }
+
+  static func youTubeVideoID(from url: URL) -> String? {
+    guard let host = url.host?.lowercased() else { return nil }
+    if host == "youtu.be" || host.hasSuffix(".youtu.be") {
+      let id = url.pathComponents.dropFirst().first ?? ""
+      return isValidYouTubeID(id) ? id : nil
+    }
+    guard host == "youtube.com" || host.hasSuffix(".youtube.com") else { return nil }
+    if let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+      let v = query.first(where: { $0.name == "v" })?.value, isValidYouTubeID(v)
+    {
+      return v
+    }
+    let parts = url.pathComponents
+    if let marker = parts.firstIndex(where: { $0 == "shorts" || $0 == "live" || $0 == "embed" }),
+      parts.indices.contains(marker + 1), isValidYouTubeID(parts[marker + 1])
+    {
+      return parts[marker + 1]
+    }
+    return nil
+  }
+
+  static func artworkURL(for url: URL, jsArtwork: URL?) -> URL? {
+    if let jsArtwork, isAllowedMediaURL(jsArtwork) { return jsArtwork }
+    if let id = youTubeVideoID(from: url) {
+      return URL(string: "https://i.ytimg.com/vi/\(id)/hqdefault.jpg")
+    }
+    return nil
+  }
+
+  static func cleanTitle(_ rawTitle: String, url: URL) -> String {
+    var title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    if title.hasPrefix("("), let closing = title.firstIndex(of: ")") {
+      let badge = title[title.index(after: title.startIndex)..<closing]
+      if badge.allSatisfy(\.isNumber) {
+        title = title[title.index(after: closing)...].trimmingCharacters(in: .whitespaces)
+      }
+    }
+    if let host = url.host?.lowercased(), let rule = matchingRule(for: host) {
+      for suffix in rule.titleSuffixes where title.hasSuffix(suffix) {
+        let trimmed = String(title.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty { return trimmed }
+      }
+    }
+    return title
+  }
+
+  static func buildTrack(
+    rawTitle: String,
+    url: URL,
+    player: Player,
+    jsMetadata: BrowserJSMetadata?,
+    audioActive: Bool,
+    windowIndex: Int?,
+    tabIndex: Int?,
+    now: Date = Date()
+  ) -> Track? {
+    guard isSupportedWebURL(url) else { return nil }
+    let knownMedia = isKnownMediaPage(url: url)
+    let playing = jsMetadata?.playing ?? audioActive
+    guard playing || knownMedia else { return nil }
+
+    let site = siteName(for: url)
+    let cleaned = cleanTitle(jsMetadata?.title ?? rawTitle, url: url)
+    guard !cleaned.isEmpty else { return nil }
+
+    let artistText =
+      jsMetadata?.artist.isEmpty == false ? jsMetadata?.artist ?? site : site
+    let albumText = jsMetadata?.album ?? ""
+    let artwork = artworkURL(for: url, jsArtwork: jsMetadata?.artworkURL)
+    let favicon = FaviconResolver.candidates(for: url, explicit: jsMetadata?.faviconURL).first
+
+    return Track(
+      title: cleaned,
+      artist: artistText,
+      album: albumText,
+      player: player,
+      playing: playing,
+      position: jsMetadata?.position ?? 0,
+      duration: jsMetadata?.duration ?? 0,
+      artworkReference: artwork?.absoluteString ?? "",
+      sampledAt: now,
+      sourceURL: url,
+      faviconURL: favicon,
+      siteName: site,
+      tabWindowIndex: windowIndex,
+      tabIndex: tabIndex
+    )
+  }
+
+  static func isAllowedMediaURL(_ url: URL) -> Bool {
+    guard let scheme = url.scheme?.lowercased(), scheme == "https",
+      let host = url.host?.lowercased(), !host.isEmpty
+    else { return false }
+    if host == "localhost" || host.hasSuffix(".local") || host == "127.0.0.1"
+      || host == "::1" || host.hasPrefix("10.") || host.hasPrefix("192.168.")
+    {
+      return false
+    }
+    return true
+  }
+
+  private static func matchingRule(for host: String) -> SiteRule? {
+    rules.first { host == $0.hostSuffix || host.hasSuffix("." + $0.hostSuffix) }
+  }
+
+  private static func isValidYouTubeID(_ id: String) -> Bool {
+    id.count == 11
+      && id.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+  }
+}
+
+enum FaviconResolver {
+  static func candidates(for pageURL: URL, explicit: URL? = nil) -> [URL] {
+    var urls: [URL] = []
+    if let explicit, BrowserMediaSite.isAllowedMediaURL(explicit) {
+      urls.append(explicit)
+    }
+    guard let host = pageURL.host?.lowercased(), !host.isEmpty else { return urls }
+    if let direct = URL(string: "https://\(host)/favicon.ico"),
+      BrowserMediaSite.isAllowedMediaURL(direct), !urls.contains(direct)
+    {
+      urls.append(direct)
+    }
+    if host.hasPrefix("www.") || host.hasPrefix("m.") {
+      let stripped = String(host.split(separator: ".", maxSplits: 1).dropFirst().joined())
+      if let root = URL(string: "https://\(stripped)/favicon.ico"),
+        BrowserMediaSite.isAllowedMediaURL(root), !urls.contains(root)
+      {
+        urls.append(root)
+      }
+    }
+    if let encodedHost = host.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+      let google = URL(string: "https://www.google.com/s2/favicons?domain=\(encodedHost)&sz=64"),
+      !urls.contains(google)
+    {
+      urls.append(google)
+    }
+    return urls
+  }
+}
+
+private enum BrowserAudioProbe {
+  static func isOutputtingAudio(bundleIdentifier: String) -> Bool {
+    guard #available(macOS 14.2, *) else { return false }
+    let system = AudioObjectID(kAudioObjectSystemObject)
+    var listAddress = address(kAudioHardwarePropertyProcessObjectList)
+    var byteCount: UInt32 = 0
+    guard AudioObjectGetPropertyDataSize(system, &listAddress, 0, nil, &byteCount) == noErr,
+      byteCount > 0
+    else { return false }
+    var ids = [AudioObjectID](
+      repeating: kAudioObjectUnknown, count: Int(byteCount) / MemoryLayout<AudioObjectID>.stride)
+    let status = ids.withUnsafeMutableBytes { access in
+      guard let storage = access.baseAddress else {
+        return OSStatus(kAudioHardwareBadPropertySizeError)
+      }
+      return AudioObjectGetPropertyData(system, &listAddress, 0, nil, &byteCount, storage)
+    }
+    guard status == noErr else { return false }
+    let pids = Set(
+      NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).map(
+        \.processIdentifier))
+    for id in ids where id != kAudioObjectUnknown {
+      var matched = false
+      var pid: pid_t = 0
+      var pidSize = UInt32(MemoryLayout<pid_t>.size)
+      var pidAddress = address(kAudioProcessPropertyPID)
+      if AudioObjectGetPropertyData(id, &pidAddress, 0, nil, &pidSize, &pid) == noErr,
+        pids.contains(pid)
+      {
+        matched = true
+      }
+      if !matched {
+        var bundleAddress = address(kAudioProcessPropertyBundleID)
+        var bundleSize = UInt32(MemoryLayout<CFString?>.size)
+        var bundle: CFString?
+        let bundleStatus = withUnsafeMutablePointer(to: &bundle) { pointer in
+          AudioObjectGetPropertyData(id, &bundleAddress, 0, nil, &bundleSize, pointer)
+        }
+        if bundleStatus == noErr, let bundle {
+          let value = bundle as String
+          if value == bundleIdentifier || value.hasPrefix(bundleIdentifier + ".") {
+            matched = true
+          }
+        }
+      }
+      guard matched else { continue }
+      var running: UInt32 = 0
+      var runningSize = UInt32(MemoryLayout<UInt32>.size)
+      var outputAddress = address(kAudioProcessPropertyIsRunningOutput)
+      if AudioObjectGetPropertyData(id, &outputAddress, 0, nil, &runningSize, &running) == noErr,
+        running != 0
+      {
+        return true
+      }
+    }
+    return false
+  }
+
+  private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress
+  {
+    AudioObjectPropertyAddress(
+      mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain)
+  }
 }
 
 private actor MusicScripts {
