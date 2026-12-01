@@ -1,15 +1,20 @@
 import AppKit
+import AudioToolbox
 import CoreAudio
 import EventKit
 import IOKit.ps
 import Observation
 
-struct BatteryStatus {
+struct BatteryStatus: Equatable {
   let percent: Int
   let charging: Bool
+  var onACPower: Bool = false
+  var timeRemainingMinutes: Int? = nil
+
+  var pluggedIn: Bool { charging || onACPower }
 
   var symbol: String {
-    if charging { return "battery.100.bolt" }
+    if pluggedIn { return "battery.100.bolt" }
     switch percent {
     case 76...: return "battery.100"
     case 51...75: return "battery.75"
@@ -31,10 +36,88 @@ struct BatteryStatus {
         let now = description[kIOPSCurrentCapacityKey] as? Int,
         let max = description[kIOPSMaxCapacityKey] as? Int, max > 0
       else { continue }
+      let powerState = description[kIOPSPowerSourceStateKey] as? String
+      let onAC = powerState == kIOPSACPowerValue
+      let isCharging = description[kIOPSIsChargingKey] as? Bool ?? false
+      let rawMinutes =
+        onAC
+        ? description[kIOPSTimeToFullChargeKey] as? Int
+        : description[kIOPSTimeToEmptyKey] as? Int
+      let minutes = rawMinutes.flatMap { $0 > 0 && $0 < 6_000 ? $0 : nil }
       return Self(
-        percent: now * 100 / max, charging: description[kIOPSIsChargingKey] as? Bool ?? false)
+        percent: min(100, Swift.max(0, now * 100 / max)),
+        charging: isCharging,
+        onACPower: onAC,
+        timeRemainingMinutes: minutes)
     }
     return nil
+  }
+}
+
+enum PowerTransition: Equatable, Sendable {
+  case connected
+  case disconnected
+
+  static func detect(from previous: BatteryStatus?, to current: BatteryStatus?) -> Self? {
+    guard let previous, let current else { return nil }
+    if !previous.pluggedIn && current.pluggedIn { return .connected }
+    if previous.pluggedIn && !current.pluggedIn { return .disconnected }
+    return nil
+  }
+}
+
+struct PowerHUDState: Equatable {
+  let id = UUID()
+  let connected: Bool
+  let percent: Int
+  let timeRemainingMinutes: Int?
+}
+
+@MainActor
+final class BatteryMonitor {
+  private var runLoopSource: CFRunLoopSource?
+  private var lastStatus: BatteryStatus?
+  private let onChange: @MainActor (BatteryStatus?, PowerTransition?) -> Void
+
+  init(onChange: @escaping @MainActor (BatteryStatus?, PowerTransition?) -> Void) {
+    self.onChange = onChange
+  }
+
+  func start() {
+    guard runLoopSource == nil else { return }
+    lastStatus = BatteryStatus.current()
+    onChange(lastStatus, nil)
+    let context = Unmanaged.passUnretained(self).toOpaque()
+    if let source = IOPSNotificationCreateRunLoopSource(
+      { context in
+        guard let context else { return }
+        let monitor = Unmanaged<BatteryMonitor>.fromOpaque(context).takeUnretainedValue()
+        MainActor.assumeIsolated { monitor.handlePowerNotification() }
+      }, context)?.takeRetainedValue()
+    {
+      runLoopSource = source
+      CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+    }
+  }
+
+  func stop() {
+    if let source = runLoopSource {
+      CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+      runLoopSource = nil
+    }
+  }
+
+  func refresh() {
+    handlePowerNotification()
+  }
+
+  private func handlePowerNotification() {
+    let next = BatteryStatus.current()
+    let transition = PowerTransition.detect(from: lastStatus, to: next)
+    if next != lastStatus || transition != nil {
+      lastStatus = next
+      onChange(next, transition)
+    }
   }
 }
 
