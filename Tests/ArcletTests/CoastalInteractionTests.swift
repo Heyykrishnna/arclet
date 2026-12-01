@@ -200,3 +200,71 @@ func albumThemeExtractsColorsFromRealArtwork() throws {
   #expect(palette.primary != palette.secondary)
   #expect(AlbumTheme.sample(Data([0, 1, 2, 3])) == nil)
 }
+
+@Test
+func browserMediaParsingExtractsYouTubeTrackThumbnailAndFavicon() throws {
+  let watchURL = try #require(URL(string: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+  let track = try #require(
+    BrowserMediaSite.buildTrack(
+      rawTitle: "(2) Never Gonna Give You Up - YouTube",
+      url: watchURL,
+      player: .chrome,
+      jsMetadata: nil,
+      audioActive: true,
+      windowIndex: 1,
+      tabIndex: 2
+    ))
+  #expect(track.title == "Never Gonna Give You Up")
+  #expect(track.artist == "YouTube")
+  #expect(track.siteName == "YouTube")
+  #expect(track.playing)
+  #expect(track.artworkReference == "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")
+  #expect(track.faviconURL?.absoluteString == "https://www.youtube.com/favicon.ico")
+  #expect(track.tabWindowIndex == 1 && track.tabIndex == 2)
+
+  let idleSearchURL = try #require(URL(string: "https://www.youtube.com/results?search_query=lofi"))
+  #expect(
+    BrowserMediaSite.buildTrack(
+      rawTitle: "lofi - YouTube", url: idleSearchURL, player: .chrome,
+      jsMetadata: nil, audioActive: false, windowIndex: 1, tabIndex: 1) == nil)
+
+  let radioURL = try #require(URL(string: "https://radio.example.org/live"))
+  let activeCustom = try #require(
+    BrowserMediaSite.buildTrack(
+      rawTitle: "Night Stream", url: radioURL, player: .safari,
+      jsMetadata: nil, audioActive: true, windowIndex: 1, tabIndex: 1))
+  #expect(activeCustom.siteName == "radio.example.org")
+  #expect(activeCustom.faviconURL?.absoluteString == "https://radio.example.org/favicon.ico")
+}
+
+@Test
+func browserJSMetadataParsesMediaSessionFieldsAndFavicon() throws {
+  let payload = [
+    "Midnight City",
+    "M83",
+    "Hurry Up, We're Dreaming",
+    "1",
+    "42.5",
+    "243.0",
+    "https://cdn.example.com/cover.jpg",
+    "https://music.example.com/assets/icon.png",
+  ].joined(separator: "\u{1f}")
+
+  let parsed = try #require(BrowserJSMetadata.parse(payload))
+  #expect(parsed.title == "Midnight City")
+  #expect(parsed.artist == "M83")
+  #expect(parsed.album == "Hurry Up, We're Dreaming")
+  #expect(parsed.playing)
+  #expect(parsed.position == 42.5)
+  #expect(parsed.duration == 243.0)
+  #expect(parsed.artworkURL?.absoluteString == "https://cdn.example.com/cover.jpg")
+  #expect(parsed.faviconURL?.absoluteString == "https://music.example.com/assets/icon.png")
+  #expect(BrowserJSMetadata.parse("") == nil)
+
+  let pageURL = try #require(URL(string: "https://www.soundcloud.com/artist/track"))
+  let candidates = FaviconResolver.candidates(for: pageURL, explicit: parsed.faviconURL)
+  #expect(candidates.first == parsed.faviconURL)
+  #expect(candidates.contains(URL(string: "https://www.soundcloud.com/favicon.ico")!))
+  #expect(candidates.contains(URL(string: "https://soundcloud.com/favicon.ico")!))
+  #expect(candidates.last?.host == "www.google.com")
+}
