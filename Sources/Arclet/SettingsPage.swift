@@ -163,7 +163,7 @@ struct SettingsPage: View {
   @ViewBuilder private var backgroundSettings: some View {
     row("Background") {
       GlassMenu(
-        title: "Background", value: background.style.rawValue, width: 138,
+        title: "Background", value: background.style.rawValue, width: 148,
         choices: BackdropStyle.allCases.map { style in
           GlassChoice(title: style.rawValue, selected: style == background.style) {
             if style == .photo, background.photo == nil {
