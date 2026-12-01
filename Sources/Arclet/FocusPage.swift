@@ -58,7 +58,7 @@ struct FocusPage: View {
       if mode == .timer {
         countdownBody
       } else {
-        countdownBody
+        stopwatchBody
       }
     }
   }
@@ -113,6 +113,46 @@ struct FocusPage: View {
           workspace.toggleTimer()
         }
         ActionButton(title: "Reset", icon: "arrow.counterclockwise") { workspace.resetTimer() }
+      }
+      .frame(maxWidth: .infinity)
+      .liquidGroup()
+    }
+  }
+
+  private var stopwatchBody: some View {
+    let elapsed = workspace.stopwatch.elapsed(at: workspace.date)
+    return VStack(spacing: 7) {
+      Spacer(minLength: 0)
+      DotClock(time: Workspace.clockText(Int(elapsed)), color: timerInk)
+        .frame(width: 192, height: 43)
+      if !workspace.stopwatch.laps.isEmpty {
+        HStack(spacing: 6) {
+          ForEach(Array(workspace.stopwatch.laps.prefix(3).enumerated()), id: \.offset) {
+            index, lap in
+            let number = workspace.stopwatch.laps.count - index
+            Text("L\(number) \(Workspace.clockText(Int(lap)))")
+              .font(.system(size: 9, weight: .medium, design: .monospaced))
+              .foregroundStyle(timerInk.opacity(0.85))
+              .padding(.horizontal, 6).padding(.vertical, 3)
+              .background(timerInk.opacity(0.08), in: Capsule())
+          }
+        }
+      }
+      Spacer(minLength: 0)
+      HStack(spacing: 7) {
+        ActionButton(
+          title: workspace.stopwatch.running ? "Pause" : "Start",
+          icon: workspace.stopwatch.running ? "pause.fill" : "play.fill",
+          tint: accent
+        ) {
+          workspace.toggleStopwatch()
+        }
+        ActionButton(title: "Lap", icon: "flag") { workspace.lapStopwatch() }
+          .disabled(elapsed <= 0)
+        ActionButton(title: "Reset", icon: "arrow.counterclockwise") {
+          workspace.resetStopwatch()
+        }
+        .disabled(elapsed <= 0 && workspace.stopwatch.laps.isEmpty)
       }
       .frame(maxWidth: .infinity)
       .liquidGroup()
