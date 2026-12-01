@@ -141,9 +141,16 @@ final class Workspace {
       }
     }
     if timer.deadline != nil, timer.seconds(at: now) == 0 {
-      timer.finishIfNeeded(at: now)
+      let completed = timer.mode
+      let startsBreak = completed == .focus && automaticallyStartBreak
+      timer.finishIfNeeded(
+        at: now, automaticBreakMinutes: startsBreak ? minutes(for: .shortBreak) : nil)
       (NSSound(named: "Glass") ?? NSSound(named: "Ping"))?.play()
-      announce(timer.mode == .focus ? "Focus session complete." : "Break complete.")
+      if startsBreak {
+        announce("Focus complete. Break started.")
+      } else {
+        announce(completed == .focus ? "Focus session complete." : "Break complete.")
+      }
     }
     if trackClipboard { sampleClipboard() }
   }
