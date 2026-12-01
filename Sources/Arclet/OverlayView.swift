@@ -398,12 +398,16 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
     .background(alignment: .top) {
       PanelBackdrop(
         background: background, width: layout.width, height: layout.height,
-        progress: phase.glassOpacity)
+        hardware: layout.hardware, progress: phase.glassOpacity)
     }
     .clipShape(shell)
     .overlay {
-      let rim = background.style == .black ? 0.09 : 0.44
       let pulse = motionEnabled ? phase.rimPulse : 0
+      let isLiquid = background.style == .liquid
+      let rim =
+        isLiquid
+        ? (background.systemIsDark ? 0.34 : 0.68)
+        : background.style == .black ? 0.09 : 0.44
       let powerGlowColor: Color? =
         if let powerHUD, !expanded {
           powerHUD.connected
@@ -413,10 +417,33 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
           nil
         }
       ZStack {
-        shell.stroke(
-          .white.opacity(dropTarget ? 0.78 : min(0.85, rim * min(1, phase.progress) + pulse)),
-          lineWidth: 1.5
-        )
+        if isLiquid {
+          shell.stroke(
+            LinearGradient(
+              stops: [
+                .init(
+                  color: .white.opacity(
+                    dropTarget ? 0.85 : min(0.92, rim * min(1, phase.progress) + pulse)),
+                  location: 0),
+                .init(
+                  color: Color(red: 0.68, green: 0.84, blue: 1.0).opacity(
+                    background.systemIsDark ? 0.14 : 0.32),
+                  location: 0.46),
+                .init(
+                  color: .white.opacity(background.systemIsDark ? 0.18 : 0.42),
+                  location: 1),
+              ],
+              startPoint: .topLeading,
+              endPoint: .bottomTrailing
+            ),
+            lineWidth: 1.4
+          )
+        } else {
+          shell.stroke(
+            .white.opacity(dropTarget ? 0.78 : min(0.85, rim * min(1, phase.progress) + pulse)),
+            lineWidth: 1.5
+          )
+        }
         if let powerGlowColor {
           TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !motionEnabled)) { context in
             let wave =

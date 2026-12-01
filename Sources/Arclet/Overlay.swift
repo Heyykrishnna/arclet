@@ -84,6 +84,8 @@ final class OverlayController {
   private var lastDisplayID = 0
   private var lastOffset = 0.0
   private var lastDensity: PanelDensity = .standard
+  private var lastBackdropStyle: BackdropStyle = .liquid
+  private var lastSystemIsDark = true
   private var pendingDragCollapse: UUID?
   private var agendaRefreshTick = 0
   private var lastUpcomingEventID: String?
@@ -332,6 +334,14 @@ final class OverlayController {
       || lastOffset != workspace.horizontalOffset
     {
       updateDisplay()
+    } else if lastBackdropStyle != workspace.background.style
+      || lastSystemIsDark != workspace.background.systemIsDark
+    {
+      lastBackdropStyle = workspace.background.style
+      lastSystemIsDark = workspace.background.systemIsDark
+      applyFrame(
+        expanded: workspace.expanded || pendingCollapse != nil || pendingDragCollapse != nil
+          || workspace.dragProgress != nil)
     }
     pointerMoved()
   }
@@ -431,6 +441,8 @@ final class OverlayController {
     lastDisplayID = workspace.displayID
     lastDensity = workspace.density
     lastOffset = workspace.horizontalOffset
+    lastBackdropStyle = workspace.background.style
+    lastSystemIsDark = workspace.background.systemIsDark
     guard let screen else {
       geometry = nil
       panel.orderOut(nil)
@@ -451,7 +463,16 @@ final class OverlayController {
     guard let panel, let geometry else { return }
     let frames = panelFrames(on: geometry)
     let frame = expanded ? frames.expanded : frames.compact
-    if panel.frame != frame { panel.setFrame(frame, display: display) }
+    let wantsShadow = workspace.background.style != .black && expanded
+    if panel.hasShadow != wantsShadow {
+      panel.hasShadow = wantsShadow
+    }
+    if panel.frame != frame {
+      panel.setFrame(frame, display: display)
+    }
+    if wantsShadow {
+      panel.invalidateShadow()
+    }
   }
 
   private func panelFrames(on geometry: NotchGeometry) -> (compact: CGRect, expanded: CGRect) {
