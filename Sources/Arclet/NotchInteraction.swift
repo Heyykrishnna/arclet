@@ -3,7 +3,6 @@ import Darwin
 import SwiftUI
 
 enum NotchMotion {
-  static let spring = Spring(mass: 1, stiffness: 425, damping: 41)
   static let control = Spring(mass: 0.72, stiffness: 370, damping: 30)
 }
 
@@ -19,6 +18,14 @@ enum MotionProfile: String, CaseIterable, Identifiable {
     case .quick: Spring(mass: 1, stiffness: 525, damping: 45)
     case .balanced: Spring(mass: 1, stiffness: 425, damping: 41)
     case .gentle: Spring(mass: 1, stiffness: 295, damping: 34)
+    }
+  }
+
+  var fadeDuration: Double {
+    switch self {
+    case .quick: 0.17
+    case .balanced: 0.22
+    case .gentle: 0.29
     }
   }
 }
