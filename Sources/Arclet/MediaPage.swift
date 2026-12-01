@@ -30,37 +30,90 @@ struct MediaPage: View {
   }
 
   private var playerMenu: some View {
-    GlassMenu(
-      title: "Player", value: media.track?.player.rawValue ?? "Player",
-      choices: Player.allCases.flatMap { player in
-        [
-          GlassChoice(
-            title: media.isConnected(player)
-              ? "Use \(player.rawValue)" : "Connect \(player.rawValue)",
-            icon: player == .music ? "music.note" : "waveform",
-            selected: media.track?.player == player
-          ) {
-            media.connect(player)
-          },
-          GlassChoice(title: "Open \(player.rawValue)", icon: "arrow.up.right") {
-            media.open(player)
-          },
-        ]
+    let available = Player.allCases.filter {
+      !$0.isBrowser || media.runningPlayers.contains($0) || media.track?.player == $0
+    }
+    return HStack(spacing: 6) {
+      if let track = media.track, track.player.isBrowser {
+        GlyphButton(
+          icon: "arrow.up.forward.app", title: "Open \(track.player.rawValue) tab", size: 23
+        ) {
+          media.focusSource()
+        }
       }
-    )
+      GlassMenu(
+        title: "Player", value: media.track?.player.rawValue ?? "Source",
+        choices: available.flatMap { player in
+          [
+            GlassChoice(
+              title: media.isConnected(player)
+                ? "Use \(player.rawValue)" : "Connect \(player.rawValue)",
+              icon: player.icon,
+              selected: media.track?.player == player
+            ) {
+              media.connect(player)
+            },
+            GlassChoice(title: "Open \(player.rawValue)", icon: "arrow.up.right") {
+              media.open(player)
+            },
+          ]
+        }
+      )
+    }
   }
 
   private func playing(_ track: Track) -> some View {
     VStack(alignment: .leading, spacing: 5) {
       HStack(spacing: 10) {
-        PlayerArt(artwork: media.artwork, tint: media.albumTheme?.primary.color ?? accent, size: 73)
+        Button {
+          media.focusSource()
+        } label: {
+          PlayerArt(
+            artwork: media.artwork ?? media.favicon,
+            badge: media.artwork != nil ? media.favicon : nil,
+            tint: media.albumTheme?.primary.color ?? accent, size: 73)
+        }
+        .buttonStyle(.plain)
+        .help("Focus \(track.player.rawValue)")
         VStack(alignment: .leading, spacing: 3) {
           Text(track.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
           Text(track.artist.isEmpty ? track.player.rawValue : track.artist)
             .font(.system(size: 11)).foregroundStyle(Ink.secondary).lineLimit(1)
+          if track.player.isBrowser {
+            HStack(spacing: 5) {
+              if let favicon = media.favicon {
+                Image(nsImage: favicon)
+                  .resizable()
+                  .interpolation(.high)
+                  .scaledToFit()
+                  .frame(width: 11, height: 11)
+                  .clipShape(RoundedRectangle(cornerRadius: 2.5))
+              } else {
+                Image(systemName: track.player.icon).font(.system(size: 9))
+              }
+              Text(
+                track.siteName.map { "\($0) · \(track.player.rawValue)" } ?? track.player.rawValue
+              )
+              .font(.system(size: 10, weight: .medium))
+              .lineLimit(1)
+            }
+            .foregroundStyle(Ink.secondary)
+          }
         }
         Spacer(minLength: 2)
-        PlaybackButtons(media: media, tint: accent)
+        VStack(alignment: .trailing, spacing: 3) {
+          PlaybackButtons(media: media, tint: accent)
+          if track.duration > 0 {
+            HStack(spacing: 3) {
+              GlyphButton(icon: "gobackward.10", title: "Back 10 seconds", size: 22) {
+                media.action(.seek(max(0, track.elapsed(at: workspace.date) - 10)))
+              }
+              GlyphButton(icon: "goforward.10", title: "Forward 10 seconds", size: 22) {
+                media.action(.seek(min(track.duration, track.elapsed(at: workspace.date) + 10)))
+              }
+            }
+          }
+        }
       }
       Spacer(minLength: 0)
       let elapsed = min(track.duration, scrub ?? track.elapsed(at: workspace.date))
@@ -104,7 +157,7 @@ struct MediaPage: View {
     VStack(alignment: .leading, spacing: 8) {
       Spacer(minLength: 0)
       Text("Choose a player").font(.system(size: 19, weight: .semibold)).tracking(-0.4)
-      Text("Connect the desktop player to control playback and see lyrics.")
+      Text("Connect Apple Music or Spotify, or play media in Chrome, Safari, or Arc.")
         .font(.system(size: 11)).foregroundStyle(Ink.secondary)
         .fixedSize(horizontal: false, vertical: true)
       HStack(spacing: 6) {
@@ -112,6 +165,11 @@ struct MediaPage: View {
           media.connect(.music)
         }
         ActionButton(title: "Spotify", icon: "waveform") { media.connect(.spotify) }
+        if let browser = media.runningPlayers.first(where: \.isBrowser) {
+          ActionButton(title: browser.rawValue, icon: browser.icon) { media.connect(browser) }
+        } else {
+          ActionButton(title: "Chrome", icon: "globe") { media.connect(.chrome) }
+        }
       }.liquidGroup()
       Spacer(minLength: 0)
     }.frame(maxWidth: .infinity, alignment: .leading)
