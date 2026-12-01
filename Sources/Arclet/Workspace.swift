@@ -67,6 +67,9 @@ final class Workspace {
       }
     }
   }
+  var automaticallyStartBreak = false {
+    didSet { defaults.set(automaticallyStartBreak, forKey: "automaticallyStartBreak") }
+  }
   var reactiveWave = false {
     didSet { defaults.set(reactiveWave, forKey: "reactiveWave") }
   }
