@@ -78,8 +78,38 @@ struct OverlayView: View {
             )
             .accessibilityLabel(
               "Next event \(upcoming.event.title) in \(upcoming.secondsRemaining) seconds")
+          } else if workspace.showLive, workspace.volumeHUDVisible,
+            workspace.audio.volumeControlSupported
+          {
+            HStack(spacing: 3) {
+              Image(
+                systemName: workspace.audio.muted || workspace.audio.volume < 0.01
+                  ? "speaker.slash.fill" : "speaker.wave.2.fill"
+              )
+              .font(.system(size: 8, weight: .semibold))
+              Capsule()
+                .fill(Color.white.opacity(0.22))
+                .frame(width: 18, height: 3.5)
+                .overlay(alignment: .leading) {
+                  Capsule()
+                    .fill(workspace.accent.color)
+                    .frame(
+                      width: 18 * CGFloat(workspace.audio.muted ? 0 : workspace.audio.volume),
+                      height: 3.5)
+                }
+            }
+            .accessibilityLabel(
+              workspace.audio.muted
+                ? "Audio muted" : "Volume \(Int((workspace.audio.volume * 100).rounded())) percent")
           } else if workspace.showLive, workspace.timer.deadline != nil {
             Text(workspace.timerText).monospacedDigit().minimumScaleFactor(0.7)
+          } else if workspace.showLive, workspace.stopwatch.running {
+            HStack(spacing: 2) {
+              Image(systemName: "stopwatch").font(.system(size: 7.5, weight: .bold))
+              Text(Workspace.clockText(Int(workspace.stopwatch.elapsed(at: workspace.date))))
+                .monospacedDigit()
+            }
+            .minimumScaleFactor(0.68)
           } else if workspace.showLive, let track = workspace.media.track, track.playing {
             CompactPlaybackWave(
               track: track, theme: workspace.media.albumTheme, fallback: workspace.accent.color,
@@ -227,8 +257,27 @@ struct OverlayView: View {
         .frame(width: 23, height: 20).accessibilityHidden(true)
       Text("Arclet").font(.system(size: 19, weight: .semibold)).tracking(-0.6)
       Spacer()
+      if workspace.timer.deadline != nil, workspace.tab != .focus {
+        Button {
+          workspace.select(.focus)
+        } label: {
+          HStack(spacing: 4) {
+            Circle().fill(accent).frame(width: 5, height: 5)
+            Text(workspace.timerText)
+              .font(.system(size: 10, weight: .semibold, design: .monospaced))
+          }
+          .padding(.horizontal, 7).padding(.vertical, 3)
+          .background(accent.opacity(0.12), in: Capsule())
+          .foregroundStyle(accent)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Active timer \(workspace.timerText)")
+      }
       Text(workspace.day, format: .dateTime.weekday(.wide).day().month(.abbreviated))
         .font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
+      Text(workspace.date, format: .dateTime.hour().minute())
+        .font(.system(size: 11, weight: .medium, design: .monospaced))
+        .foregroundStyle(Ink.text.opacity(0.82)).lineLimit(1)
       if let battery = workspace.battery {
         HStack(spacing: 4) {
           Image(systemName: battery.symbol).font(.system(size: 11))
@@ -263,6 +312,7 @@ struct OverlayView: View {
     case .focus: FocusPage(workspace: workspace, accent: accent)
     case .shelf: ShelfPage(workspace: workspace, accent: accent)
     case .tools: ToolsPage(workspace: workspace, accent: accent)
+    case .agents: AgentsPage(controller: workspace.agentUsage, accent: accent, copy: workspace.copy)
     case .settings: SettingsPage(workspace: workspace, accent: accent, hardware: layout.hardware)
     }
   }
