@@ -1,0 +1,70 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class AgentUsageController {
+  private let paths = AgentUsagePaths()
+  private let executable = Bundle.main.executableURL
+  private var lastAccountAttempt: Date?
+  private var readingLocal = false
+  private(set) var readingAccount = false
+  private(set) var configuringClaude = false
+  private(set) var codex: AgentSessionUsage?
+  private(set) var claude: AgentSessionUsage?
+  private(set) var account: CodexAccountUsage?
+  private(set) var localLoaded = false
+  private(set) var accountUnavailable = false
+  private(set) var claudeState: ClaudeUsageBridge.State = .unavailable
+  private(set) var claudeError: String?
+
+  var bridgePipeline: String? {
+    ClaudeUsageBridge(paths: paths, executable: executable).pipeline
+  }
+
+  func refreshLocal() async {
+    guard !readingLocal else { return }
+    readingLocal = true
+    defer { readingLocal = false }
+    let paths = paths
+    let executable = executable
+    let data = await Task.detached(priority: .utility) {
+      AgentLocalUsage.read(paths: paths, executable: executable)
+    }.value
+    codex = data.codex
+    claude = data.claude
+    claudeState = data.claudeBridge
+    localLoaded = true
+  }
+
+  func refreshAccount(force: Bool = false) async {
+    guard !readingAccount,
+      force || lastAccountAttempt.map({ Date().timeIntervalSince($0) >= 90 }) != false
+    else { return }
+    lastAccountAttempt = .now
+    readingAccount = true
+    defer { readingAccount = false }
+    let fresh = await Task.detached(priority: .utility) {
+      CodexUsageClient.installed()?.fetch()
+    }.value
+    if let fresh { account = fresh }
+    accountUnavailable = fresh == nil
+  }
+
+  func configureClaude(enabled: Bool) async {
+    guard !configuringClaude else { return }
+    configuringClaude = true
+    defer { configuringClaude = false }
+    claudeError = nil
+    let bridge = ClaudeUsageBridge(paths: paths, executable: executable)
+    do {
+      try await Task.detached(priority: .userInitiated) { try bridge.setEnabled(enabled) }.value
+      claudeState = bridge.state()
+      await refreshLocal()
+    } catch {
+      claudeError =
+        (error as? ClaudeUsageBridge.ConfigurationError)?.errorDescription
+        ?? "Arclet could not save the Claude Code status line."
+    }
+  }
+}
