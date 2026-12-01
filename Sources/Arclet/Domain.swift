@@ -378,6 +378,115 @@ enum MeetingLink {
   }
 }
 
+struct PrompterScript: Codable, Identifiable, Equatable {
+  var id = UUID()
+  var title: String
+  var body: String
+
+  static let defaultStarter = PrompterScript(
+    title: "Welcome to Arclet",
+    body:
+      "Hi! This is Arclet. It turns the notch on your Mac into a home for your music, files, calendar, notes, and focus timer. Everything you copy stays handy, and your teleprompter follows every word as you speak."
+  )
+}
+
+enum PrompterMode: String, CaseIterable, Identifiable {
+  case scroll = "Scroll"
+  case voice = "Voice"
+
+  var id: Self { self }
+
+  var icon: String {
+    switch self {
+    case .scroll: "text.alignleft"
+    case .voice: "waveform"
+    }
+  }
+}
+
+struct PrompterToken: Identifiable, Equatable {
+  let id: Int
+  let text: String
+  let normalized: String
+}
+
+struct PrompterLine: Identifiable, Equatable {
+  let id: Int
+  let tokens: [PrompterToken]
+}
+
+enum PrompterWordTracker {
+  static func tokens(for script: String) -> [PrompterToken] {
+    var result: [PrompterToken] = []
+    for paragraph in script.split(whereSeparator: \.isNewline) {
+      for raw in paragraph.split(whereSeparator: \.isWhitespace) {
+        let word = String(raw)
+        let norm = PrompterText.words(word).joined()
+        result.append(PrompterToken(id: result.count, text: word, normalized: norm))
+      }
+    }
+    return result
+  }
+
+  static func lines(from tokens: [PrompterToken], maxCharacters: Int = 52) -> [PrompterLine] {
+    guard !tokens.isEmpty else { return [] }
+    var result: [PrompterLine] = []
+    var current: [PrompterToken] = []
+    var charCount = 0
+
+    for token in tokens {
+      let nextLength = current.isEmpty ? token.text.count : charCount + 1 + token.text.count
+      if !current.isEmpty && nextLength > maxCharacters {
+        result.append(PrompterLine(id: result.count, tokens: current))
+        current = [token]
+        charCount = token.text.count
+      } else {
+        current.append(token)
+        charCount = nextLength
+      }
+    }
+    if !current.isEmpty {
+      result.append(PrompterLine(id: result.count, tokens: current))
+    }
+    return result
+  }
+
+  static func lineID(forWord index: Int, in lines: [PrompterLine]) -> Int? {
+    lines.first { line in line.tokens.contains { $0.id == index } }?.id
+  }
+
+  static func advanceWordIndex(
+    transcript: String, tokens: [PrompterToken], from currentIndex: Int
+  ) -> Int? {
+    guard !tokens.isEmpty, currentIndex < tokens.count else { return nil }
+    let spoken = PrompterText.words(transcript)
+    guard let lastSpoken = spoken.last, !lastSpoken.isEmpty else { return nil }
+
+    let start = max(0, currentIndex)
+    if spoken.count >= 2 {
+      let prevSpoken = spoken[spoken.count - 2]
+      let pairEnd = min(tokens.count - 2, start + 10)
+      if start <= pairEnd {
+        for i in start...pairEnd {
+          if tokens[i].normalized == prevSpoken && tokens[i + 1].normalized == lastSpoken {
+            return min(tokens.count - 1, i + 2)
+          }
+        }
+      }
+    }
+
+    let singleEnd = min(tokens.count - 1, start + 4)
+    if start <= singleEnd {
+      for i in start...singleEnd {
+        if !tokens[i].normalized.isEmpty && tokens[i].normalized == lastSpoken {
+          return min(tokens.count - 1, i + 1)
+        }
+      }
+    }
+    return nil
+  }
+}
+
 enum PrompterText {
   static func lines(_ text: String) -> [String] {
     text.split(whereSeparator: \.isNewline).flatMap { paragraph in
