@@ -850,24 +850,36 @@ final class MediaController {
   private var performingSeek = false
   private var queuedSeek: Double?
   private var playbackRevision = 0
+  private var faviconCache: [String: (image: NSImage, data: Data)] = [:]
 
   var track: Track?
   private(set) var artwork: NSImage?
+  private(set) var favicon: NSImage?
   private(set) var albumTheme: AlbumTheme?
   let meter = PlaybackMeter()
   let lyricController: LyricsController
   var message: String?
   var runningPlayers: [Player] = []
   var chosenPlayer: Player?
+  var autoDetectBrowsers = true {
+    didSet {
+      defaults.set(autoDetectBrowsers, forKey: "autoDetectBrowsers")
+      refresh()
+    }
+  }
   var hasConnection: Bool { !connected.isEmpty }
+  var shouldPoll: Bool { !connected.isEmpty || autoDetectBrowsers }
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
     lyricController = LyricsController(defaults: defaults)
     connected = Set(defaults.stringArray(forKey: "connectedPlayers") ?? [])
+    autoDetectBrowsers = defaults.object(forKey: "autoDetectBrowsers") as? Bool ?? true
   }
 
-  func isConnected(_ player: Player) -> Bool { connected.contains(player.id) }
+  func isConnected(_ player: Player) -> Bool {
+    connected.contains(player.id) || (player.isBrowser && autoDetectBrowsers)
+  }
 
   func connect(_ player: Player) {
     connected.insert(player.id)
@@ -897,6 +909,22 @@ final class MediaController {
     }
   }
 
+  func focusSource() {
+    guard let current = track else { return }
+    if current.player.isBrowser {
+      Task { [weak self] in
+        guard let self else { return }
+        do {
+          try await scripts.focusTab(for: current)
+        } catch {
+          open(current.player)
+        }
+      }
+    } else {
+      open(current.player)
+    }
+  }
+
   func refresh() {
     guard refreshTask == nil, !actionPending else { return }
     let runningIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
@@ -922,8 +950,10 @@ final class MediaController {
         } catch {
           if let failure = error as? ScriptFailure, failure.permissionDenied {
             denied.insert(player.id)
-            message =
-              "Allow \(player.rawValue) in System Settings → Privacy & Security → Automation."
+            if !player.isBrowser || chosenPlayer == player {
+              message =
+                "Allow \(player.rawValue) in System Settings → Privacy & Security → Automation."
+            }
           } else if chosenPlayer == player {
             message = "Arclet could not read \(player.rawValue) playback."
           }
@@ -932,7 +962,10 @@ final class MediaController {
       guard revision == playbackRevision else { return }
       let selected =
         tracks.first { $0.player == chosenPlayer && $0.playing }
-        ?? tracks.first(where: \.playing) ?? tracks.first { $0.player == chosenPlayer }
+        ?? tracks.first { !$0.player.isBrowser && $0.playing }
+        ?? tracks.first(where: \.playing)
+        ?? tracks.first { $0.player == chosenPlayer }
+        ?? tracks.first { !$0.player.isBrowser }
         ?? tracks.first
       if let selected, denied.isEmpty {
         message = nil
@@ -974,7 +1007,10 @@ final class MediaController {
       var next: MediaAction? = command
       while let currentCommand = next {
         do {
-          try await scripts.perform(currentCommand, on: current.player)
+          try await scripts.perform(currentCommand, on: current)
+        } catch let failure as ScriptFailure where failure.javascriptDisabled {
+          message =
+            "Enable Allow JavaScript from Apple Events in \(current.player.rawValue) to control playback."
         } catch {
           message = "The playback command could not be sent to \(current.player.rawValue)."
         }
@@ -991,6 +1027,7 @@ final class MediaController {
     lastTrackSignature = key
     artworkTask?.cancel()
     artwork = nil
+    favicon = nil
     albumTheme = nil
     if let newTrack, newTrack.player == .music {
       let scripts = scripts
@@ -1001,32 +1038,74 @@ final class MediaController {
       lyricController.select(newTrack)
     }
     guard let newTrack, let key else { return }
+    let hostKey = newTrack.sourceURL?.host?.lowercased()
+    let cachedFavicon = hostKey.flatMap { faviconCache[$0] }
+    if let cachedFavicon { favicon = cachedFavicon.image }
     artworkTask = Task { [weak self] in
       guard let self else { return }
-      let data: Data?
-      if newTrack.player == .music {
-        data = try? await scripts.musicArtwork(matching: newTrack)
-      } else if let url = URL(string: newTrack.artworkReference),
-        url.scheme == "https", let host = url.host,
-        host == "i.scdn.co" || host.hasSuffix(".spotifycdn.com")
-      {
-        if let (received, response) = try? await URLSession.shared.data(from: url),
-          let status = response as? HTTPURLResponse, status.statusCode == 200,
-          received.count <= 8_000_000
-        {
-          data = received
-        } else {
-          data = nil
+      let artData = await fetchArtworkData(for: newTrack)
+      let resolvedFavicon: (image: NSImage, data: Data)?
+      if let cachedFavicon {
+        resolvedFavicon = cachedFavicon
+      } else if newTrack.player.isBrowser, let sourceURL = newTrack.sourceURL {
+        let fetched = await fetchFavicon(for: sourceURL, explicit: newTrack.faviconURL)
+        if let fetched, let host = sourceURL.host?.lowercased() {
+          faviconCache[host] = fetched
         }
+        resolvedFavicon = fetched
       } else {
-        data = nil
+        resolvedFavicon = nil
       }
-      guard !Task.isCancelled, track?.signature == key, let data else { return }
-      let theme = await Task.detached(priority: .utility) { AlbumTheme.sample(data) }.value
       guard !Task.isCancelled, track?.signature == key else { return }
-      artwork = NSImage(data: data)
+      if let resolvedFavicon { favicon = resolvedFavicon.image }
+      let themeSource = artData ?? resolvedFavicon?.data
+      let theme =
+        if let themeSource {
+          await Task.detached(priority: .utility) { AlbumTheme.sample(themeSource) }.value
+        } else {
+          AlbumTheme?.none
+        }
+      guard !Task.isCancelled, track?.signature == key else { return }
+      if let artData { artwork = NSImage(data: artData) }
       albumTheme = theme
     }
   }
 
+  private func fetchArtworkData(for track: Track) async -> Data? {
+    if track.player == .music {
+      return try? await scripts.musicArtwork(matching: track)
+    }
+    guard let url = URL(string: track.artworkReference) else { return nil }
+    if track.player == .spotify {
+      guard url.scheme == "https", let host = url.host,
+        host == "i.scdn.co" || host.hasSuffix(".spotifycdn.com")
+      else { return nil }
+      return await fetchImageData(from: url)?.data
+    }
+    guard BrowserMediaSite.isAllowedMediaURL(url) else { return nil }
+    return await fetchImageData(from: url)?.data
+  }
+
+  private func fetchFavicon(for pageURL: URL, explicit: URL?) async
+    -> (image: NSImage, data: Data)?
+  {
+    for candidate in FaviconResolver.candidates(for: pageURL, explicit: explicit) {
+      if let result = await fetchImageData(from: candidate) {
+        return result
+      }
+    }
+    return nil
+  }
+
+  private func fetchImageData(from url: URL) async -> (image: NSImage, data: Data)? {
+    var request = URLRequest(url: url)
+    request.timeoutInterval = 5
+    guard let (received, response) = try? await URLSession.shared.data(for: request),
+      let status = response as? HTTPURLResponse, status.statusCode == 200,
+      received.count <= 8_000_000,
+      let image = NSImage(data: received), image.isValid,
+      image.size.width > 0, image.size.height > 0
+    else { return nil }
+    return (image, received)
+  }
 }
