@@ -48,7 +48,7 @@ final class ArcletDelegate: NSObject, NSApplicationDelegate {
       identifier + ".notch.lock")
     openOnStart = openOnStart || ProcessInfo.processInfo.arguments.contains("--open")
 
-    let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 17
+    let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 18
     let previousCopies = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
       .filter {
         guard $0.processIdentifier != ProcessInfo.processInfo.processIdentifier,
