@@ -4,6 +4,7 @@ struct ToolsPage: View {
   @Bindable var workspace: Workspace
   let accent: Color
   @ViewState private var shortcut = ""
+  @ViewState private var clipboardQuery = ""
 
   var body: some View {
     HStack(spacing: 9) {
@@ -83,11 +84,21 @@ struct ToolsPage: View {
   }
 
   private var clipboard: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        Spacer()
+    let trimmedQuery = clipboardQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    let visibleItems =
+      trimmedQuery.isEmpty
+      ? workspace.clipboard
+      : workspace.clipboard.filter { $0.text.localizedCaseInsensitiveContains(trimmedQuery) }
+    return VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 6) {
         if !workspace.clipboard.isEmpty {
-          ActionButton(title: "Clear") { workspace.clipboard.removeAll() }
+          GlassField(
+            title: "Filter clips", icon: "magnifyingglass", text: $clipboardQuery, submit: {}
+          )
+        }
+        Spacer(minLength: 2)
+        if workspace.clipboard.contains(where: { !$0.pinned }) {
+          ActionButton(title: "Clear") { workspace.clearUnpinnedClipboard() }
         }
         Text("Keep history").font(.system(size: 10)).foregroundStyle(Ink.secondary)
         GlassToggle(title: "Keep clipboard history", isOn: $workspace.trackClipboard)
@@ -95,27 +106,50 @@ struct ToolsPage: View {
       if !workspace.trackClipboard {
         EmptyPane(
           icon: "list.clipboard", title: "Clipboard history is off",
-          detail: "Turn it on to keep up to 25 copied text items until Arclet quits.")
+          detail: "Turn it on to keep up to 25 copied text items with pinning and color swatches.")
       } else if workspace.clipboard.isEmpty {
         EmptyPane(
           icon: "doc.on.clipboard", title: "No copied text yet",
-          detail: "Copy text in any app and it will appear here.")
+          detail: "Copy text, links, or hex colors in any app and they will appear here.")
+      } else if visibleItems.isEmpty {
+        EmptyPane(
+          icon: "magnifyingglass", title: "No matching clips",
+          detail: "Try another search filter.")
       } else {
         ScrollView {
           VStack(spacing: 4) {
-            ForEach(workspace.clipboard) { item in
-              Button {
-                workspace.copy(item.text)
-              } label: {
-                HStack {
-                  Text(item.text).font(.system(size: 11)).lineLimit(1)
-                  Spacer(minLength: 5)
-                  Text(item.date, format: .dateTime.hour().minute())
-                    .font(.system(size: 9, design: .monospaced)).foregroundStyle(Ink.secondary)
-                  Image(systemName: "doc.on.doc").foregroundStyle(accent)
-                }.padding(6).contentShape(Rectangle())
-              }.buttonStyle(SurfaceButton())
-                .accessibilityHint("Copy this item")
+            ForEach(visibleItems) { item in
+              HStack(spacing: 5) {
+                Button {
+                  workspace.copy(item.text)
+                } label: {
+                  HStack(spacing: 6) {
+                    if let color = item.hexColor {
+                      Circle().fill(color.color).frame(width: 11, height: 11)
+                        .overlay { Circle().strokeBorder(Ink.line) }
+                    }
+                    Text(item.text).font(.system(size: 11)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(item.date, format: .dateTime.hour().minute())
+                      .font(.system(size: 9, design: .monospaced)).foregroundStyle(Ink.secondary)
+                    Image(systemName: "doc.on.doc").font(.system(size: 10)).foregroundStyle(accent)
+                  }.padding(6).contentShape(Rectangle())
+                }.buttonStyle(SurfaceButton())
+                  .accessibilityHint("Copy this item")
+                if let url = item.linkURL {
+                  GlyphButton(icon: "arrow.up.right", title: "Open link", size: 22) {
+                    NSWorkspace.shared.open(url)
+                  }
+                }
+                GlyphButton(
+                  icon: item.pinned ? "pin.fill" : "pin",
+                  title: item.pinned ? "Unpin clip" : "Pin clip",
+                  color: item.pinned ? accent : Ink.secondary,
+                  size: 22
+                ) {
+                  workspace.togglePinClipboard(item.id)
+                }
+              }
             }
           }
         }
