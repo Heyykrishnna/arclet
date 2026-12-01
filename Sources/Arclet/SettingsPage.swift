@@ -219,6 +219,24 @@ struct SettingsPage: View {
   }
 }
 
+private enum SettingsSection: String, CaseIterable, Identifiable {
+  case appearance = "Appearance"
+  case behavior = "Behavior"
+  case media = "Media"
+  case focus = "Focus"
+
+  var id: Self { self }
+
+  var icon: String {
+    switch self {
+    case .appearance: "paintpalette"
+    case .behavior: "slider.horizontal.3"
+    case .media: "waveform"
+    case .focus: "timer"
+    }
+  }
+}
+
 private struct BackgroundColorField: View {
   let background: BackdropPreferences
   let report: (String) -> Void
