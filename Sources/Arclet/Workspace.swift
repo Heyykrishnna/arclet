@@ -14,6 +14,7 @@ final class Workspace {
   let speech = SpeechController()
   let audio = AudioOutputs()
   let converter = ConversionController()
+  let agentUsage = AgentUsageController()
 
   var tab: WorkspaceTab = .home
   var tool: ToolPage = .notes
