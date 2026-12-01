@@ -5,6 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum BackdropStyle: String, CaseIterable, Identifiable {
+  case liquid = "Liquid Glass"
   case black = "Black"
   case coast = "Coast"
   case color = "Solid color"
@@ -124,7 +125,7 @@ final class BackdropPreferences {
   private let directory: URL
   private var imageURL: URL { directory.appendingPathComponent("Background.jpg") }
 
-  var style: BackdropStyle = .black {
+  var style: BackdropStyle = .liquid {
     didSet { defaults.set(style.rawValue, forKey: "backgroundStyle") }
   }
   var color = BackdropRGB.sea {
@@ -133,16 +134,20 @@ final class BackdropPreferences {
   private(set) var photo: NSImage?
   private(set) var photoIsLight = false
   private(set) var importing = false
+  private(set) var systemIsDark: Bool
+  private var appearanceObserver: SystemThemeObserver?
 
   init(
     defaults: UserDefaults,
     directory: URL = URL.applicationSupportDirectory.appendingPathComponent(
-      "Arclet", isDirectory: true)
+      "Arclet", isDirectory: true),
+    systemIsDark: Bool? = nil
   ) {
     self.defaults = defaults
     self.directory = directory
+    self.systemIsDark = systemIsDark ?? SystemTheme.currentIsDark
     style =
-      defaults.string(forKey: "backgroundStyle").flatMap(BackdropStyle.init(rawValue:)) ?? .black
+      defaults.string(forKey: "backgroundStyle").flatMap(BackdropStyle.init(rawValue:)) ?? .liquid
     if let data = defaults.data(forKey: "backgroundColor"),
       let value = try? JSONDecoder().decode(BackdropRGB.self, from: data)
     {
@@ -150,11 +155,24 @@ final class BackdropPreferences {
     }
     photo = NSImage(contentsOf: imageURL)
     photoIsLight = defaults.bool(forKey: "backgroundPhotoIsLight")
-    if style == .photo, photo == nil { style = .black }
+    if style == .photo, photo == nil { style = .liquid }
+    if systemIsDark == nil {
+      appearanceObserver = SystemThemeObserver { [weak self] isDark in
+        self?.syncSystemAppearance(isDark)
+      }
+    }
+  }
+
+  func syncSystemAppearance(_ isDark: Bool? = nil) {
+    let resolved = isDark ?? SystemTheme.currentIsDark
+    if systemIsDark != resolved {
+      systemIsDark = resolved
+    }
   }
 
   var appearance: ColorScheme {
     switch style {
+    case .liquid: systemIsDark ? .dark : .light
     case .black: .dark
     case .coast: .light
     case .color: color.brightness >= 0.52 ? .light : .dark
@@ -201,13 +219,23 @@ struct PanelBackdrop: View {
   let background: BackdropPreferences
   let width: CGFloat
   let height: CGFloat
+  let hardware: Bool
   let progress: Double
   @Environment(\.accessibilityReduceTransparency) private var reducedTransparency
 
   var body: some View {
     ZStack {
-      Color.black
+      Color.black.opacity(background.style == .liquid ? max(0, 1 - progress * 1.15) : 1)
       switch background.style {
+      case .liquid:
+        LiquidGlassBackdrop(
+          width: width,
+          height: height,
+          hardware: hardware,
+          progress: progress,
+          isDark: background.systemIsDark,
+          reducedTransparency: reducedTransparency
+        )
       case .black:
         EmptyView()
       case .coast:
