@@ -201,10 +201,10 @@ struct SettingsPage: View {
   private func row<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View
   {
     HStack(spacing: 5) {
-      Text(label).font(.system(size: 11)).lineLimit(1)
+      Text(label).font(.system(size: 12)).lineLimit(1)
       Spacer(minLength: 2)
       content()
-    }.frame(minHeight: 20)
+    }.frame(minHeight: 28)
   }
 
   private func toggle(_ label: String, value: Binding<Bool>) -> some View {
