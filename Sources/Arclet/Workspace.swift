@@ -88,6 +88,8 @@ final class Workspace {
     displayID = defaults.integer(forKey: "displayID")
     horizontalOffset = max(-80, min(80, defaults.double(forKey: "horizontalOffset")))
     reduceMotion = defaults.bool(forKey: "reduceMotion")
+    motionProfile =
+      defaults.string(forKey: "motionProfile").flatMap(MotionProfile.init(rawValue:)) ?? .balanced
     reactiveWave = defaults.bool(forKey: "reactiveWave")
     trackpadFeedback = defaults.object(forKey: "trackpadFeedback") as? Bool ?? true
     showLive = defaults.object(forKey: "showLive") as? Bool ?? true
