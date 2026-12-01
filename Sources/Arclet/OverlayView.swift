@@ -28,11 +28,16 @@ struct OverlayView: View {
       ? .easeInOut(duration: workspace.motionProfile.fadeDuration) : nil
   }
 
+  private var compactWidth: CGFloat {
+    layout.compactWidth + (workspace.showLive && workspace.powerHUD != nil ? 68 : 0)
+  }
+
   var body: some View {
     NotchSurface(
-      layout: layout, background: workspace.background,
+      layout: layout, compactWidth: compactWidth, background: workspace.background,
       progress: workspace.dragProgress ?? (workspace.expanded ? 1 : 0),
       expanded: workspace.expanded, dropTarget: dropTarget,
+      powerHUD: workspace.showLive ? workspace.powerHUD : nil,
       motionEnabled: motionEnabled, compact: compact, panel: expanded
     )
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -50,7 +55,9 @@ struct OverlayView: View {
     Button(action: chipAction) {
       HStack(spacing: 0) {
         Group {
-          if workspace.showLive, workspace.media.track != nil {
+          if workspace.showLive, let power = workspace.powerHUD {
+            PowerStatusLabel(power: power, motionEnabled: motionEnabled)
+          } else if workspace.showLive, workspace.media.track != nil {
             PlayerArt(
               artwork: workspace.media.artwork ?? workspace.media.favicon,
               badge: workspace.media.artwork != nil ? workspace.media.favicon : nil,
@@ -66,6 +73,8 @@ struct OverlayView: View {
         Group {
           if workspace.showLive, dropTarget {
             Image(systemName: "tray.and.arrow.down.fill")
+          } else if workspace.showLive, let power = workspace.powerHUD {
+            PowerChargeMeter(power: power, motionEnabled: motionEnabled)
           } else if workspace.showLive, let upcoming = workspace.upcomingEventCountdown {
             HStack(spacing: 2) {
               Image(systemName: "calendar").font(.system(size: 7.5, weight: .bold))
@@ -279,13 +288,38 @@ struct OverlayView: View {
         .font(.system(size: 11, weight: .medium, design: .monospaced))
         .foregroundStyle(Ink.text.opacity(0.82)).lineLimit(1)
       if let battery = workspace.battery {
+        let powerActive = workspace.powerHUD != nil
+        let powerTint: Color =
+          if let power = workspace.powerHUD {
+            power.connected
+              ? Color(red: 0.28, green: 0.90, blue: 0.56)
+              : Color(red: 1.0, green: 0.72, blue: 0.34)
+          } else {
+            battery.pluggedIn ? accent : Ink.secondary
+          }
         HStack(spacing: 4) {
-          Image(systemName: battery.symbol).font(.system(size: 11))
-          Text("\(battery.percent)%").font(.system(size: 10)).monospacedDigit()
+          Image(systemName: battery.symbol)
+            .font(.system(size: 11))
+            .symbolEffect(.bounce, value: battery.pluggedIn)
+          if let power = workspace.powerHUD {
+            Text(power.connected ? "Charging · \(power.percent)%" : "Battery · \(power.percent)%")
+              .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+              .contentTransition(.numericText())
+          } else {
+            Text("\(battery.percent)%").font(.system(size: 10)).monospacedDigit()
+              .contentTransition(.numericText())
+          }
         }
-        .foregroundStyle(battery.charging ? accent : Ink.secondary)
+        .foregroundStyle(powerTint)
+        .padding(.horizontal, powerActive ? 7 : 0)
+        .padding(.vertical, powerActive ? 3 : 0)
+        .background(powerActive ? powerTint.opacity(0.14) : .clear, in: Capsule())
         .padding(.leading, 4)
-        .accessibilityLabel("Battery \(battery.percent) percent")
+        .animation(motionEnabled ? .spring(NotchMotion.micro) : nil, value: workspace.powerHUD)
+        .accessibilityLabel(
+          battery.pluggedIn
+            ? "Charging, battery \(battery.percent) percent"
+            : "Battery \(battery.percent) percent")
       }
       Rectangle().fill(Ink.line).frame(width: 1, height: 13).padding(.leading, 4)
       GlyphButton(
@@ -320,10 +354,12 @@ struct OverlayView: View {
 
 private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
   let layout: PanelLayout
+  let compactWidth: CGFloat
   let background: BackdropPreferences
   var progress: CGFloat
   let expanded: Bool
   let dropTarget: Bool
+  let powerHUD: PowerHUDState?
   let motionEnabled: Bool
   let compact: Compact
   let panel: Panel
@@ -336,7 +372,7 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
   var body: some View {
     let phase = NotchPhase(progress: progress)
     let shell = ShellShape(hardware: layout.hardware, progress: min(1, phase.progress))
-    let width = phase.width(from: layout.compactWidth, to: layout.width)
+    let width = phase.width(from: compactWidth, to: layout.width)
     let height = phase.height(from: layout.compactHeight, to: layout.height)
     ZStack(alignment: .top) {
       if expanded || phase.progress > 0 {
@@ -351,7 +387,7 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
       }
       if !expanded || phase.progress < 1 {
         compact
-          .frame(width: layout.compactWidth, height: layout.compactHeight)
+          .frame(width: compactWidth, height: layout.compactHeight)
           .scaleEffect(motionEnabled ? phase.chipScale : 1)
           .opacity(phase.chipOpacity)
           .allowsHitTesting(!expanded)
@@ -368,15 +404,130 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
     .overlay {
       let rim = background.style == .black ? 0.09 : 0.44
       let pulse = motionEnabled ? phase.rimPulse : 0
-      shell.stroke(
-        .white.opacity(dropTarget ? 0.78 : min(0.85, rim * min(1, phase.progress) + pulse)),
-        lineWidth: 1.5
-      )
+      let powerGlowColor: Color? =
+        if let powerHUD, !expanded {
+          powerHUD.connected
+            ? Color(red: 0.28, green: 0.90, blue: 0.56)
+            : Color(red: 1.0, green: 0.72, blue: 0.34)
+        } else {
+          nil
+        }
+      ZStack {
+        shell.stroke(
+          .white.opacity(dropTarget ? 0.78 : min(0.85, rim * min(1, phase.progress) + pulse)),
+          lineWidth: 1.5
+        )
+        if let powerGlowColor {
+          TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !motionEnabled)) { context in
+            let wave =
+              motionEnabled
+              ? 0.42 + 0.36 * (0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 5.2))
+              : 0.65
+            shell.stroke(powerGlowColor.opacity(wave), lineWidth: 1.7)
+          }
+        }
+      }
       .clipShape(shell)
       .allowsHitTesting(false)
       .accessibilityHidden(true)
     }
     .contentShape(shell)
+  }
+}
+
+private struct PowerStatusLabel: View {
+  let power: PowerHUDState
+  let motionEnabled: Bool
+  @ViewState private var appeared = false
+
+  private var tint: Color {
+    power.connected
+      ? Color(red: 0.32, green: 0.92, blue: 0.58)
+      : Color(red: 1.0, green: 0.72, blue: 0.34)
+  }
+
+  var body: some View {
+    HStack(spacing: 4) {
+      Image(systemName: power.connected ? "bolt.fill" : "bolt.slash.fill")
+        .font(.system(size: 10, weight: .bold))
+        .foregroundStyle(tint)
+        .scaleEffect(appeared || !motionEnabled ? 1 : 0.45)
+        .shadow(color: tint.opacity(0.65), radius: appeared ? 5 : 0)
+      Text(power.connected ? "Charging" : "Battery")
+        .font(.system(size: 9, weight: .semibold))
+        .foregroundStyle(.white.opacity(0.92))
+        .lineLimit(1)
+    }
+    .opacity(appeared || !motionEnabled ? 1 : 0)
+    .onAppear {
+      if motionEnabled {
+        withAnimation(.spring(NotchMotion.micro)) { appeared = true }
+      }
+    }
+    .onChange(of: power.id) {
+      appeared = false
+      if motionEnabled {
+        withAnimation(.spring(NotchMotion.micro)) { appeared = true }
+      } else {
+        appeared = true
+      }
+    }
+    .accessibilityHidden(true)
+  }
+}
+
+private struct PowerChargeMeter: View {
+  let power: PowerHUDState
+  let motionEnabled: Bool
+  @ViewState private var fill: CGFloat = 0
+
+  private var tint: Color {
+    power.connected
+      ? Color(red: 0.32, green: 0.92, blue: 0.58)
+      : Color(red: 1.0, green: 0.72, blue: 0.34)
+  }
+
+  private var targetFill: CGFloat {
+    CGFloat(min(100, max(0, power.percent))) / 100
+  }
+
+  var body: some View {
+    HStack(spacing: 4) {
+      ZStack {
+        Circle()
+          .stroke(Color.white.opacity(0.20), lineWidth: 2)
+        Circle()
+          .trim(from: 0, to: motionEnabled ? fill : targetFill)
+          .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+          .rotationEffect(.degrees(-90))
+      }
+      .frame(width: 12, height: 12)
+      Text("\(power.percent)%")
+        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+        .foregroundStyle(tint)
+        .contentTransition(.numericText())
+    }
+    .onAppear {
+      animateFill()
+    }
+    .onChange(of: power.id) {
+      animateFill()
+    }
+    .accessibilityLabel(
+      power.connected
+        ? "Charger connected, \(power.percent) percent"
+        : "Charger disconnected, \(power.percent) percent")
+  }
+
+  private func animateFill() {
+    guard motionEnabled else {
+      fill = targetFill
+      return
+    }
+    fill = power.connected ? 0.02 : min(1, targetFill + 0.08)
+    withAnimation(.spring(NotchMotion.pill)) {
+      fill = targetFill
+    }
   }
 }
 
