@@ -3,6 +3,7 @@ import SwiftUI
 struct FocusPage: View {
   let workspace: Workspace
   let accent: Color
+  @ViewState private var mode: FocusToolMode = .timer
   @ViewState private var task = ""
   @ViewState private var scrub: TimerScrub?
   @GestureState private var isDragging = false
@@ -30,17 +31,40 @@ struct FocusPage: View {
 
   private var timerPanel: some View {
     VStack(alignment: .leading, spacing: 7) {
-      HStack {
-        Spacer()
-        GlassMenu(
-          title: "Timer mode", value: workspace.timer.mode.rawValue,
-          choices: TimerMode.allCases.map { mode in
-            GlassChoice(title: mode.rawValue, selected: mode == workspace.timer.mode) {
-              workspace.setTimerMode(mode)
+      HStack(spacing: 6) {
+        GlassSegments(
+          title: "Focus tool", choices: FocusToolMode.allCases, selection: $mode
+        ) { $0.rawValue }
+        .frame(width: 142)
+        if workspace.completedFocusSessions > 0 {
+          Text("\(workspace.completedFocusSessions) done")
+            .font(.system(size: 10, weight: .medium, design: .monospaced))
+            .foregroundStyle(timerInk.opacity(0.75))
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(timerInk.opacity(0.10), in: Capsule())
+        }
+        Spacer(minLength: 2)
+        if mode == .timer {
+          GlassMenu(
+            title: "Timer mode", value: workspace.timer.mode.rawValue,
+            choices: TimerMode.allCases.map { timerMode in
+              GlassChoice(title: timerMode.rawValue, selected: timerMode == workspace.timer.mode) {
+                workspace.setTimerMode(timerMode)
+              }
             }
-          }
-        )
+          )
+        }
       }
+      if mode == .timer {
+        countdownBody
+      } else {
+        countdownBody
+      }
+    }
+  }
+
+  private var countdownBody: some View {
+    VStack(spacing: 7) {
       Spacer(minLength: 0)
       let seconds = scrub?.seconds ?? workspace.timer.seconds(at: workspace.date)
       VStack(spacing: 7) {
@@ -60,6 +84,25 @@ struct FocusPage: View {
         .frame(maxWidth: 278)
       }
       .frame(maxWidth: .infinity)
+      if workspace.timer.mode == .focus, workspace.timer.deadline == nil {
+        HStack(spacing: 5) {
+          ForEach([15, 25, 45], id: \.self) { preset in
+            let current = workspace.minutes(for: .focus) == preset
+            Button {
+              workspace.setMinutes(preset, mode: .focus)
+              workspace.setTimerMode(.focus)
+              feedback(.selection)
+            } label: {
+              Text("\(preset)m")
+                .font(.system(size: 10, weight: current ? .semibold : .medium, design: .monospaced))
+                .foregroundStyle(current ? timerInk : timerInk.opacity(0.68))
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(timerInk.opacity(current ? 0.16 : 0.06), in: Capsule())
+            }
+            .buttonStyle(.plain)
+          }
+        }
+      }
       Spacer(minLength: 0)
       HStack(spacing: 7) {
         let running = workspace.timer.deadline != nil
@@ -187,4 +230,11 @@ struct FocusPage: View {
     workspace.addTask(task)
     task = ""
   }
+}
+
+private enum FocusToolMode: String, CaseIterable, Identifiable {
+  case timer = "Timer"
+  case stopwatch = "Stopwatch"
+
+  var id: Self { self }
 }
