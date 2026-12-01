@@ -10,22 +10,30 @@ struct OverlayView: View {
   var feedback: @MainActor @Sendable (NotchFeedback) -> Void = { _ in }
   var revealFileTargets: () -> Void = {}
   var requestKeyboard: @MainActor @Sendable () -> Void = {}
+  var beginDrag: @MainActor @Sendable () -> Void = {}
+  var endPullOpen: @MainActor @Sendable (Bool) -> Void = { _ in }
+  var endPullClose: @MainActor @Sendable (Bool) -> Void = { _ in }
   @ViewState private var dropTarget = false
   @ViewState private var headerDropTarget = false
+  @ViewState private var pullingOpen = false
+  @ViewState private var pullingClosed = false
+  @ViewState private var grabberHover = false
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
 
   private var accent: Color { workspace.accent.color(for: workspace.background.appearance) }
+  private var motionEnabled: Bool { !workspace.reduceMotion && !systemReducedMotion }
 
   private var pageAnimation: Animation? {
-    workspace.animateTabChange && !workspace.reduceMotion && !systemReducedMotion
+    workspace.animateTabChange && motionEnabled
       ? .easeInOut(duration: workspace.motionProfile.fadeDuration) : nil
   }
 
   var body: some View {
     NotchSurface(
       layout: layout, background: workspace.background,
-      progress: workspace.expanded ? 1 : 0, expanded: workspace.expanded,
-      dropTarget: dropTarget, compact: compact, panel: expanded
+      progress: workspace.dragProgress ?? (workspace.expanded ? 1 : 0),
+      expanded: workspace.expanded, dropTarget: dropTarget,
+      motionEnabled: motionEnabled, compact: compact, panel: expanded
     )
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .preferredColorScheme(workspace.background.appearance)
@@ -43,7 +51,10 @@ struct OverlayView: View {
       HStack(spacing: 0) {
         Group {
           if workspace.showLive, workspace.media.track != nil {
-            PlayerArt(artwork: workspace.media.artwork, tint: accent, size: 17)
+            PlayerArt(
+              artwork: workspace.media.artwork ?? workspace.media.favicon,
+              badge: workspace.media.artwork != nil ? workspace.media.favicon : nil,
+              tint: workspace.media.albumTheme?.primary.color ?? accent, size: 17)
           } else {
             ArcMark().stroke(
               workspace.accent.color, style: StrokeStyle(lineWidth: 1.55, lineCap: .round)
@@ -55,6 +66,18 @@ struct OverlayView: View {
         Group {
           if workspace.showLive, dropTarget {
             Image(systemName: "tray.and.arrow.down.fill")
+          } else if workspace.showLive, let upcoming = workspace.upcomingEventCountdown {
+            HStack(spacing: 2) {
+              Image(systemName: "calendar").font(.system(size: 7.5, weight: .bold))
+              Text(Workspace.clockText(upcoming.secondsRemaining)).monospacedDigit()
+            }
+            .minimumScaleFactor(0.68)
+            .foregroundStyle(
+              upcoming.event.join != nil
+                ? Color(red: 1, green: 0.80, blue: 0.42) : workspace.accent.color
+            )
+            .accessibilityLabel(
+              "Next event \(upcoming.event.title) in \(upcoming.secondsRemaining) seconds")
           } else if workspace.showLive, workspace.timer.deadline != nil {
             Text(workspace.timerText).monospacedDigit().minimumScaleFactor(0.7)
           } else if workspace.showLive, let track = workspace.media.track, track.playing {
@@ -77,6 +100,31 @@ struct OverlayView: View {
     .buttonStyle(.plain)
     .environment(\.colorScheme, .dark)
     .accessibilityLabel("Open Arclet")
+    .gesture(
+      DragGesture(minimumDistance: 6, coordinateSpace: .global)
+        .onChanged { value in
+          guard !workspace.expanded, motionEnabled else { return }
+          if !pullingOpen {
+            pullingOpen = true
+            beginDrag()
+          }
+          let progress = NotchDragPhysics.pullProgress(
+            translationY: value.translation.height,
+            maxTravel: max(140, layout.height - layout.compactHeight),
+            resistance: workspace.motionFriction.dragResistance)
+          workspace.dragProgress = progress
+        }
+        .onEnded { value in
+          guard pullingOpen else { return }
+          pullingOpen = false
+          let progress = NotchDragPhysics.pullProgress(
+            translationY: value.translation.height,
+            maxTravel: max(140, layout.height - layout.compactHeight),
+            resistance: workspace.motionFriction.dragResistance)
+          let velocityY = value.predictedEndTranslation.height - value.translation.height
+          endPullOpen(NotchDragPhysics.shouldCommitOpen(progress: progress, velocityY: velocityY))
+        }
+    )
     .onDrop(of: [UTType.fileURL], isTargeted: $dropTarget) { providers in
       FileDrop.accept(providers) { files in
         revealFileTargets()
@@ -102,7 +150,7 @@ struct OverlayView: View {
     }
     .padding(.horizontal, 24)
     .padding(.top, layout.contentInset)
-    .padding(.bottom, 11)
+    .padding(.bottom, 10)
     .foregroundStyle(Ink.text)
     .overlay(alignment: .bottom) {
       if let message = workspace.notification {
@@ -114,6 +162,44 @@ struct OverlayView: View {
           .allowsHitTesting(false)
           .accessibilityAddTraits(.updatesFrequently)
       }
+    }
+    .overlay(alignment: .bottom) {
+      Capsule()
+        .fill(Ink.secondary.opacity(grabberHover || pullingClosed ? 0.52 : 0.24))
+        .frame(width: grabberHover || pullingClosed ? 42 : 30, height: 3)
+        .padding(.bottom, 4)
+        .frame(width: 96, height: 14, alignment: .bottom)
+        .contentShape(Rectangle())
+        .animation(
+          motionEnabled ? .spring(NotchMotion.micro) : nil, value: grabberHover || pullingClosed
+        )
+        .onHover { grabberHover = $0 }
+        .gesture(
+          DragGesture(minimumDistance: 5, coordinateSpace: .global)
+            .onChanged { value in
+              guard workspace.expanded, motionEnabled else { return }
+              if !pullingClosed {
+                pullingClosed = true
+                beginDrag()
+              }
+              workspace.dragProgress = NotchDragPhysics.collapseProgress(
+                translationY: value.translation.height,
+                maxTravel: max(120, layout.height - layout.compactHeight),
+                resistance: workspace.motionFriction.dragResistance)
+            }
+            .onEnded { value in
+              guard pullingClosed else { return }
+              pullingClosed = false
+              let progress = NotchDragPhysics.collapseProgress(
+                translationY: value.translation.height,
+                maxTravel: max(120, layout.height - layout.compactHeight),
+                resistance: workspace.motionFriction.dragResistance)
+              let velocityY = value.predictedEndTranslation.height - value.translation.height
+              endPullClose(
+                NotchDragPhysics.shouldCommitClose(progress: progress, velocityY: velocityY))
+            }
+        )
+        .accessibilityHidden(true)
     }
   }
 
@@ -188,6 +274,7 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
   var progress: CGFloat
   let expanded: Bool
   let dropTarget: Bool
+  let motionEnabled: Bool
   let compact: Compact
   let panel: Panel
 
@@ -198,21 +285,24 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
 
   var body: some View {
     let phase = NotchPhase(progress: progress)
-    let shell = ShellShape(hardware: layout.hardware, progress: phase.progress)
+    let shell = ShellShape(hardware: layout.hardware, progress: min(1, phase.progress))
     let width = phase.width(from: layout.compactWidth, to: layout.width)
     let height = phase.height(from: layout.compactHeight, to: layout.height)
     ZStack(alignment: .top) {
       if expanded || phase.progress > 0 {
         panel
           .frame(width: layout.width, height: layout.height)
+          .scaleEffect(motionEnabled ? phase.contentScale : 1, anchor: .top)
+          .blur(radius: motionEnabled ? phase.contentBlur : 0)
           .opacity(phase.panelOpacity)
-          .offset(y: -10 * (1 - phase.progress))
+          .offset(y: motionEnabled ? phase.contentOffset : 0)
           .allowsHitTesting(expanded)
           .accessibilityHidden(!expanded)
       }
       if !expanded || phase.progress < 1 {
         compact
           .frame(width: layout.compactWidth, height: layout.compactHeight)
+          .scaleEffect(motionEnabled ? phase.chipScale : 1)
           .opacity(phase.chipOpacity)
           .allowsHitTesting(!expanded)
           .accessibilityHidden(expanded)
@@ -227,8 +317,10 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
     .clipShape(shell)
     .overlay {
       let rim = background.style == .black ? 0.09 : 0.44
+      let pulse = motionEnabled ? phase.rimPulse : 0
       shell.stroke(
-        .white.opacity(dropTarget ? 0.78 : rim * phase.progress), lineWidth: 1.5
+        .white.opacity(dropTarget ? 0.78 : min(0.85, rim * min(1, phase.progress) + pulse)),
+        lineWidth: 1.5
       )
       .clipShape(shell)
       .allowsHitTesting(false)
