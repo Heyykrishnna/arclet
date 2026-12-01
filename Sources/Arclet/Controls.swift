@@ -209,7 +209,10 @@ struct GlassToggle: View {
         }
         .frame(width: 29, height: 15)
         .animation(
-          reducedMotion || systemReducedMotion ? nil : .easeOut(duration: 0.14), value: isOn)
+          reducedMotion || systemReducedMotion ? nil : .easeOut(duration: 0.14), value: isOn
+        )
+        .frame(width: 44, height: 26, alignment: .trailing)
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityLabel(title)
