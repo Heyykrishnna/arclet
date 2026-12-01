@@ -130,6 +130,7 @@ final class SpeechController {
   var loading = false
   var message: String?
   var transcript = ""
+  var audioLevel = 0.0
 
   func start(context: [String]) {
     guard !listening, !loading else { return }
@@ -175,6 +176,7 @@ final class SpeechController {
     token = UUID()
     listening = false
     loading = false
+    audioLevel = 0
     if engine.isRunning { engine.stop() }
     if tapInstalled {
       engine.inputNode.removeTap(onBus: 0)
@@ -199,8 +201,13 @@ final class SpeechController {
     request.shouldReportPartialResults = true
     request.contextualStrings = Array(context.prefix(25))
     self.request = request
-    input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+    input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
       request.append(buffer)
+      let level = Self.measureLevel(buffer)
+      Task { @MainActor [weak self] in
+        guard let self, self.token == token else { return }
+        self.audioLevel = self.audioLevel * 0.45 + level * 0.55
+      }
     }
     tapInstalled = true
     engine.prepare()
@@ -214,9 +221,23 @@ final class SpeechController {
         if let text { self.transcript = text }
         if ended || failed {
           self.stop()
-          if failed { self.message = "Voice tracking stopped. Press Voice follow to resume." }
+          if failed { self.message = "Voice tracking stopped. Press Voice to resume." }
         }
       }
     }
+  }
+
+  private nonisolated static func measureLevel(_ buffer: AVAudioPCMBuffer) -> Double {
+    guard let channel = buffer.floatChannelData?[0] else { return 0 }
+    let count = Int(buffer.frameLength)
+    guard count > 0 else { return 0 }
+    var sum: Float = 0
+    for i in stride(from: 0, to: count, by: max(1, count / 64)) {
+      let sample = channel[i]
+      if sample.isFinite { sum += sample * sample }
+    }
+    let samples = max(1, (count + max(1, count / 64) - 1) / max(1, count / 64))
+    let rms = sqrt(Double(sum) / Double(samples))
+    return min(1, rms * 6.5)
   }
 }

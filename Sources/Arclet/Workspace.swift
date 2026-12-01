@@ -44,9 +44,33 @@ final class Workspace {
     didSet { defaults.set(longBreakMinutes, forKey: "longBreakMinutes") }
   }
   var notes = "" { didSet { defaults.set(notes, forKey: "notes") } }
-  var script = "" { didSet { defaults.set(script, forKey: "script") } }
+  var script = "" {
+    didSet {
+      defaults.set(script, forKey: "script")
+      if !syncingScript,
+        let index = prompterScripts.firstIndex(where: { $0.id == selectedScriptID })
+      {
+        prompterScripts[index].body = script
+      }
+    }
+  }
+  var prompterScripts: [PrompterScript] = [] { didSet { save(prompterScripts, "prompterScripts") } }
+  var selectedScriptID: UUID? {
+    didSet {
+      if let selectedScriptID {
+        defaults.set(selectedScriptID.uuidString, forKey: "selectedScriptID")
+      }
+    }
+  }
+  var prompterMode: PrompterMode = .voice {
+    didSet { defaults.set(prompterMode.rawValue, forKey: "prompterMode") }
+  }
+  var prompterFontStep = 2 {
+    didSet { defaults.set(prompterFontStep, forKey: "prompterFontStep") }
+  }
   var shortcuts: [String] = [] { didSet { defaults.set(shortcuts, forKey: "shortcuts") } }
   var speed = 125.0 { didSet { defaults.set(speed, forKey: "speed") } }
+  private var syncingScript = false
   var accent: Accent = .silver { didSet { defaults.set(accent.rawValue, forKey: "accent") } }
   var density: PanelDensity = .standard {
     didSet { defaults.set(density.rawValue, forKey: "density") }
@@ -109,7 +133,29 @@ final class Workspace {
     media = MediaController(defaults: defaults)
     background = BackdropPreferences(defaults: defaults)
     notes = defaults.string(forKey: "notes") ?? ""
-    script = defaults.string(forKey: "script") ?? ""
+    let savedScripts = Self.load([PrompterScript].self, "prompterScripts", defaults)
+    let legacyScript = defaults.string(forKey: "script")
+    if let savedScripts, !savedScripts.isEmpty {
+      prompterScripts = savedScripts
+    } else if let legacyScript,
+      !legacyScript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    {
+      prompterScripts = [PrompterScript(title: "My Script", body: legacyScript)]
+    } else {
+      prompterScripts = [PrompterScript.defaultStarter]
+    }
+    let storedID = defaults.string(forKey: "selectedScriptID").flatMap(UUID.init(uuidString:))
+    let activeScript =
+      prompterScripts.first { $0.id == storedID } ?? prompterScripts.first
+      ?? PrompterScript.defaultStarter
+    selectedScriptID = activeScript.id
+    syncingScript = true
+    script = activeScript.body
+    syncingScript = false
+    prompterMode =
+      defaults.string(forKey: "prompterMode").flatMap(PrompterMode.init(rawValue:)) ?? .voice
+    let storedFontStep = defaults.object(forKey: "prompterFontStep") as? Int ?? 2
+    prompterFontStep = min(3, max(1, storedFontStep))
     shortcuts = defaults.stringArray(forKey: "shortcuts") ?? []
     speed = max(60, min(250, defaults.object(forKey: "speed") as? Double ?? 125))
     accent = defaults.string(forKey: "accent").flatMap(Accent.init(rawValue:)) ?? .silver
@@ -381,6 +427,44 @@ final class Workspace {
   }
 
   func removePickedColor(_ id: UUID) { pickedColors.removeAll { $0.id == id } }
+
+  var currentPrompterScript: PrompterScript {
+    prompterScripts.first { $0.id == selectedScriptID } ?? prompterScripts.first
+      ?? PrompterScript.defaultStarter
+  }
+
+  func selectPrompterScript(_ id: UUID) {
+    guard let target = prompterScripts.first(where: { $0.id == id }) else { return }
+    selectedScriptID = target.id
+    syncingScript = true
+    script = target.body
+    syncingScript = false
+  }
+
+  func addPrompterScript(title: String, body: String) {
+    let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    let created = PrompterScript(
+      title: cleanTitle.isEmpty ? "Script \(prompterScripts.count + 1)" : cleanTitle,
+      body: body)
+    prompterScripts.insert(created, at: 0)
+    selectPrompterScript(created.id)
+  }
+
+  func renameCurrentPrompterScript(_ rawTitle: String) {
+    let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !title.isEmpty,
+      let index = prompterScripts.firstIndex(where: { $0.id == selectedScriptID })
+    else { return }
+    prompterScripts[index].title = String(title.prefix(60))
+  }
+
+  func deleteCurrentPrompterScript() {
+    guard prompterScripts.count > 1, let id = selectedScriptID else { return }
+    prompterScripts.removeAll { $0.id == id }
+    if let first = prompterScripts.first {
+      selectPrompterScript(first.id)
+    }
+  }
 
   func addShortcut(_ raw: String) {
     let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
