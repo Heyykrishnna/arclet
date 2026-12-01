@@ -4,9 +4,16 @@ struct SettingsPage: View {
   @Bindable var workspace: Workspace
   let accent: Color
   let hardware: Bool
+  @ViewState private var section: SettingsSection = .appearance
   @Environment(\.notchFeedback) private var feedback
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.colorScheme) private var scheme
 
   private var background: BackdropPreferences { workspace.background }
+  private var transition: Animation? {
+    workspace.reduceMotion || systemReducedMotion
+      ? nil : .easeInOut(duration: workspace.motionProfile.fadeDuration)
+  }
 
   var body: some View {
     HStack(spacing: 9) {
