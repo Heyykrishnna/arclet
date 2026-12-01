@@ -182,6 +182,7 @@ struct GlassSegments<Selection: Hashable>: View {
       shape.fill(Ink.field)
       shape.strokeBorder(Ink.line)
     }
+    .accessibilityElement(children: .contain)
     .accessibilityLabel(title)
   }
 }
