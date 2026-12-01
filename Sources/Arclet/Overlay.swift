@@ -87,6 +87,9 @@ final class OverlayController {
   private var pendingDragCollapse: UUID?
   private var agendaRefreshTick = 0
   private var lastUpcomingEventID: String?
+  private var batteryMonitor: BatteryMonitor?
+  private var powerHUDTask: Task<Void, Never>?
+  private var pendingPowerCollapse: UUID?
 
   init(workspace: Workspace) {
     self.workspace = workspace
@@ -111,6 +114,10 @@ final class OverlayController {
     updateDisplay()
     workspace.refresh()
     workspace.audio.start()
+    batteryMonitor = BatteryMonitor { [weak self] status, transition in
+      self?.handlePowerChange(status: status, transition: transition)
+    }
+    batteryMonitor?.start()
     registerShortcut()
     let center = NotificationCenter.default
     displayObservers.append(
@@ -148,7 +155,7 @@ final class OverlayController {
         agendaRefreshTick = 0
         if workspace.agenda.authorized { workspace.agenda.refresh() }
       }
-      if workspace.expanded, pendingOpen == nil { workspace.battery = BatteryStatus.current() }
+      if pendingOpen == nil { batteryMonitor?.refresh() }
     }
   }
 
@@ -156,6 +163,8 @@ final class OverlayController {
     cursorTimer?.invalidate()
     appTimer?.invalidate()
     refreshTimer?.invalidate()
+    powerHUDTask?.cancel()
+    batteryMonitor?.stop()
     pendingOpen = nil
     displayObservers.forEach(NotificationCenter.default.removeObserver)
     if let localEvents { NSEvent.removeMonitor(localEvents) }
@@ -310,7 +319,7 @@ final class OverlayController {
     let enabled =
       workspace.reactiveWave && workspace.showLive && !workspace.expanded
       && workspace.timer.deadline == nil && workspace.upcomingEventCountdown == nil
-      && track?.playing == true
+      && !workspace.volumeHUDVisible && !workspace.stopwatch.running && track?.playing == true
     guard enabled || waveRequested else { return }
     waveRequested = enabled
     workspace.media.meter.update(
@@ -397,9 +406,9 @@ final class OverlayController {
     }
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
     if flags == .command, let characters = event.charactersIgnoringModifiers,
-      let number = Int(characters), (1...WorkspaceTab.allCases.count).contains(number)
+      let number = Int(characters), (1...WorkspaceTab.keyboardOrder.count).contains(number)
     {
-      workspace.select(WorkspaceTab.allCases[number - 1])
+      workspace.select(WorkspaceTab.keyboardOrder[number - 1])
       sendFeedback(.selection)
       return true
     }
@@ -446,11 +455,52 @@ final class OverlayController {
   }
 
   private func panelFrames(on geometry: NotchGeometry) -> (compact: CGRect, expanded: CGRect) {
-    geometry.alignedFrames(
-      compact: CGSize(width: layout.compactWidth, height: layout.compactHeight),
+    let extraWidth: CGFloat =
+      workspace.showLive && workspace.powerHUD != nil && !workspace.expanded ? 68 : 0
+    return geometry.alignedFrames(
+      compact: CGSize(width: layout.compactWidth + extraWidth, height: layout.compactHeight),
       expanded: CGSize(width: layout.width, height: layout.height),
       offset: geometry.cutoutWidth == nil ? lastOffset : 0
     )
+  }
+
+  private func handlePowerChange(status: BatteryStatus?, transition: PowerTransition?) {
+    workspace.battery = status
+    guard let transition, let status, workspace.showLive else { return }
+    powerHUDTask?.cancel()
+    pendingPowerCollapse = nil
+    sendFeedback(transition == .connected ? .open : .close)
+    let hud = PowerHUDState(
+      connected: transition == .connected,
+      percent: status.percent,
+      timeRemainingMinutes: status.timeRemainingMinutes)
+    if !workspace.expanded && pendingOpen == nil && workspace.dragProgress == nil {
+      workspace.powerHUD = hud
+      applyFrame(expanded: false, display: false)
+      workspace.powerHUD = nil
+      withAnimation(openMotion) {
+        workspace.powerHUD = hud
+      }
+    } else {
+      withAnimation(openMotion) {
+        workspace.powerHUD = hud
+      }
+    }
+    powerHUDTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(3.0))
+      guard !Task.isCancelled, let self else { return }
+      let collapseID = UUID()
+      self.pendingPowerCollapse = collapseID
+      withAnimation(self.closeMotion, completionCriteria: .removed) {
+        self.workspace.powerHUD = nil
+      } completion: { [weak self] in
+        guard let self, self.pendingPowerCollapse == collapseID, self.workspace.powerHUD == nil,
+          !self.workspace.expanded, self.pendingOpen == nil, self.workspace.dragProgress == nil
+        else { return }
+        self.applyFrame(expanded: false)
+        self.pendingPowerCollapse = nil
+      }
+    }
   }
 
   private static func displayID(_ screen: NSScreen) -> Int {
