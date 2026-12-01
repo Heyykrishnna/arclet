@@ -101,6 +101,75 @@ func optInPreferencesRestoreMotionAndLastContentSection() throws {
   #expect(Workspace(defaults: defaults).tab == .home)
 }
 
+@Test @MainActor
+func motionFrictionAndBrowserDetectionPreferencesPersist() throws {
+  let suite = "app.arclet.motion.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+
+  let workspace = Workspace(defaults: defaults)
+  #expect(workspace.motionFriction == .balanced)
+  #expect(workspace.media.autoDetectBrowsers)
+
+  workspace.motionProfile = .fluid
+  workspace.motionFriction = .viscous
+  workspace.media.autoDetectBrowsers = false
+
+  let restored = Workspace(defaults: defaults)
+  #expect(restored.motionProfile == .fluid)
+  #expect(restored.motionFriction == .viscous)
+  #expect(!restored.media.autoDetectBrowsers)
+}
+
+@Test @MainActor
+func upcomingCalendarEventStarts60SecondCountdownAndClearsOnStart() throws {
+  let suite = "app.arclet.calendar-countdown.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+
+  let base = Calendar.current.startOfDay(for: Date()).addingTimeInterval(36_000)
+  let allDay = AgendaEvent(
+    id: "all-day", title: "Holiday", calendar: "Personal",
+    start: base, end: base.addingTimeInterval(86_400), allDay: true, join: nil)
+  let meeting = AgendaEvent(
+    id: "standup", title: "Daily Standup", calendar: "Work",
+    start: base.addingTimeInterval(120), end: base.addingTimeInterval(1_920), allDay: false,
+    join: URL(string: "https://meet.google.com/abc-defg-hij"))
+
+  #expect(
+    AgendaController.upcomingCountdown(
+      in: [allDay, meeting], at: meeting.start.addingTimeInterval(-61)) == nil)
+  #expect(
+    AgendaController.upcomingCountdown(in: [allDay], at: base.addingTimeInterval(-30)) == nil)
+
+  let atSixty = try #require(
+    AgendaController.upcomingCountdown(
+      in: [allDay, meeting], at: meeting.start.addingTimeInterval(-60)))
+  #expect(atSixty.event == meeting)
+  #expect(atSixty.secondsRemaining == 60)
+
+  let atSubSecond = try #require(
+    AgendaController.upcomingCountdown(
+      in: [allDay, meeting], at: meeting.start.addingTimeInterval(-0.4)))
+  #expect(atSubSecond.secondsRemaining == 1)
+
+  #expect(AgendaController.upcomingCountdown(in: [allDay, meeting], at: meeting.start) == nil)
+
+  let workspace = Workspace(defaults: defaults)
+  #expect(workspace.showEventCountdown)
+  workspace.agenda.todayEvents = [meeting]
+  workspace.tick(at: meeting.start.addingTimeInterval(-45))
+  #expect(workspace.upcomingEventCountdown?.secondsRemaining == 45)
+
+  workspace.tick(at: meeting.start)
+  #expect(workspace.upcomingEventCountdown == nil)
+
+  workspace.showEventCountdown = false
+  workspace.tick(at: meeting.start.addingTimeInterval(-30))
+  #expect(workspace.upcomingEventCountdown == nil)
+  #expect(!Workspace(defaults: defaults).showEventCountdown)
+}
+
 @Test
 func timedLyricsHandleOffsetsMultipleTimestampsAndInvalidRows() {
   let lyrics = Lyrics.parse(
