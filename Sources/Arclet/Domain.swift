@@ -332,20 +332,54 @@ struct NotchPhase {
   }
 
   func width(from start: CGFloat, to end: CGFloat) -> CGFloat {
-    start + (end - start) * (progress + 0.55 * progress * (1 - progress))
+    start + (end - start) * (progress + 0.58 * progress * (1 - progress))
   }
 
   func height(from start: CGFloat, to end: CGFloat) -> CGFloat {
-    start + (end - start) * (progress - 0.40 * progress * (1 - progress))
+    start + (end - start) * (progress - 0.42 * progress * (1 - progress))
   }
 
   var chipOpacity: Double { 1 - fade(from: 0.03, to: 0.28) }
+  var chipScale: CGFloat { 1 - 0.12 * CGFloat(1 - chipOpacity) }
   var panelOpacity: Double { fade(from: 0.20, to: 0.73) }
-  var glassOpacity: Double { fade(from: 0.10, to: 0.78) }
+  var glassOpacity: Double { fade(from: 0.08, to: 0.76) }
+  var contentScale: CGFloat { 0.945 + 0.055 * CGFloat(fade(from: 0.14, to: 0.86)) }
+  var contentOffset: CGFloat { -14 * CGFloat(1 - fade(from: 0.10, to: 0.88)) }
+  var contentBlur: CGFloat { CGFloat(1 - fade(from: 0.22, to: 0.78)) * 3.5 }
+  var rimPulse: Double { sin(Double(progress) * .pi) * 0.24 }
 
   private func fade(from start: CGFloat, to end: CGFloat) -> Double {
     let position = min(1, max(0, (progress - start) / (end - start)))
     return Double(position * position * (3 - 2 * position))
+  }
+}
+
+enum NotchDragPhysics {
+  static func pullProgress(
+    translationY: CGFloat, maxTravel: CGFloat, resistance: CGFloat = 1
+  ) -> CGFloat {
+    guard translationY > 0, maxTravel > 0 else { return 0 }
+    let factor = max(0.35, resistance)
+    let normalized = translationY / (maxTravel * factor)
+    return min(1, normalized / (1 + normalized * 0.65))
+  }
+
+  static func collapseProgress(
+    translationY: CGFloat, maxTravel: CGFloat, resistance: CGFloat = 1
+  ) -> CGFloat {
+    guard translationY < 0, maxTravel > 0 else { return 1 }
+    let factor = max(0.35, resistance)
+    let normalized = (-translationY) / (maxTravel * factor)
+    let drop = normalized / (1 + normalized * 0.45)
+    return max(0.06, 1 - drop)
+  }
+
+  static func shouldCommitOpen(progress: CGFloat, velocityY: CGFloat) -> Bool {
+    progress >= 0.26 || velocityY >= 240
+  }
+
+  static func shouldCommitClose(progress: CGFloat, velocityY: CGFloat) -> Bool {
+    progress <= 0.76 || velocityY <= -240
   }
 }
 
