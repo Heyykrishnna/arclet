@@ -7,9 +7,14 @@ enum WorkspaceTab: String, CaseIterable, Identifiable {
   case focus = "Focus"
   case shelf = "Shelf"
   case tools = "Tools"
+  case agents = "Agents"
   case settings = "Settings"
 
   var id: Self { self }
+
+  static let keyboardOrder: [Self] = [
+    .home, .media, .calendar, .focus, .shelf, .tools, .settings, .agents,
+  ]
 
   var icon: String {
     switch self {
@@ -19,6 +24,7 @@ enum WorkspaceTab: String, CaseIterable, Identifiable {
     case .focus: "timer"
     case .shelf: "tray"
     case .tools: "sparkle"
+    case .agents: "cpu"
     case .settings: "gearshape"
     }
   }
