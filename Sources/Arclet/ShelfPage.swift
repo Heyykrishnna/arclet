@@ -1,3 +1,4 @@
+import QuickLookThumbnailing
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -34,6 +35,11 @@ struct ShelfPage: View {
             Text(target == .store ? "Release to store" : "Store")
               .font(.system(size: 13, weight: .semibold)).foregroundStyle(storeColor)
             Spacer()
+            if !workspace.files.isEmpty {
+              GlyphButton(icon: "trash", title: "Clear shelf", size: 22) {
+                workspace.clearShelf()
+              }
+            }
             GlyphButton(icon: "plus", title: "Add files", color: accent) { workspace.chooseFiles() }
           }
           if workspace.files.isEmpty {
@@ -83,21 +89,33 @@ struct ShelfPage: View {
 
   private func fileRow(_ item: ShelfItem) -> some View {
     let url = item.url
+    let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey])
     let exists = FileManager.default.fileExists(atPath: url.path)
+    let subtitle: String? =
+      if !exists {
+        "Unavailable"
+      } else if values?.isDirectory == true {
+        "Folder"
+      } else if let size = values?.fileSize {
+        ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
+      } else {
+        nil
+      }
     return HStack(spacing: 5) {
       Button {
         if !NSWorkspace.shared.open(url) { workspace.announce("This item is unavailable.") }
       } label: {
         HStack(spacing: 7) {
-          Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
-            .frame(width: 20, height: 20).accessibilityHidden(true)
+          ShelfThumbnail(url: url, exists: exists)
           VStack(alignment: .leading, spacing: 2) {
             Text(url.lastPathComponent).font(.system(size: 11, weight: .medium)).lineLimit(1)
-            if !exists { Text("Unavailable").font(.system(size: 9)).foregroundStyle(Ink.secondary) }
+            if let subtitle {
+              Text(subtitle).font(.system(size: 9)).foregroundStyle(Ink.secondary)
+            }
           }
           Spacer(minLength: 1)
         }
-        .frame(height: 29).contentShape(Rectangle())
+        .frame(height: 30).contentShape(Rectangle())
       }.buttonStyle(.plain).disabled(!exists)
         .onDrag {
           guard let provider = NSItemProvider(contentsOf: url) else {
@@ -109,6 +127,12 @@ struct ShelfPage: View {
       GlassMenu(
         title: "Actions for \(url.lastPathComponent)", icon: "ellipsis",
         choices: [
+          GlassChoice(title: "Copy file", icon: "doc.on.doc", disabled: !exists) {
+            workspace.copyFile(url)
+          },
+          GlassChoice(title: "Copy path", icon: "link", disabled: !exists) {
+            workspace.copy(url.path)
+          },
           GlassChoice(title: "Show in Finder", icon: "folder", disabled: !exists) {
             NSWorkspace.shared.activateFileViewerSelecting([url])
           },
@@ -204,5 +228,33 @@ private struct ShelfDropZone: ViewModifier {
             if active { activeTarget = destination } else if targeted { activeTarget = nil }
           }
         ), perform: receive)
+  }
+}
+
+private struct ShelfThumbnail: View {
+  let url: URL
+  let exists: Bool
+  @ViewState private var preview: NSImage?
+  @Environment(\.notchSnapshot) private var snapshot
+
+  var body: some View {
+    Image(nsImage: preview ?? NSWorkspace.shared.icon(forFile: url.path))
+      .resizable()
+      .interpolation(.high)
+      .scaledToFill()
+      .frame(width: 22, height: 22)
+      .clipShape(RoundedRectangle(cornerRadius: 4))
+      .accessibilityHidden(true)
+      .task(id: url) {
+        guard exists, !snapshot else { return }
+        let request = QLThumbnailGenerator.Request(
+          fileAt: url, size: CGSize(width: 44, height: 44), scale: 2,
+          representationTypes: .thumbnail)
+        let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(
+          for: request)
+        if let image = representation?.nsImage, !Task.isCancelled {
+          preview = image
+        }
+      }
   }
 }
