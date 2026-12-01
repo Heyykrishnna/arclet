@@ -38,7 +38,7 @@ struct BatteryStatus {
   }
 }
 
-struct AgendaEvent: Identifiable {
+struct AgendaEvent: Identifiable, Equatable {
   let id: String
   let title: String
   let calendar: String
@@ -46,6 +46,11 @@ struct AgendaEvent: Identifiable {
   let end: Date
   let allDay: Bool
   let join: URL?
+}
+
+struct UpcomingEventCountdown: Equatable {
+  let event: AgendaEvent
+  let secondsRemaining: Int
 }
 
 @MainActor
@@ -84,6 +89,23 @@ final class AgendaController {
   func select(_ date: Date) {
     self.date = Calendar.current.startOfDay(for: date)
     refresh()
+  }
+
+  static func upcomingCountdown(
+    in events: [AgendaEvent], at date: Date, window: TimeInterval = 60
+  ) -> UpcomingEventCountdown? {
+    let candidate = events.first { event in
+      guard !event.allDay else { return false }
+      let remaining = event.start.timeIntervalSince(date)
+      return remaining > 0 && remaining <= window
+    }
+    guard let candidate else { return nil }
+    let seconds = max(1, Int(ceil(candidate.start.timeIntervalSince(date))))
+    return UpcomingEventCountdown(event: candidate, secondsRemaining: seconds)
+  }
+
+  func upcomingCountdown(at date: Date) -> UpcomingEventCountdown? {
+    Self.upcomingCountdown(in: todayEvents, at: date)
   }
 
   func refresh() {
