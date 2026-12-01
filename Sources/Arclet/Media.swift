@@ -452,8 +452,20 @@ private enum BrowserAudioProbe {
   }
 }
 
+private struct BrowserTabCandidate {
+  let windowIndex: Int
+  let tabIndex: Int
+  let active: Bool
+  let url: URL
+  let title: String
+}
+
 private actor MusicScripts {
+  private static let inspectJS =
+    "(() => { const m = [...document.querySelectorAll('video, audio')]; const a = m.find(e => !e.paused && !e.ended) || m.find(e => Number.isFinite(e.duration) && e.duration > 0) || m[0]; const ms = navigator.mediaSession && navigator.mediaSession.metadata; const title = (ms && ms.title) || document.title || ''; const artist = (ms && ms.artist) || ''; const album = (ms && ms.album) || ''; const art = (ms && ms.artwork && ms.artwork.length) ? ms.artwork[ms.artwork.length - 1].src : ''; const playing = a ? (!a.paused && !a.ended) : (navigator.mediaSession && navigator.mediaSession.playbackState === 'playing'); const pos = a && Number.isFinite(a.currentTime) ? a.currentTime : 0; const dur = a && Number.isFinite(a.duration) ? a.duration : 0; const iconEl = document.querySelector('link[rel~=\"icon\"], link[rel=\"shortcut icon\"], link[rel=\"apple-touch-icon\"]'); const icon = iconEl && iconEl.href ? iconEl.href : ''; const sep = String.fromCharCode(31); return [title, artist, album, playing ? '1' : '0', pos, dur, art, icon].join(sep); })()"
+
   func metadata(_ player: Player) throws -> Track? {
+    if player.isBrowser { return try browserMetadata(player) }
     let script = """
       with timeout of 4 seconds
         tell application \(player.scriptTarget)
@@ -491,13 +503,259 @@ private actor MusicScripts {
     )
   }
 
-  func perform(_ action: MediaAction, on player: Player) throws {
-    _ = try run(
+  private func browserMetadata(_ player: Player) throws -> Track? {
+    let audioActive = BrowserAudioProbe.isOutputtingAudio(bundleIdentifier: player.id)
+    let tabs = try browserTabs(player)
+    guard !tabs.isEmpty else { return nil }
+
+    let knownTabs = tabs.filter { BrowserMediaSite.isKnownMediaPage(url: $0.url) }
+    let prioritized: [BrowserTabCandidate]
+    if !knownTabs.isEmpty {
+      prioritized = knownTabs.sorted { lhs, rhs in
+        if lhs.active != rhs.active { return lhs.active && !rhs.active }
+        return lhs.windowIndex < rhs.windowIndex
+      }
+    } else if audioActive {
+      let activeTabs = tabs.filter(\.active).sorted { $0.windowIndex < $1.windowIndex }
+      prioritized = activeTabs.isEmpty ? Array(tabs.prefix(1)) : activeTabs
+    } else {
+      return nil
+    }
+
+    var fallbackTrack: Track?
+    for candidate in prioritized.prefix(3) {
+      let js = try? inspectBrowserTab(
+        player, windowIndex: candidate.windowIndex, tabIndex: candidate.tabIndex)
+      let track = BrowserMediaSite.buildTrack(
+        rawTitle: candidate.title,
+        url: candidate.url,
+        player: player,
+        jsMetadata: js,
+        audioActive: audioActive && (candidate.active || knownTabs.count == 1),
+        windowIndex: candidate.windowIndex,
+        tabIndex: candidate.tabIndex
+      )
+      if let track {
+        if track.playing { return track }
+        if fallbackTrack == nil { fallbackTrack = track }
+      }
+    }
+    return fallbackTrack
+  }
+
+  private func browserTabs(_ player: Player) throws -> [BrowserTabCandidate] {
+    let script: String
+    if player == .safari {
+      script = """
+        with timeout of 3 seconds
+          tell application "Safari"
+            if (count of windows) is 0 then return ""
+            set fieldSeparator to character id 31
+            set rowSeparator to character id 30
+            set rows to {}
+            set wCount to count of windows
+            repeat with wIdx from 1 to wCount
+              set w to window wIdx
+              set activeIdx to 0
+              try
+                set activeIdx to index of current tab of w
+              end try
+              set tCount to count of tabs of w
+              repeat with tIdx from 1 to tCount
+                set t to tab tIdx of w
+                set tabURL to ""
+                set tabTitle to ""
+                try
+                  set tabURL to URL of t as text
+                end try
+                try
+                  set tabTitle to name of t as text
+                end try
+                set isActive to "0"
+                if tIdx is activeIdx then set isActive to "1"
+                if tabURL is not "" then
+                  set end of rows to (wIdx as text) & fieldSeparator & (tIdx as text) & fieldSeparator & isActive & fieldSeparator & tabURL & fieldSeparator & tabTitle
+                end if
+              end repeat
+            end repeat
+            set AppleScript's text item delimiters to rowSeparator
+            set outText to rows as text
+            set AppleScript's text item delimiters to ""
+            return outText
+          end tell
+        end timeout
+        """
+    } else {
+      script = """
+        with timeout of 3 seconds
+          tell application \(player.scriptTarget)
+            if (count of windows) is 0 then return ""
+            set fieldSeparator to character id 31
+            set rowSeparator to character id 30
+            set rows to {}
+            set wCount to count of windows
+            repeat with wIdx from 1 to wCount
+              set w to window wIdx
+              set activeID to ""
+              try
+                set activeID to (id of active tab of w) as text
+              end try
+              set tCount to count of tabs of w
+              repeat with tIdx from 1 to tCount
+                set t to tab tIdx of w
+                set tabURL to ""
+                set tabTitle to ""
+                set tabID to ""
+                try
+                  set tabURL to URL of t as text
+                end try
+                try
+                  set tabTitle to title of t as text
+                end try
+                try
+                  set tabID to (id of t) as text
+                end try
+                set isActive to "0"
+                if activeID is not "" and tabID is activeID then set isActive to "1"
+                if tabURL is not "" then
+                  set end of rows to (wIdx as text) & fieldSeparator & (tIdx as text) & fieldSeparator & isActive & fieldSeparator & tabURL & fieldSeparator & tabTitle
+                end if
+              end repeat
+            end repeat
+            set AppleScript's text item delimiters to rowSeparator
+            set outText to rows as text
+            set AppleScript's text item delimiters to ""
+            return outText
+          end tell
+        end timeout
+        """
+    }
+
+    let raw = try run(script)
+    guard !raw.isEmpty else { return [] }
+    return raw.components(separatedBy: "\u{1e}").compactMap { row in
+      let cols = row.components(separatedBy: "\u{1f}")
+      guard cols.count == 5,
+        let wIdx = Int(cols[0]), let tIdx = Int(cols[1]),
+        let url = URL(string: cols[3]), BrowserMediaSite.isSupportedWebURL(url)
+      else { return nil }
+      return BrowserTabCandidate(
+        windowIndex: wIdx, tabIndex: tIdx, active: cols[2] == "1", url: url, title: cols[4])
+    }
+  }
+
+  private func inspectBrowserTab(_ player: Player, windowIndex: Int, tabIndex: Int) throws
+    -> BrowserJSMetadata?
+  {
+    let command =
+      player == .safari
+      ? "do JavaScript (item 3 of argv) in tab (item 2 of argv as integer) of window (item 1 of argv as integer)"
+      : "execute tab (item 2 of argv as integer) of window (item 1 of argv as integer) javascript (item 3 of argv)"
+    let script = """
+      on run argv
+        with timeout of 2 seconds
+          tell application \(player.scriptTarget)
+            try
+              return \(command) as text
+            on error
+              return ""
+            end try
+          end tell
+        end timeout
+      end run
       """
-      with timeout of 4 seconds
-        tell application \(player.scriptTarget) to \(action.script)
-      end timeout
-      """)
+    let output = try run(
+      script, arguments: [String(windowIndex), String(tabIndex), Self.inspectJS])
+    return BrowserJSMetadata.parse(output)
+  }
+
+  func perform(_ action: MediaAction, on track: Track) throws {
+    guard track.player.isBrowser else {
+      _ = try run(
+        """
+        with timeout of 4 seconds
+          tell application \(track.player.scriptTarget) to \(action.script)
+        end timeout
+        """)
+      return
+    }
+
+    guard let wIdx = track.tabWindowIndex, let tIdx = track.tabIndex else {
+      throw ScriptFailure(permissionDenied: false, javascriptDisabled: true)
+    }
+
+    let js: String
+    switch action {
+    case .toggle:
+      js =
+        "(() => { const m = [...document.querySelectorAll('video, audio')]; const a = m.find(e => !e.paused) || m[0]; if (!a) return 'none'; if (a.paused) { a.play(); } else { a.pause(); } return 'ok'; })()"
+    case .seek(let seconds):
+      let target = max(0, seconds.isFinite ? seconds : 0)
+      js =
+        "(() => { const m = [...document.querySelectorAll('video, audio')]; const a = m.find(e => !e.paused) || m[0]; if (!a) return 'none'; a.currentTime = \(target); return 'ok'; })()"
+    case .next:
+      js =
+        "(() => { const btn = document.querySelector('.ytp-next-button, [aria-label*=\"Next\" i], button[data-testid=\"control-button-skip-forward\"]'); if (btn) { btn.click(); return 'ok'; } const a = document.querySelector('video, audio'); if (a && Number.isFinite(a.duration)) { a.currentTime = Math.min(a.duration, a.currentTime + 15); return 'ok'; } return 'none'; })()"
+    case .previous:
+      js =
+        "(() => { const a = document.querySelector('video, audio'); if (a && a.currentTime > 4) { a.currentTime = 0; return 'ok'; } const btn = document.querySelector('.ytp-prev-button, [aria-label*=\"Previous\" i], button[data-testid=\"control-button-skip-back\"]'); if (btn) { btn.click(); return 'ok'; } if (a) { a.currentTime = 0; return 'ok'; } return 'none'; })()"
+    }
+
+    let command =
+      track.player == .safari
+      ? "do JavaScript (item 3 of argv) in tab (item 2 of argv as integer) of window (item 1 of argv as integer)"
+      : "execute tab (item 2 of argv as integer) of window (item 1 of argv as integer) javascript (item 3 of argv)"
+    let script = """
+      on run argv
+        with timeout of 3 seconds
+          tell application \(track.player.scriptTarget)
+            return \(command) as text
+          end tell
+        end timeout
+      end run
+      """
+    do {
+      let res = try run(script, arguments: [String(wIdx), String(tIdx), js])
+      if res == "none" {
+        throw ScriptFailure(permissionDenied: false, javascriptDisabled: false)
+      }
+    } catch let failure as ScriptFailure {
+      throw failure
+    } catch {
+      throw ScriptFailure(permissionDenied: false, javascriptDisabled: true)
+    }
+  }
+
+  func focusTab(for track: Track) throws {
+    guard track.player.isBrowser, let wIdx = track.tabWindowIndex, let tIdx = track.tabIndex else {
+      return
+    }
+    let selectCommand: String
+    if track.player == .safari {
+      selectCommand = "set current tab of window wIdx to tab tIdx of window wIdx"
+    } else if track.player == .arc {
+      selectCommand = "select tab tIdx of window wIdx"
+    } else {
+      selectCommand = "set active tab index of window wIdx to tIdx"
+    }
+    let script = """
+      on run argv
+        with timeout of 3 seconds
+          set wIdx to item 1 of argv as integer
+          set tIdx to item 2 of argv as integer
+          tell application \(track.player.scriptTarget)
+            try
+              set index of window wIdx to 1
+            end try
+            try
+              \(selectCommand)
+            end try
+            activate
+          end tell
+        end timeout
+      end run
+      """
+    _ = try run(script, arguments: [String(wIdx), String(tIdx)])
   }
 
   func musicLyrics(matching track: Track) throws -> String {
@@ -566,7 +824,11 @@ private actor MusicScripts {
     pid.waitUntilExit()
     guard pid.terminationStatus == 0 else {
       let message = String(decoding: errors, as: UTF8.self)
-      throw ScriptFailure(permissionDenied: message.contains("-1743"))
+      let jsDisabled =
+        message.localizedCaseInsensitiveContains("JavaScript")
+        || message.localizedCaseInsensitiveContains("Apple Events")
+      throw ScriptFailure(
+        permissionDenied: message.contains("-1743"), javascriptDisabled: jsDisabled)
     }
     var value = String(decoding: output, as: UTF8.self)
     if value.last == "\n" { value.removeLast() }
