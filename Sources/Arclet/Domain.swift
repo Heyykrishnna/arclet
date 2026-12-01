@@ -164,9 +164,14 @@ struct TimerState: Codable, Equatable {
   }
 
   @discardableResult
-  mutating func finishIfNeeded(at date: Date) -> Bool {
+  mutating func finishIfNeeded(at date: Date, automaticBreakMinutes: Int? = nil) -> Bool {
     guard deadline != nil, seconds(at: date) == 0 else { return false }
-    pause(at: date)
+    if mode == .focus, let automaticBreakMinutes {
+      reset(mode: .shortBreak, minutes: automaticBreakMinutes)
+      start(at: date)
+    } else {
+      pause(at: date)
+    }
     return true
   }
 }
