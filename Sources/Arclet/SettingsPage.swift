@@ -70,7 +70,7 @@ struct SettingsPage: View {
     Group {
       backgroundSettings
       row("Accent") {
-        HStack(spacing: 7) {
+        HStack(spacing: 5) {
           ForEach(Accent.allCases) { choice in
             let color = choice.color(for: scheme)
             Button {

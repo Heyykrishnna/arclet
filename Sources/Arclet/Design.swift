@@ -10,6 +10,8 @@ extension Accent {
     case .pearl: Color(red: 0.98, green: 0.95, blue: 0.91)
     case .frost: Color(red: 0.83, green: 0.90, blue: 1)
     case .slate: Color(red: 0.77, green: 0.80, blue: 0.86)
+    case .amber: Color(red: 0.98, green: 0.81, blue: 0.49)
+    case .sage: Color(red: 0.67, green: 0.87, blue: 0.76)
     }
   }
 }

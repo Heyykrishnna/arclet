@@ -9,6 +9,8 @@ extension Accent {
     case .pearl: return Color(red: 0.26, green: 0.37, blue: 0.23)
     case .frost: return Color(red: 0.11, green: 0.31, blue: 0.47)
     case .slate: return Color(red: 0.18, green: 0.31, blue: 0.39)
+    case .amber: return Color(red: 0.56, green: 0.34, blue: 0.08)
+    case .sage: return Color(red: 0.12, green: 0.40, blue: 0.28)
     }
   }
 }
