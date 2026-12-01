@@ -53,6 +53,9 @@ final class Workspace {
     didSet { defaults.set(horizontalOffset, forKey: "horizontalOffset") }
   }
   var reduceMotion = false { didSet { defaults.set(reduceMotion, forKey: "reduceMotion") } }
+  var motionProfile: MotionProfile = .balanced {
+    didSet { defaults.set(motionProfile.rawValue, forKey: "motionProfile") }
+  }
   var reactiveWave = false {
     didSet { defaults.set(reactiveWave, forKey: "reactiveWave") }
   }
