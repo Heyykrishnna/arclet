@@ -153,6 +153,14 @@ struct SettingsPage: View {
           title: "Panel motion", choices: MotionProfile.allCases,
           selection: $workspace.motionProfile
         ) { $0.rawValue }
+        .frame(width: 236)
+        .disabled(workspace.reduceMotion || systemReducedMotion)
+      }
+      row("Motion friction") {
+        GlassSegments(
+          title: "Motion friction", choices: MotionFriction.allCases,
+          selection: $workspace.motionFriction
+        ) { $0.rawValue }
         .frame(width: 196)
         .disabled(workspace.reduceMotion || systemReducedMotion)
       }
@@ -180,6 +188,17 @@ struct SettingsPage: View {
   private var media: some View {
     Group {
       toggle("Compact activity", value: $workspace.showLive)
+      toggle("Calendar event countdown", value: $workspace.showEventCountdown)
+        .disabled(!workspace.showLive)
+        .help("Shows a 60-second countdown in the notch before an upcoming calendar event.")
+      toggle(
+        "Detect browser media",
+        value: Binding(
+          get: { workspace.media.autoDetectBrowsers },
+          set: { workspace.media.autoDetectBrowsers = $0 }
+        )
+      )
+      .help("Detects active playback and site favicons from Chrome, Safari, Arc, Brave, and Edge.")
       if #available(macOS 14.2, *) {
         toggle("Audio-reactive waveform", value: $workspace.reactiveWave)
           .disabled(!workspace.showLive)
