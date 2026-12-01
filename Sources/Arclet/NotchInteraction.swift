@@ -4,12 +4,55 @@ import SwiftUI
 
 enum NotchMotion {
   static let control = Spring(mass: 0.72, stiffness: 370, damping: 30)
+  static let micro = Spring(mass: 0.65, stiffness: 420, damping: 29)
+  static let pill = Spring(mass: 0.80, stiffness: 350, damping: 28)
+}
+
+enum MotionFriction: String, CaseIterable, Identifiable {
+  case crisp = "Crisp"
+  case balanced = "Balanced"
+  case viscous = "Viscous"
+
+  var id: Self { self }
+
+  var massScale: Double {
+    switch self {
+    case .crisp: 0.90
+    case .balanced: 1.04
+    case .viscous: 1.28
+    }
+  }
+
+  var stiffnessScale: Double {
+    switch self {
+    case .crisp: 1.10
+    case .balanced: 1.0
+    case .viscous: 0.90
+    }
+  }
+
+  var dampingScale: Double {
+    switch self {
+    case .crisp: 0.92
+    case .balanced: 1.0
+    case .viscous: 1.22
+    }
+  }
+
+  var dragResistance: CGFloat {
+    switch self {
+    case .crisp: 0.78
+    case .balanced: 1.0
+    case .viscous: 1.34
+    }
+  }
 }
 
 enum MotionProfile: String, CaseIterable, Identifiable {
   case quick = "Quick"
   case balanced = "Balanced"
   case gentle = "Gentle"
+  case fluid = "Fluid"
 
   var id: Self { self }
 
@@ -18,7 +61,26 @@ enum MotionProfile: String, CaseIterable, Identifiable {
     case .quick: Spring(mass: 1, stiffness: 525, damping: 45)
     case .balanced: Spring(mass: 1, stiffness: 425, damping: 41)
     case .gentle: Spring(mass: 1, stiffness: 295, damping: 34)
+    case .fluid: Spring(mass: 1.08, stiffness: 315, damping: 31)
     }
+  }
+
+  func openSpring(friction: MotionFriction = .balanced) -> Spring {
+    let base = spring
+    return Spring(
+      mass: base.mass * friction.massScale,
+      stiffness: base.stiffness * friction.stiffnessScale,
+      damping: base.damping * friction.dampingScale * 0.96
+    )
+  }
+
+  func closeSpring(friction: MotionFriction = .balanced) -> Spring {
+    let base = spring
+    return Spring(
+      mass: base.mass * friction.massScale * 1.12,
+      stiffness: base.stiffness * friction.stiffnessScale * 0.88,
+      damping: base.damping * friction.dampingScale * 1.16
+    )
   }
 
   var fadeDuration: Double {
@@ -26,6 +88,7 @@ enum MotionProfile: String, CaseIterable, Identifiable {
     case .quick: 0.17
     case .balanced: 0.22
     case .gentle: 0.29
+    case .fluid: 0.27
     }
   }
 }
