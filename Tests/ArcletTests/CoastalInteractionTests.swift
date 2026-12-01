@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 
 @testable import Arclet
@@ -33,21 +34,26 @@ func localPlaybackSeekIsImmediatelyReflectedAndDurationClamped() {
 }
 
 @Test @MainActor
-func backgroundDefaultsToBlackAndPersistsTheSelectedColor() throws {
+func backgroundDefaultsToLiquidGlassSyncedWithSystemAndPersistsSelectedStyles() throws {
   let suite = "arclet-background-color-\(UUID())"
   let defaults = try #require(UserDefaults(suiteName: suite))
   defer { defaults.removePersistentDomain(forName: suite) }
   defaults.set("Coastal", forKey: "glassFinish")
-  let preferences = Workspace(defaults: defaults).background
+  let preferences = BackdropPreferences(defaults: defaults, systemIsDark: true)
 
-  #expect(preferences.style == .black)
+  #expect(preferences.style == .liquid)
   #expect(preferences.appearance == .dark)
+  preferences.syncSystemAppearance(false)
+  #expect(preferences.appearance == .light)
+  preferences.syncSystemAppearance(true)
+  #expect(preferences.appearance == .dark)
+
   preferences.style = .coast
   #expect(preferences.appearance == .light)
   preferences.color = BackdropRGB(red: 0.1, green: 0.13, blue: 0.16)
   preferences.style = .color
 
-  let restored = BackdropPreferences(defaults: defaults)
+  let restored = BackdropPreferences(defaults: defaults, systemIsDark: false)
   #expect(restored.style == .color)
   #expect(restored.color == preferences.color)
   #expect(restored.appearance == .dark)
@@ -55,6 +61,58 @@ func backgroundDefaultsToBlackAndPersistsTheSelectedColor() throws {
   #expect(restored.appearance == .light)
   restored.style = .black
   #expect(BackdropPreferences(defaults: defaults).style == .black)
+  restored.style = .liquid
+  #expect(BackdropPreferences(defaults: defaults, systemIsDark: false).appearance == .light)
+}
+
+@Test @MainActor
+func liquidGlassOpticalParametersAdaptToThemeFinishAndProgress() throws {
+  if LiquidGlassShaderLibrary.device != nil {
+    #expect(LiquidGlassShaderLibrary.isReady)
+  }
+  let frostedLight = LiquidGlassParameters(
+    width: 720, height: 320, hardware: true, progress: 1, isDark: false, finish: .frosted)
+  let smokedDark = LiquidGlassParameters(
+    width: 720, height: 320, hardware: true, progress: 1, isDark: true, finish: .smoked)
+  let compact = LiquidGlassParameters(
+    width: 240, height: 37, hardware: true, progress: 0, isDark: true, finish: .frosted)
+
+  #expect(frostedLight.chromaticDispersion > smokedDark.chromaticDispersion)
+  #expect(frostedLight.refractionStrength > smokedDark.refractionStrength)
+  #expect(frostedLight.specularPower > smokedDark.specularPower)
+  #expect(frostedLight.tintAlpha < smokedDark.tintAlpha)
+  #expect(frostedLight.fresnelIntensity > smokedDark.fresnelIntensity)
+  #expect(frostedLight.cornerRadius > compact.cornerRadius)
+  #expect(frostedLight.topInset > compact.topInset)
+
+  let suite = "arclet-liquid-render-\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  workspace.expanded = true
+  let layout = PanelLayout()
+  let geometry = NotchGeometry(
+    screen: CGRect(x: 0, y: 0, width: 1_510, height: 982),
+    left: CGRect(x: 0, y: 945, width: 650, height: 37),
+    right: CGRect(x: 860, y: 945, width: 650, height: 37), safeTop: 37)
+  layout.update(geometry, density: .standard)
+
+  for isDark in [true, false] {
+    workspace.background.syncSystemAppearance(isDark)
+    #expect(workspace.background.appearance == (isDark ? .dark : .light))
+    let view = OverlayView(
+      workspace: workspace, layout: layout, chipAction: {}, close: {}, pin: {}
+    )
+    .frame(width: layout.width, height: layout.height)
+    let renderer = ImageRenderer(
+      content:
+        view
+        .environment(\.notchWindowGlassEnabled, false)
+        .environment(\.notchSnapshot, true))
+    renderer.scale = 2
+    let image = try #require(renderer.cgImage)
+    #expect(image.width == Int(layout.width * 2))
+  }
 }
 
 @Test @MainActor
@@ -89,7 +147,7 @@ func backgroundPhotoImportIsPersistentAndARejectedImagePreservesThePreviousPhoto
   #expect(restored.photo != nil)
   #expect(restored.appearance == preferences.appearance)
   try FileManager.default.removeItem(at: imported)
-  #expect(BackdropPreferences(defaults: defaults, directory: directory).style == .black)
+  #expect(BackdropPreferences(defaults: defaults, directory: directory).style == .liquid)
 }
 
 @Test @MainActor
