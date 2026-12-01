@@ -251,7 +251,8 @@ private struct BackgroundColorField: View {
 
   var body: some View {
     HStack(spacing: 3) {
-      GlassField(title: "Background hex color", icon: "number", text: $hex, submit: apply)
+      GlassField(
+        title: "Background hex color", icon: "paintbrush.pointed", text: $hex, submit: apply)
       GlyphButton(icon: "checkmark", title: "Apply background color", size: 21, action: apply)
     }
     .onChange(of: background.color, initial: true) { hex = background.color.hex }
