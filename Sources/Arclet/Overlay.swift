@@ -84,6 +84,9 @@ final class OverlayController {
   private var lastDisplayID = 0
   private var lastOffset = 0.0
   private var lastDensity: PanelDensity = .standard
+  private var pendingDragCollapse: UUID?
+  private var agendaRefreshTick = 0
+  private var lastUpcomingEventID: String?
 
   init(workspace: Workspace) {
     self.workspace = workspace
@@ -95,7 +98,10 @@ final class OverlayController {
         pin: { [weak self] in self?.togglePin() },
         feedback: { [weak self] in self?.sendFeedback($0) },
         revealFileTargets: { [weak self] in self?.revealFileTargets() },
-        requestKeyboard: { [weak self] in self?.requestKeyboard() }
+        requestKeyboard: { [weak self] in self?.requestKeyboard() },
+        beginDrag: { [weak self] in self?.beginInteractiveDrag() },
+        endPullOpen: { [weak self] commit in self?.endPullOpen(commit: commit) },
+        endPullClose: { [weak self] commit in self?.endPullClose(commit: commit) }
       ))
     hosting.sizingOptions = []
     panel = NotchPanel(view: hosting)
@@ -120,14 +126,27 @@ final class OverlayController {
     appTimer = repeating(0.5) { [weak self] in
       guard let self else { return }
       workspace.tick()
+      if workspace.showLive, let upcoming = workspace.upcomingEventCountdown {
+        if lastUpcomingEventID != upcoming.event.id {
+          lastUpcomingEventID = upcoming.event.id
+          sendFeedback(.selection)
+        }
+      } else {
+        lastUpcomingEventID = nil
+      }
       updateWave()
     }
     refreshTimer = repeating(3) { [weak self] in
       guard let self else { return }
       if pendingOpen == nil, pendingCollapse == nil,
-        workspace.expanded || workspace.showLive && workspace.media.hasConnection
+        workspace.expanded || workspace.showLive && workspace.media.shouldPoll
       {
         workspace.media.refresh()
+      }
+      agendaRefreshTick += 1
+      if agendaRefreshTick >= 20 {
+        agendaRefreshTick = 0
+        if workspace.agenda.authorized { workspace.agenda.refresh() }
       }
       if workspace.expanded, pendingOpen == nil { workspace.battery = BatteryStatus.current() }
     }
@@ -162,13 +181,15 @@ final class OverlayController {
   func open(pinned: Bool, focus: Bool = false) {
     guard let panel, geometry != nil else { return }
     pendingCollapse = nil
+    pendingDragCollapse = nil
     workspace.pinned = pinned
     if !workspace.expanded {
       let transition = UUID()
       pendingOpen = transition
       workspace.date = Date()
       applyFrame(expanded: true, display: false)
-      withAnimation(motion, completionCriteria: .removed) {
+      withAnimation(openMotion, completionCriteria: .removed) {
+        workspace.dragProgress = nil
         workspace.expanded = true
       } completion: { [weak self] in
         DispatchQueue.main.async {
@@ -179,6 +200,10 @@ final class OverlayController {
       }
       updateWave()
       sendFeedback(.open)
+    } else if workspace.dragProgress != nil {
+      withAnimation(openMotion) {
+        workspace.dragProgress = nil
+      }
     }
     if focus || !panel.isVisible { panel.orderFrontRegardless() }
     if focus { panel.makeKey() }
@@ -192,24 +217,75 @@ final class OverlayController {
     workspace.popoverOpen = false
     workspace.stopCapture()
     pendingOpen = nil
+    pendingDragCollapse = nil
     panel?.makeFirstResponder(nil)
     panel?.resignKey()
     let transition = UUID()
     pendingCollapse = transition
-    withAnimation(motion, completionCriteria: .removed) {
+    withAnimation(closeMotion, completionCriteria: .removed) {
+      workspace.dragProgress = nil
       workspace.expanded = false
     } completion: { [weak self] in
-      guard let self, self.pendingCollapse == transition, !self.workspace.expanded else { return }
+      guard let self, self.pendingCollapse == transition, !self.workspace.expanded,
+        self.workspace.dragProgress == nil
+      else { return }
       self.applyFrame(expanded: false)
       self.pendingCollapse = nil
     }
     sendFeedback(.close)
   }
 
-  private var motion: Animation? {
+  private var openMotion: Animation? {
     let reduced =
       workspace.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    return reduced ? nil : .spring(workspace.motionProfile.spring)
+    return reduced
+      ? nil
+      : .spring(workspace.motionProfile.openSpring(friction: workspace.motionFriction))
+  }
+
+  private var closeMotion: Animation? {
+    let reduced =
+      workspace.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    return reduced
+      ? nil
+      : .spring(workspace.motionProfile.closeSpring(friction: workspace.motionFriction))
+  }
+
+  private func beginInteractiveDrag() {
+    guard geometry != nil else { return }
+    pendingCollapse = nil
+    pendingDragCollapse = nil
+    if !workspace.expanded {
+      applyFrame(expanded: true, display: false)
+    }
+  }
+
+  private func endPullOpen(commit: Bool) {
+    if commit {
+      open(pinned: true, focus: true)
+      return
+    }
+    let transition = UUID()
+    pendingDragCollapse = transition
+    withAnimation(closeMotion, completionCriteria: .removed) {
+      workspace.dragProgress = nil
+    } completion: { [weak self] in
+      guard let self, self.pendingDragCollapse == transition, !self.workspace.expanded,
+        self.pendingOpen == nil, self.workspace.dragProgress == nil
+      else { return }
+      self.applyFrame(expanded: false)
+      self.pendingDragCollapse = nil
+    }
+  }
+
+  private func endPullClose(commit: Bool) {
+    if commit {
+      close()
+      return
+    }
+    withAnimation(openMotion) {
+      workspace.dragProgress = nil
+    }
   }
 
   private func requestKeyboard() {
@@ -233,7 +309,8 @@ final class OverlayController {
     let track = workspace.media.track
     let enabled =
       workspace.reactiveWave && workspace.showLive && !workspace.expanded
-      && workspace.timer.deadline == nil && track?.playing == true
+      && workspace.timer.deadline == nil && workspace.upcomingEventCountdown == nil
+      && track?.playing == true
     guard enabled || waveRequested else { return }
     waveRequested = enabled
     workspace.media.meter.update(
@@ -267,17 +344,19 @@ final class OverlayController {
       return
     }
     if !workspace.expanded {
-      if hover.shouldOpen(
-        insideChip: insideChip,
-        insideRearmArea: chip.insetBy(dx: -7, dy: -4).contains(cursor),
-        hoverEnabled: workspace.trigger == .hover
-      ) {
+      if workspace.dragProgress == nil,
+        hover.shouldOpen(
+          insideChip: insideChip,
+          insideRearmArea: chip.insetBy(dx: -7, dy: -4).contains(cursor),
+          hoverEnabled: workspace.trigger == .hover
+        )
+      {
         open(pinned: false)
       }
     } else if hover.shouldClose(
-      insidePanel: panel.frame.insetBy(dx: -18, dy: -22).contains(cursor),
+      insidePanel: panel.frame.insetBy(dx: -20, dy: -24).contains(cursor),
       heldOpen: workspace.pinned || workspace.popoverOpen || FileDialog.isPresented
-        || workspace.background.importing || panel.isKeyWindow,
+        || workspace.background.importing || workspace.dragProgress != nil || panel.isKeyWindow,
       at: ProcessInfo.processInfo.systemUptime
     ) {
       close(hoverInitiated: true)
@@ -300,16 +379,38 @@ final class OverlayController {
         MainActor.assumeIsolated { self?.pointerMoved(isDragging: isDragging) }
         return event
       }
-      guard event.keyCode == 53 else { return event }
       let consumed = MainActor.assumeIsolated {
-        guard let self, self.workspace.expanded, !self.workspace.popoverOpen,
-          self.panel?.isKeyWindow == true
-        else { return false }
-        self.close()
-        return true
+        guard let self else { return false }
+        return self.handleKeyDown(event)
       }
       return consumed ? nil : event
     }
+  }
+
+  private func handleKeyDown(_ event: NSEvent) -> Bool {
+    guard workspace.expanded, !workspace.popoverOpen, panel?.isKeyWindow == true else {
+      return false
+    }
+    if event.keyCode == 53 {
+      close()
+      return true
+    }
+    let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+    if flags == .command, let characters = event.charactersIgnoringModifiers,
+      let number = Int(characters), (1...WorkspaceTab.allCases.count).contains(number)
+    {
+      workspace.select(WorkspaceTab.allCases[number - 1])
+      sendFeedback(.selection)
+      return true
+    }
+    if flags.isEmpty, event.keyCode == 49, !(panel?.firstResponder is NSTextView),
+      workspace.media.track != nil
+    {
+      workspace.media.action(.toggle)
+      sendFeedback(.control)
+      return true
+    }
+    return false
   }
 
   private func updateDisplay() {
@@ -331,7 +432,9 @@ final class OverlayController {
       right: screen.auxiliaryTopRightArea, safeTop: screen.safeAreaInsets.top)
     geometry = dimensions
     layout.update(dimensions, density: workspace.density)
-    applyFrame(expanded: workspace.expanded || pendingCollapse != nil)
+    applyFrame(
+      expanded: workspace.expanded || pendingCollapse != nil || pendingDragCollapse != nil
+        || workspace.dragProgress != nil)
     panel.orderFrontRegardless()
   }
 
