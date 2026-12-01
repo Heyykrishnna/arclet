@@ -60,10 +60,11 @@ func openPanelStaysOpenWhilePinnedOrAControlHasFocus() {
 
 @Test
 func hoverSpringsGetThePanelMovingEarlyAndSettleWithoutAVisibleBounce() {
-  let firstFrame = NotchMotion.spring.value(target: 1.0, initialVelocity: 0.0, time: 1.0 / 60)
-  let early = NotchMotion.spring.value(target: 1.0, initialVelocity: 0.0, time: 0.075)
-  let settled = NotchMotion.spring.value(target: 1.0, initialVelocity: 0.0, time: 0.32)
-  let reverse = NotchMotion.spring.value(target: -1.0, initialVelocity: 0.0, time: 0.075)
+  let firstFrame = MotionProfile.balanced.spring.value(
+    target: 1.0, initialVelocity: 0.0, time: 1.0 / 60)
+  let early = MotionProfile.balanced.spring.value(target: 1.0, initialVelocity: 0.0, time: 0.075)
+  let settled = MotionProfile.balanced.spring.value(target: 1.0, initialVelocity: 0.0, time: 0.32)
+  let reverse = MotionProfile.balanced.spring.value(target: -1.0, initialVelocity: 0.0, time: 0.075)
   #expect((0.035...0.055).contains(firstFrame))
   #expect(NotchPhase(progress: early).panelOpacity > 0.24)
   #expect((0.98...1.01).contains(settled))
