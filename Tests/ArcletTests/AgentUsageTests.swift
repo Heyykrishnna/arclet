@@ -1,0 +1,126 @@
+import Foundation
+import Testing
+
+@testable import Arclet
+
+@Test
+func codexUsageReadsTheLatestModelTokensAndWindowsFromLocalEvents() throws {
+  let folder = try agentFixtureFolder()
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let file = folder.appendingPathComponent("rollout.jsonl")
+  let text = """
+    {"timestamp":"2026-10-01T10:00:00.000Z","type":"turn_context","payload":{"model":"gpt-6.2-sol","ignored":"private prompt"}}
+    invalid-line
+    {"timestamp":"2026-10-01T10:10:00.000Z","type":"event_msg","payload":{"type":"token_count","info":{"model_context_window":200000,"total_token_usage":{"input_tokens":80000,"output_tokens":500,"cached_input_tokens":20000,"total_tokens":80500},"last_token_usage":{"total_tokens":30000}},"rate_limits":{"limit_id":"codex","primary":{"used_percent":27,"window_minutes":300,"resets_at":1790856000},"secondary":{"used_percent":84.5,"window_minutes":10080,"resets_at":1791040000}}}}
+    """
+  try Data(text.utf8).write(to: file)
+  let usage = try #require(AgentUsageLogs.codex(file))
+  #expect(usage.model == "GPT-6.2-sol")
+  #expect(usage.tokens?.total == 80_500)
+  #expect(usage.tokens?.cached == 20_000)
+  #expect(usage.contextRemaining == 170_000)
+  #expect(usage.windows.map(\.label) == ["5-hour", "Weekly"])
+  #expect(usage.windows.map(\.remaining) == [73, 15.5])
+  #expect(usage.windows[0].elapsed(at: Date(timeIntervalSince1970: 1_790_856_001)))
+}
+
+@Test
+func claudeLocalUsageCountsCacheTokensAndIgnoresSyntheticResponses() throws {
+  let folder = try agentFixtureFolder()
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let file = folder.appendingPathComponent("session.jsonl")
+  let text = """
+    {"type":"assistant","timestamp":"2026-10-01T10:00:00Z","message":{"model":"claude-opus-5-5","content":[{"text":"private response"}],"usage":{"input_tokens":20,"cache_read_input_tokens":200,"cache_creation_input_tokens":40,"output_tokens":10}}}
+    {"type":"assistant","timestamp":"2026-10-01T10:10:00Z","message":{"model":"<synthetic>","usage":{"input_tokens":0,"output_tokens":0}}}
+    """
+  try Data(text.utf8).write(to: file)
+  let usage = try #require(AgentUsageLogs.claude(file))
+  #expect(usage.model == "Claude Opus 5.5")
+  #expect(usage.modelID == "claude-opus-5-5")
+  #expect(usage.tokens?.input == 260)
+  #expect(usage.tokens?.total == 270)
+  #expect(usage.windows.isEmpty)
+}
+
+@Test
+func claudeStatusLinePersistsOnlyItsUsageSnapshot() throws {
+  let folder = try agentFixtureFolder()
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let paths = AgentUsagePaths(home: folder, environment: [:], support: folder)
+  let sample = Date(timeIntervalSince1970: 1_791_000_000)
+  let body = """
+    {"workspace":{"current_dir":"/private-example-directory"},"session_id":"private-example-session","model":{"display_name":"Opus","id":"claude-opus-5-5"},"effort":{"level":"high"},"context_window":{"total_input_tokens":16000,"total_output_tokens":1100,"context_window_size":200000,"remaining_percentage":92,"current_usage":{"cache_read_input_tokens":4000}},"rate_limits":{"five_hour":{"used_percentage":24.5,"resets_at":1791007200},"seven_day":{"used_percentage":65,"resets_at":1791100000}}}
+    """
+  let usage = try ClaudeUsageBridge.receive(Data(body.utf8), paths: paths, sampledAt: sample)
+  let bridge = ClaudeUsageBridge(paths: paths, executable: nil)
+  #expect(bridge.snapshot() == usage)
+  #expect(usage.model == "Opus")
+  #expect(usage.modelID == "claude-opus-5-5")
+  #expect(usage.contextRemaining == 184_000)
+  #expect(usage.tokens?.output == 1100)
+  #expect(usage.windows.map(\.remaining) == [75.5, 35])
+  let stored = try String(contentsOf: paths.claudeSnapshot, encoding: .utf8)
+  #expect(!stored.contains("private-example"))
+}
+
+@Test
+func claudeSetupPreservesCustomStatusLinesAndOtherPreferences() throws {
+  let folder = try agentFixtureFolder()
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let paths = AgentUsagePaths(home: folder, environment: [:], support: folder)
+  try FileManager.default.createDirectory(at: paths.claudeHome, withIntermediateDirectories: true)
+  let file = paths.claudeHome.appendingPathComponent("settings.json")
+  let original = Data(#"{"theme":"dark"}"#.utf8)
+  try original.write(to: file)
+  let executable = folder.appendingPathComponent("Arclet's app/Arclet")
+  let bridge = ClaudeUsageBridge(paths: paths, executable: executable)
+  #expect(bridge.state() == .ready)
+  try bridge.setEnabled(true)
+  #expect(bridge.state() == .connected)
+  let connected = try String(contentsOf: file, encoding: .utf8)
+  #expect(connected.contains("dark"))
+  #expect(connected.contains(ClaudeUsageBridge.argument))
+  try bridge.setEnabled(false)
+  #expect(bridge.state() == .ready)
+
+  let custom = Data(#"{"statusLine":{"type":"command","command":"my-claude-status"}}"#.utf8)
+  try custom.write(to: file)
+  #expect(bridge.state() == .custom)
+  #expect(throws: ClaudeUsageBridge.ConfigurationError.custom) { try bridge.setEnabled(true) }
+  #expect(try Data(contentsOf: file) == custom)
+}
+
+@Test
+func codexClientReadsBothDocumentedRPCMethods() throws {
+  let folder = try agentFixtureFolder()
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let executable = folder.appendingPathComponent("codex-fixture")
+  let script = """
+    #!/bin/sh
+    IFS= read -r initialization || exit 1
+    case "$initialization" in *initialize*) ;; *) exit 2 ;; esac
+    printf '%s\\n' '{"id":1,"result":{}}'
+    IFS= read -r notice || exit 3
+    IFS= read -r limits || exit 4
+    IFS= read -r usage || exit 5
+    case "$limits" in *account/rateLimits/read*) ;; *) exit 6 ;; esac
+    case "$usage" in *account/usage/read*) ;; *) exit 7 ;; esac
+    printf '%s\\n' '{"id":3,"result":{"summary":{"lifetimeTokens":87000}}}'
+    printf '%s\\n' '{"id":2,"result":{"rateLimits":{"limitId":"codex","planType":"plus"},"rateLimitsByLimitId":{"codex":{"limitId":"codex","primary":{"usedPercent":37,"windowDurationMins":300,"resetsAt":1791007200}},"extra":{"limitId":"extra","limitName":"Extra model","primary":{"usedPercent":75,"windowDurationMins":60}}},"rateLimitResetCredits":{"availableCount":2}}}'
+    """
+  try Data(script.utf8).write(to: executable)
+  try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+  let account = try #require(CodexUsageClient(executable: executable).fetch())
+  #expect(account.plan == "plus")
+  #expect(account.lifetimeTokens == 87_000)
+  #expect(account.resetCredits == 2)
+  #expect(account.windows?.map(\.label) == ["5-hour", "Extra model · 1-hour"])
+  #expect(account.windows?.map(\.remaining) == [63, 25])
+}
+
+private func agentFixtureFolder() throws -> URL {
+  let folder = FileManager.default.temporaryDirectory
+    .appendingPathComponent("arclet-agent-\(UUID())", isDirectory: true)
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+  return folder
+}
