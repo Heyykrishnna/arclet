@@ -18,23 +18,23 @@ extension Accent {
 
 enum Ink {
   static let text = adaptive(
-    light: NSColor(srgbRed: 0.07, green: 0.18, blue: 0.20, alpha: 1),
+    light: NSColor(srgbRed: 0.08, green: 0.10, blue: 0.13, alpha: 1),
     dark: NSColor(white: 0.96, alpha: 1))
   static let secondary = adaptive(
-    light: NSColor(srgbRed: 0.23, green: 0.34, blue: 0.36, alpha: 1),
-    dark: NSColor(srgbRed: 0.65, green: 0.67, blue: 0.71, alpha: 1))
+    light: NSColor(srgbRed: 0.27, green: 0.31, blue: 0.36, alpha: 1),
+    dark: NSColor(srgbRed: 0.68, green: 0.71, blue: 0.76, alpha: 1))
   static let line = adaptive(
-    light: NSColor(srgbRed: 0.07, green: 0.21, blue: 0.23, alpha: 0.15),
-    dark: NSColor(white: 1, alpha: 0.09))
+    light: NSColor(srgbRed: 0.08, green: 0.12, blue: 0.18, alpha: 0.12),
+    dark: NSColor(white: 1, alpha: 0.11))
   static let card = adaptive(
-    light: NSColor(white: 1, alpha: 0.40),
-    dark: NSColor(white: 1, alpha: 0.046))
+    light: NSColor(white: 1, alpha: 0.44),
+    dark: NSColor(white: 1, alpha: 0.055))
   static let field = adaptive(
-    light: NSColor(white: 1, alpha: 0.50),
-    dark: NSColor(white: 0, alpha: 0.27))
+    light: NSColor(white: 1, alpha: 0.56),
+    dark: NSColor(white: 0, alpha: 0.28))
   static let popover = adaptive(
-    light: NSColor(srgbRed: 0.91, green: 0.97, blue: 0.96, alpha: 1),
-    dark: NSColor(white: 0.105, alpha: 1))
+    light: NSColor(srgbRed: 0.94, green: 0.96, blue: 0.98, alpha: 1),
+    dark: NSColor(srgbRed: 0.10, green: 0.11, blue: 0.14, alpha: 1))
 
   private static func adaptive(light: NSColor, dark: NSColor) -> Color {
     Color(
@@ -100,42 +100,60 @@ struct Card<Content: View>: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       .background {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        let coastal = scheme == .light
+        let light = scheme == .light
         ZStack {
-          if coastal && effectsEnabled && !reduceTransparency {
+          if effectsEnabled && !reduceTransparency {
             shape.fill(.ultraThinMaterial)
           }
           shape.fill(
             LinearGradient(
-              colors: coastal
+              colors: light
                 ? [
-                  Color.white.opacity(0.58),
-                  Color(red: 0.89, green: 0.97, blue: 0.98).opacity(0.30),
+                  Color.white.opacity(0.62),
+                  Color(red: 0.93, green: 0.96, blue: 0.99).opacity(0.30),
                 ]
-                : [Color.white.opacity(0.076), Color.white.opacity(0.025)],
+                : [Color.white.opacity(0.088), Color.white.opacity(0.022)],
               startPoint: .topLeading, endPoint: .bottomTrailing
             )
           )
-          shape.fill(tint.opacity(0.025))
+          shape.fill(tint.opacity(light ? 0.032 : 0.028))
           if let albumTheme {
             AlbumHalo(theme: albumTheme)
           }
           if finish == .smoked {
-            shape.fill(Color.black.opacity(coastal ? 0.05 : 0.24))
+            shape.fill(Color.black.opacity(light ? 0.055 : 0.24))
           }
           shape.strokeBorder(
             LinearGradient(
-              colors: [
-                Color.white.opacity(coastal ? 0.84 : 0.15),
-                Color.white.opacity(coastal ? 0.30 : 0.055),
-              ],
+              stops: light
+                ? [
+                  .init(color: Color.white.opacity(0.92), location: 0),
+                  .init(
+                    color: Color(red: 0.72, green: 0.85, blue: 0.98).opacity(0.42),
+                    location: 0.48),
+                  .init(color: Color.white.opacity(0.36), location: 1),
+                ]
+                : [
+                  .init(color: Color.white.opacity(0.24), location: 0),
+                  .init(
+                    color: Color(red: 0.68, green: 0.80, blue: 0.96).opacity(0.08),
+                    location: 0.50),
+                  .init(color: Color.white.opacity(0.11), location: 1),
+                ],
               startPoint: .topLeading, endPoint: .bottomTrailing
-            )
+            ),
+            lineWidth: 1
           )
         }
         .shadow(
-          color: coastal ? Color(red: 0.06, green: 0.30, blue: 0.35).opacity(0.11) : .clear,
-          radius: 8, x: 0, y: 4)
+          color: light
+            ? Color(red: 0.08, green: 0.14, blue: 0.24).opacity(0.10)
+            : Color.black.opacity(0.28),
+          radius: 10, x: 0, y: 5
+        )
+        .shadow(
+          color: light ? Color.black.opacity(0.04) : Color.black.opacity(0.16),
+          radius: 2, x: 0, y: 1)
       }
   }
 }

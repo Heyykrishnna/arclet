@@ -5,12 +5,12 @@ extension Accent {
   func color(for appearance: ColorScheme) -> Color {
     guard appearance == .light else { return color }
     switch self {
-    case .silver: return Color(red: 0.10, green: 0.34, blue: 0.31)
-    case .pearl: return Color(red: 0.26, green: 0.37, blue: 0.23)
-    case .frost: return Color(red: 0.11, green: 0.31, blue: 0.47)
-    case .slate: return Color(red: 0.18, green: 0.31, blue: 0.39)
-    case .amber: return Color(red: 0.56, green: 0.34, blue: 0.08)
-    case .sage: return Color(red: 0.12, green: 0.40, blue: 0.28)
+    case .silver: return Color(red: 0.18, green: 0.25, blue: 0.34)
+    case .pearl: return Color(red: 0.31, green: 0.33, blue: 0.25)
+    case .frost: return Color(red: 0.10, green: 0.36, blue: 0.58)
+    case .slate: return Color(red: 0.22, green: 0.30, blue: 0.42)
+    case .amber: return Color(red: 0.58, green: 0.34, blue: 0.08)
+    case .sage: return Color(red: 0.14, green: 0.42, blue: 0.31)
     }
   }
 }
@@ -84,14 +84,19 @@ struct LiquidFinish<S: InsettableShape>: ViewModifier {
           } else {
             shape.fill(scheme == .light ? Color(white: 0.96) : Color(white: 0.19))
           }
-          if let tint { shape.fill(tint.opacity(0.12)) }
+          if let tint { shape.fill(tint.opacity(0.14)) }
           shape.strokeBorder(
             LinearGradient(
-              colors: [Color.white.opacity(0.68), Color.white.opacity(0.14)],
+              colors: scheme == .light
+                ? [Color.white.opacity(0.84), Color.white.opacity(0.24)]
+                : [Color.white.opacity(0.28), Color.white.opacity(0.08)],
               startPoint: .topLeading, endPoint: .bottomTrailing
             )
           )
         }
+        .shadow(
+          color: Color.black.opacity(scheme == .light ? 0.08 : 0.22),
+          radius: 4, x: 0, y: 2)
       }
     }
   }
