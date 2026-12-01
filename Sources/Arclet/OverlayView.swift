@@ -18,7 +18,7 @@ struct OverlayView: View {
 
   private var pageAnimation: Animation? {
     workspace.animateTabChange && !workspace.reduceMotion && !systemReducedMotion
-      ? .easeInOut(duration: 0.24) : nil
+      ? .easeInOut(duration: workspace.motionProfile.fadeDuration) : nil
   }
 
   var body: some View {
