@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 @Observable
 final class Workspace {
   private let defaults: UserDefaults
+  private var lastContentSection: WorkspaceTab = .home
   let media = MediaController()
   let agenda = AgendaController()
   let mirror = CameraController()
