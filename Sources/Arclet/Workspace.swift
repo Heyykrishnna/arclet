@@ -101,6 +101,15 @@ final class Workspace {
     reduceMotion = defaults.bool(forKey: "reduceMotion")
     motionProfile =
       defaults.string(forKey: "motionProfile").flatMap(MotionProfile.init(rawValue:)) ?? .balanced
+    let restoresSection = defaults.bool(forKey: "rememberSection")
+    if restoresSection,
+      let remembered = defaults.string(forKey: "lastSection").flatMap(WorkspaceTab.init(rawValue:)),
+      remembered != .settings
+    {
+      tab = remembered
+      lastContentSection = remembered
+    }
+    rememberSection = restoresSection
     reactiveWave = defaults.bool(forKey: "reactiveWave")
     trackpadFeedback = defaults.object(forKey: "trackpadFeedback") as? Bool ?? true
     showLive = defaults.object(forKey: "showLive") as? Bool ?? true
