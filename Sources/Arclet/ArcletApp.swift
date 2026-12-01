@@ -4,6 +4,10 @@ import AppKit
 @MainActor
 struct ArcletApp {
   static func main() {
+    if CommandLine.arguments.dropFirst().first == ClaudeUsageBridge.argument {
+      ClaudeUsageBridge.runFromStandardInput()
+      return
+    }
     let app = NSApplication.shared
     let delegate = ArcletDelegate()
     app.delegate = delegate
@@ -44,7 +48,7 @@ final class ArcletDelegate: NSObject, NSApplicationDelegate {
       identifier + ".notch.lock")
     openOnStart = openOnStart || ProcessInfo.processInfo.arguments.contains("--open")
 
-    let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 13
+    let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 17
     let previousCopies = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
       .filter {
         guard $0.processIdentifier != ProcessInfo.processInfo.processIdentifier,
