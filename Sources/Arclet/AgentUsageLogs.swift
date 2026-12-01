@@ -1,0 +1,204 @@
+import Foundation
+
+struct AgentUsagePaths: Sendable {
+  let codexHome: URL
+  let claudeHome: URL
+  let claudeSnapshot: URL
+
+  init(
+    home: URL = FileManager.default.homeDirectoryForCurrentUser,
+    environment: [String: String] = ProcessInfo.processInfo.environment,
+    support: URL = URL.applicationSupportDirectory
+  ) {
+    func configuration(_ key: String, fallback: String) -> URL {
+      if let override = environment[key], override.hasPrefix("/") {
+        return URL(fileURLWithPath: override, isDirectory: true)
+      }
+      return home.appendingPathComponent(fallback, isDirectory: true)
+    }
+    codexHome = configuration("CODEX_HOME", fallback: ".codex")
+    claudeHome = configuration("CLAUDE_CONFIG_DIR", fallback: ".claude")
+    claudeSnapshot = support.appendingPathComponent("Arclet/AgentUsage/Claude.json")
+  }
+}
+
+struct AgentLocalUsage: Sendable {
+  let codex: AgentSessionUsage?
+  let claude: AgentSessionUsage?
+  let claudeBridge: ClaudeUsageBridge.State
+
+  static func read(paths: AgentUsagePaths, executable: URL?) -> AgentLocalUsage {
+    let claudeBridge = ClaudeUsageBridge(paths: paths, executable: executable)
+    let bridgeState = claudeBridge.state()
+    let bridge = claudeBridge.snapshot()
+    let fallback = AgentUsageLogs.recent(in: paths.claudeHome.appendingPathComponent("projects"))
+      .compactMap { AgentUsageLogs.claude($0) }
+      .max { $0.sampledAt < $1.sampledAt }
+    let claude = bridge ?? fallback
+    let codex = AgentUsageLogs.recent(in: paths.codexHome.appendingPathComponent("sessions"))
+      .compactMap { AgentUsageLogs.codex($0) }
+      .max { $0.sampledAt < $1.sampledAt }
+    return AgentLocalUsage(codex: codex, claude: claude, claudeBridge: bridgeState)
+  }
+}
+
+enum AgentUsageLogs {
+  private static let tailBytes = 2_097_152
+  private static let maximumEntries = 32_000
+
+  static func recent(in directory: URL) -> [URL] {
+    let keys: Set<URLResourceKey> = [
+      .isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey,
+    ]
+    guard
+      let entries = FileManager.default.enumerator(
+        at: directory, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
+    else { return [] }
+    var candidates: [(url: URL, date: Date)] = []
+    for item in entries.prefix(maximumEntries) {
+      guard let url = item as? URL, url.pathExtension == "jsonl",
+        let values = try? url.resourceValues(forKeys: keys),
+        values.isRegularFile == true, values.isSymbolicLink != true,
+        let modified = values.contentModificationDate
+      else { continue }
+      candidates.append((url, modified))
+    }
+    return candidates.sorted { $0.date > $1.date }.prefix(6).map(\.url)
+  }
+
+  static func codex(_ url: URL) -> AgentSessionUsage? {
+    guard let data = tail(url) else { return nil }
+    let decoder = JSONDecoder()
+    decoder.keyDecodingStrategy = .convertFromSnakeCase
+    let dates = ISO8601DateFormatter()
+    var model: String?
+    var usage: CodexEvent.Payload.Info?
+    var windows: [AgentRateWindow] = []
+    var snapshot: AgentSessionUsage?
+    for line in data.split(separator: 0x0A) {
+      guard mentions(line, ["\"turn_context\"", "\"token_count\""]),
+        let event = try? decoder.decode(CodexEvent.self, from: Data(line))
+      else { continue }
+      if event.type == "turn_context" {
+        model = AgentUsageText.modelName(event.payload.model)
+      } else if event.type == "event_msg", event.payload.type == "token_count",
+        let date = AgentUsageText.timestamp(event.timestamp, using: dates)
+      {
+        if let info = event.payload.info { usage = info }
+        if let rate = event.payload.rateLimits {
+          let freshWindows = rate.windows()
+          if !freshWindows.isEmpty { windows = freshWindows }
+        }
+        let counts = usage?.totalTokenUsage?.summary(label: "Session tokens")
+        let capacity = AgentTokenUsage.count(usage?.modelContextWindow).flatMap {
+          $0 > 0 ? $0 : nil
+        }
+        let remaining = usage?.lastTokenUsage?.totalTokens.flatMap(AgentTokenUsage.count)
+          .flatMap { used in capacity.map { max(0, $0 - used) } }
+        snapshot = AgentSessionUsage(
+          model: model, modelID: nil, effort: nil, sampledAt: date, tokens: counts,
+          contextCapacity: capacity, contextRemaining: remaining, contextRemainingPercent: nil,
+          windows: windows)
+      }
+    }
+    return snapshot
+  }
+
+  static func claude(_ url: URL) -> AgentSessionUsage? {
+    guard let data = tail(url) else { return nil }
+    let decoder = JSONDecoder()
+    decoder.keyDecodingStrategy = .convertFromSnakeCase
+    let dates = ISO8601DateFormatter()
+    for line in data.split(separator: 0x0A).reversed() {
+      guard mentions(line, ["\"usage\""]),
+        let event = try? decoder.decode(ClaudeEvent.self, from: Data(line)),
+        event.type == "assistant", let message = event.message, let usage = message.usage,
+        let model = AgentUsageText.modelName(message.model),
+        let date = AgentUsageText.timestamp(event.timestamp, using: dates)
+      else { continue }
+      let input = AgentTokenUsage.sum(
+        usage.inputTokens, usage.cacheReadInputTokens, usage.cacheCreationInputTokens)
+      let counts = AgentTokenUsage(
+        label: "Last response", input: input, output: usage.outputTokens,
+        cached: usage.cacheReadInputTokens, total: AgentTokenUsage.sum(input, usage.outputTokens))
+      guard counts != nil else { continue }
+      return AgentSessionUsage(
+        model: model, modelID: AgentUsageText.clean(message.model), effort: nil,
+        sampledAt: date, tokens: counts, contextCapacity: nil, contextRemaining: nil,
+        contextRemainingPercent: nil, windows: [])
+    }
+    return nil
+  }
+
+  private static func tail(_ url: URL) -> Data? {
+    guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+    defer { try? handle.close() }
+    do {
+      let size = try handle.seekToEnd()
+      let start = size > tailBytes ? size - UInt64(tailBytes) : 0
+      try handle.seek(toOffset: start)
+      var bytes = try handle.read(upToCount: tailBytes) ?? Data()
+      if start > 0, let firstLine = bytes.firstIndex(of: 0x0A) {
+        bytes.removeSubrange(...firstLine)
+      }
+      return bytes
+    } catch {
+      return nil
+    }
+  }
+
+  private static func mentions(_ bytes: Data.SubSequence, _ fields: [String]) -> Bool {
+    fields.contains { bytes.range(of: Data($0.utf8)) != nil }
+  }
+}
+
+private struct CodexEvent: Decodable {
+  let type: String
+  let timestamp: String
+  let payload: Payload
+
+  struct Payload: Decodable {
+    let type: String?
+    let model: String?
+    let info: Info?
+    let rateLimits: CodexLimitBucket?
+
+    struct Info: Decodable {
+      let modelContextWindow: Int?
+      let totalTokenUsage: Counts?
+      let lastTokenUsage: Counts?
+    }
+  }
+
+  struct Counts: Decodable {
+    let inputTokens: Int?
+    let outputTokens: Int?
+    let cachedInputTokens: Int?
+    let reasoningOutputTokens: Int?
+    let totalTokens: Int?
+
+    func summary(label: String) -> AgentTokenUsage? {
+      AgentTokenUsage(
+        label: label, input: inputTokens, output: outputTokens,
+        cached: cachedInputTokens, reasoning: reasoningOutputTokens, total: totalTokens)
+    }
+  }
+}
+
+private struct ClaudeEvent: Decodable {
+  let type: String
+  let timestamp: String
+  let message: Message?
+
+  struct Message: Decodable {
+    let model: String?
+    let usage: Usage?
+  }
+
+  struct Usage: Decodable {
+    let inputTokens: Int?
+    let outputTokens: Int?
+    let cacheReadInputTokens: Int?
+    let cacheCreationInputTokens: Int?
+  }
+}
