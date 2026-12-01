@@ -72,6 +72,21 @@ func hoverSpringsGetThePanelMovingEarlyAndSettleWithoutAVisibleBounce() {
 }
 
 @Test
+func motionProfilesChangeTheResponseAndFadeTogether() {
+  let sampleTime = 0.10
+  let quick = MotionProfile.quick
+  let balanced = MotionProfile.balanced
+  let gentle = MotionProfile.gentle
+  let quickProgress = quick.spring.value(target: 1.0, initialVelocity: 0.0, time: sampleTime)
+  let balancedProgress = balanced.spring.value(target: 1.0, initialVelocity: 0.0, time: sampleTime)
+  let gentleProgress = gentle.spring.value(target: 1.0, initialVelocity: 0.0, time: sampleTime)
+  #expect(quickProgress > balancedProgress)
+  #expect(balancedProgress > gentleProgress)
+  #expect(quick.fadeDuration < balanced.fadeDuration)
+  #expect(balanced.fadeDuration < gentle.fadeDuration)
+}
+
+@Test
 func compactAndExpandedNotchesUseTheSameAnchorAtADisplayEdge() {
   let geometry = NotchGeometry(
     screen: CGRect(x: -840, y: 30, width: 840, height: 700),
