@@ -53,6 +53,29 @@ func timerSurvivesPauseAndFinishesOnlyOnceAfterSleep() throws {
 }
 
 @Test
+func focusCompletionCanStartExactlyOneConfiguredShortBreak() {
+  let started = Date(timeIntervalSince1970: 20_000)
+  let finished = started.addingTimeInterval(60)
+  var timer = TimerState()
+  timer.reset(mode: .focus, minutes: 1)
+  timer.start(at: started)
+
+  let focusFinished = timer.finishIfNeeded(at: finished, automaticBreakMinutes: 3)
+  #expect(focusFinished)
+  #expect(timer.mode == .shortBreak)
+  #expect(timer.seconds(at: finished) == 180)
+  #expect(timer.deadline == finished.addingTimeInterval(180))
+
+  let duplicate = timer.finishIfNeeded(at: finished.addingTimeInterval(1), automaticBreakMinutes: 3)
+  #expect(!duplicate)
+  let breakEnd = finished.addingTimeInterval(180)
+  let breakFinished = timer.finishIfNeeded(at: breakEnd, automaticBreakMinutes: 3)
+  #expect(breakFinished)
+  #expect(timer.seconds(at: breakEnd) == 0)
+  #expect(timer.deadline == nil)
+}
+
+@Test
 func timedLyricsHandleOffsetsMultipleTimestampsAndInvalidRows() {
   let lyrics = Lyrics.parse(
     """
