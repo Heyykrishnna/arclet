@@ -5,6 +5,7 @@ struct ToolsPage: View {
   let accent: Color
   @ViewState private var shortcut = ""
   @ViewState private var clipboardQuery = ""
+  @ViewState private var selectedColorID: UUID?
 
   var body: some View {
     HStack(spacing: 9) {
@@ -40,6 +41,7 @@ struct ToolsPage: View {
     case .prompter: PrompterPage(workspace: workspace, accent: accent)
     case .mirror: mirror
     case .clipboard: clipboard
+    case .colors: colors
     case .shortcuts: shortcuts
     }
   }
@@ -155,6 +157,91 @@ struct ToolsPage: View {
         }
       }
     }
+  }
+
+  private var colors: some View {
+    let active =
+      workspace.pickedColors.first { $0.id == selectedColorID } ?? workspace.pickedColors.first
+    return VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        ActionButton(title: "Sample screen color", icon: "eyedropper", tint: accent) {
+          workspace.sampleScreenColor()
+        }
+        Spacer()
+        if let active {
+          ActionButton(title: "Use as backdrop", icon: "paintbrush") {
+            workspace.background.color = BackdropRGB(
+              red: active.red, green: active.green, blue: active.blue)
+            workspace.background.style = .color
+          }
+        }
+      }
+      if let active {
+        HStack(spacing: 12) {
+          RoundedRectangle(cornerRadius: 11, style: .continuous)
+            .fill(Color(red: active.red, green: active.green, blue: active.blue))
+            .frame(width: 72, height: 72)
+            .overlay {
+              RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Ink.line)
+            }
+          VStack(alignment: .leading, spacing: 5) {
+            colorCopyRow("HEX", value: active.hex)
+            colorCopyRow("RGB", value: active.rgbString)
+            colorCopyRow("HSL", value: active.hslString)
+            colorCopyRow("SwiftUI", value: active.swiftUILiteral)
+          }
+        }
+        if workspace.pickedColors.count > 1 {
+          ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+              ForEach(workspace.pickedColors) { item in
+                let selected = item.id == active.id
+                Button {
+                  selectedColorID = item.id
+                  workspace.copy(item.hex)
+                } label: {
+                  Circle()
+                    .fill(Color(red: item.red, green: item.green, blue: item.blue))
+                    .frame(width: 18, height: 18)
+                    .padding(2)
+                    .overlay {
+                      Circle().strokeBorder(
+                        selected ? accent : Ink.line, lineWidth: selected ? 1.5 : 1)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.hex)
+                .help("Copy \(item.hex)")
+              }
+            }
+          }
+          .scrollIndicators(.hidden)
+        }
+        Spacer(minLength: 0)
+      } else {
+        EmptyPane(
+          icon: "eyedropper", title: "Color eyedropper",
+          detail: "Pick any color on screen to copy HEX, RGB, HSL, or SwiftUI values.")
+      }
+    }
+  }
+
+  private func colorCopyRow(_ label: String, value: String) -> some View {
+    Button {
+      workspace.copy(value)
+    } label: {
+      HStack(spacing: 6) {
+        Text(label).font(.system(size: 9, weight: .semibold)).foregroundStyle(Ink.secondary)
+          .frame(width: 42, alignment: .leading)
+        Text(value).font(.system(size: 10, design: .monospaced)).foregroundStyle(Ink.text)
+          .lineLimit(1)
+        Spacer(minLength: 4)
+        Image(systemName: "doc.on.doc").font(.system(size: 9)).foregroundStyle(accent)
+      }
+      .padding(.horizontal, 6).padding(.vertical, 3)
+      .background(Ink.field, in: RoundedRectangle(cornerRadius: 6))
+    }
+    .buttonStyle(.plain)
   }
 
   private var shortcuts: some View {
