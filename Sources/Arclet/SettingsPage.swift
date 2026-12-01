@@ -271,6 +271,25 @@ struct SettingsPage: View {
     }
   }
 
+  private var media: some View {
+    Group {
+      toggle("Compact activity", value: $workspace.showLive)
+      if #available(macOS 14.2, *) {
+        toggle("Audio-reactive waveform", value: $workspace.reactiveWave)
+          .disabled(!workspace.showLive)
+          .help("Uses playback levels from your selected player with macOS permission.")
+      }
+      toggle(
+        "Find lyrics automatically",
+        value: Binding(
+          get: { workspace.media.lyricController.automatic },
+          set: workspace.media.lyricController.setAutomatic
+        )
+      )
+      .help("Looks up the playing track’s title, artist, album, and duration on LRCLIB.")
+    }
+  }
+
   @ViewBuilder private var backgroundSettings: some View {
     row("Background") {
       GlassMenu(
