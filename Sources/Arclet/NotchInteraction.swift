@@ -7,6 +7,22 @@ enum NotchMotion {
   static let control = Spring(mass: 0.72, stiffness: 370, damping: 30)
 }
 
+enum MotionProfile: String, CaseIterable, Identifiable {
+  case quick = "Quick"
+  case balanced = "Balanced"
+  case gentle = "Gentle"
+
+  var id: Self { self }
+
+  var spring: Spring {
+    switch self {
+    case .quick: Spring(mass: 1, stiffness: 525, damping: 45)
+    case .balanced: Spring(mass: 1, stiffness: 425, damping: 41)
+    case .gentle: Spring(mass: 1, stiffness: 295, damping: 34)
+    }
+  }
+}
+
 enum NotchFeedback: Equatable, Sendable {
   case open
   case close
