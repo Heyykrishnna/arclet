@@ -160,6 +160,76 @@ struct SettingsPage: View {
     }
   }
 
+  private var appearance: some View {
+    Group {
+      backgroundSettings
+      row("Accent") {
+        HStack(spacing: 7) {
+          ForEach(Accent.allCases) { choice in
+            let color = choice.color(for: scheme)
+            Button {
+              guard workspace.accent != choice else { return }
+              workspace.accent = choice
+              feedback(.selection)
+            } label: {
+              Circle().fill(color).frame(width: 12, height: 12)
+                .padding(4)
+                .overlay {
+                  Circle().strokeBorder(choice == workspace.accent ? color : .clear)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(choice.rawValue)
+            .accessibilityAddTraits(choice == workspace.accent ? .isSelected : [])
+          }
+        }
+      }
+      row("Glass finish") {
+        GlassSegments(
+          title: "Glass finish", choices: Surface.allCases, selection: $workspace.surface
+        ) { $0.rawValue }
+        .frame(width: 148)
+      }
+      row("Panel size") {
+        GlassSegments(
+          title: "Panel size", choices: PanelDensity.allCases, selection: $workspace.density
+        ) { $0.rawValue }
+        .frame(width: 148)
+      }
+      row("Display") {
+        GlassMenu(
+          title: "Display",
+          value: workspace.screenChoices.first { $0.id == workspace.displayID }?.name
+            ?? "Automatic",
+          width: 148,
+          choices: [
+            GlassChoice(title: "Automatic", selected: workspace.displayID == 0) {
+              workspace.displayID = 0
+            }
+          ]
+            + workspace.screenChoices.filter { $0.id != 0 }.map { screen in
+              GlassChoice(
+                title: screen.name, key: "display-\(screen.id)", icon: "display",
+                selected: screen.id == workspace.displayID
+              ) { workspace.displayID = screen.id }
+            }
+        )
+      }
+      if !hardware {
+        row("Horizontal alignment") {
+          LiquidSlider(
+            title: "Horizontal alignment", value: $workspace.horizontalOffset,
+            range: -80...80, step: 1, accent: accent
+          )
+          .frame(width: 106)
+          GlyphButton(
+            icon: "scope", title: "Reset horizontal alignment", color: accent, size: 21
+          ) { workspace.horizontalOffset = 0 }
+        }
+      }
+    }
+  }
+
   @ViewBuilder private var backgroundSettings: some View {
     row("Background") {
       GlassMenu(
