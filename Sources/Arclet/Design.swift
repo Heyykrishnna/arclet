@@ -251,6 +251,7 @@ struct EmptyPane: View {
 
 struct PlayerArt: View {
   let artwork: NSImage?
+  var badge: NSImage? = nil
   let tint: Color
   let size: CGFloat
 
@@ -274,6 +275,26 @@ struct PlayerArt: View {
     .overlay {
       RoundedRectangle(cornerRadius: max(4, size * 0.18), style: .continuous)
         .strokeBorder(.white.opacity(size >= 40 ? 0.50 : 0.20))
+    }
+    .overlay(alignment: .bottomTrailing) {
+      if let badge {
+        let badgeSize = max(9, min(22, size * 0.30))
+        Image(nsImage: badge)
+          .resizable()
+          .interpolation(.high)
+          .scaledToFit()
+          .frame(width: badgeSize - 3, height: badgeSize - 3)
+          .padding(1.5)
+          .background(
+            .black.opacity(0.68),
+            in: RoundedRectangle(cornerRadius: max(3, badgeSize * 0.28))
+          )
+          .overlay {
+            RoundedRectangle(cornerRadius: max(3, badgeSize * 0.28))
+              .strokeBorder(.white.opacity(0.42), lineWidth: 0.7)
+          }
+          .offset(x: size >= 40 ? 3 : 2, y: size >= 40 ? 3 : 2)
+      }
     }
     .shadow(color: size >= 40 ? tint.opacity(0.36) : .clear, radius: 13, x: 0, y: 5)
     .shadow(color: size >= 40 ? .black.opacity(0.34) : .clear, radius: 6, x: 0, y: 4)
