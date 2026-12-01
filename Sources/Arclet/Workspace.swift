@@ -29,9 +29,14 @@ final class Workspace {
   var day = Calendar.current.startOfDay(for: Date())
   var battery: BatteryStatus?
   var clipboard: [ClipboardItem] = []
+  var pickedColors: [PickedColor] = [] { didSet { save(pickedColors, "pickedColors") } }
   var files: [ShelfItem] = [] { didSet { save(files, "files") } }
   var tasks: [TaskItem] = [] { didSet { save(tasks, "tasks") } }
   var timer = TimerState() { didSet { save(timer, "timer") } }
+  var stopwatch = StopwatchState() { didSet { save(stopwatch, "stopwatch") } }
+  var completedFocusSessions = 0 {
+    didSet { defaults.set(completedFocusSessions, forKey: "completedFocusSessions") }
+  }
   var focusMinutes = 25 { didSet { defaults.set(focusMinutes, forKey: "focusMinutes") } }
   var breakMinutes = 5 { didSet { defaults.set(breakMinutes, forKey: "breakMinutes") } }
   var longBreakMinutes = 15 {
@@ -92,8 +97,11 @@ final class Workspace {
     }
   }
   var loginStatus = SMAppService.mainApp.status
+  var volumeHUDVisible = false
+  var powerHUD: PowerHUDState?
   private var clipboardChange = NSPasteboard.general.changeCount
   private var noticeTask: Task<Void, Never>?
+  private var volumeHUDTask: Task<Void, Never>?
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
@@ -129,12 +137,26 @@ final class Workspace {
     showLive = defaults.object(forKey: "showLive") as? Bool ?? true
     showEventCountdown = defaults.object(forKey: "showEventCountdown") as? Bool ?? true
     trackClipboard = defaults.bool(forKey: "trackClipboard")
+    pickedColors = Self.load([PickedColor].self, "pickedColors", defaults) ?? []
     files = Self.load([ShelfItem].self, "files", defaults) ?? []
     tasks = Self.load([TaskItem].self, "tasks", defaults) ?? []
     timer = Self.load(TimerState.self, "timer", defaults) ?? TimerState()
+    stopwatch = Self.load(StopwatchState.self, "stopwatch", defaults) ?? StopwatchState()
+    completedFocusSessions = defaults.integer(forKey: "completedFocusSessions")
     focusMinutes = defaults.object(forKey: "focusMinutes") as? Int ?? 25
     breakMinutes = defaults.object(forKey: "breakMinutes") as? Int ?? 5
     longBreakMinutes = defaults.object(forKey: "longBreakMinutes") as? Int ?? 15
+    audio.onVolumeChanged = { [weak self] in self?.showVolumeHUD() }
+  }
+
+  private func showVolumeHUD() {
+    volumeHUDVisible = true
+    volumeHUDTask?.cancel()
+    volumeHUDTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(1.6))
+      guard !Task.isCancelled else { return }
+      self?.volumeHUDVisible = false
+    }
   }
 
   var upcomingEventCountdown: UpcomingEventCountdown? {
@@ -150,7 +172,7 @@ final class Workspace {
     let hasEventCountdown =
       showEventCountdown
       && (agenda.upcomingCountdown(at: now) != nil || agenda.upcomingCountdown(at: date) != nil)
-    if timer.deadline != nil || hasEventCountdown
+    if timer.deadline != nil || hasEventCountdown || stopwatch.running
       || expanded && (media.track?.playing == true || now.timeIntervalSince(date) >= 60)
     {
       date = now
@@ -158,6 +180,7 @@ final class Workspace {
     if timer.deadline != nil, timer.seconds(at: now) == 0 {
       let completed = timer.mode
       let startsBreak = completed == .focus && automaticallyStartBreak
+      if completed == .focus { completedFocusSessions += 1 }
       timer.finishIfNeeded(
         at: now, automaticBreakMinutes: startsBreak ? minutes(for: .shortBreak) : nil)
       (NSSound(named: "Glass") ?? NSSound(named: "Ping"))?.play()
@@ -306,6 +329,58 @@ final class Workspace {
 
   func removeFile(_ id: UUID) { files.removeAll { $0.id == id } }
 
+  func clearShelf() {
+    guard !files.isEmpty else { return }
+    files.removeAll()
+    announce("Cleared shelf.")
+  }
+
+  func copyFile(_ url: URL) {
+    let pasteboard = NSPasteboard.general
+    pasteboard.clearContents()
+    pasteboard.writeObjects([url as NSURL])
+    clipboardChange = pasteboard.changeCount
+    announce("Copied \(url.lastPathComponent).")
+  }
+
+  func toggleStopwatch() {
+    date = Date()
+    stopwatch.toggle(at: date)
+  }
+
+  func lapStopwatch() {
+    date = Date()
+    stopwatch.recordLap(at: date)
+  }
+
+  func resetStopwatch() {
+    date = Date()
+    stopwatch.reset()
+  }
+
+  func sampleScreenColor() {
+    NSColorSampler().show { [weak self] selected in
+      guard let srgb = selected?.usingColorSpace(.sRGB) else { return }
+      let picked = PickedColor(
+        red: Double(srgb.redComponent),
+        green: Double(srgb.greenComponent),
+        blue: Double(srgb.blueComponent))
+      Task { @MainActor in
+        self?.recordPickedColor(picked)
+        self?.copy(picked.hex)
+        self?.announce("Copied \(picked.hex)")
+      }
+    }
+  }
+
+  func recordPickedColor(_ color: PickedColor) {
+    pickedColors.removeAll { $0.hex == color.hex }
+    pickedColors.insert(color, at: 0)
+    if pickedColors.count > 16 { pickedColors.removeLast() }
+  }
+
+  func removePickedColor(_ id: UUID) { pickedColors.removeAll { $0.id == id } }
+
   func addShortcut(_ raw: String) {
     let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !name.isEmpty, name.count <= 200, !shortcuts.contains(name), shortcuts.count < 30 else {
@@ -345,9 +420,30 @@ final class Workspace {
       !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
       text.utf8.count <= 64_000
     else { return }
-    clipboard.removeAll { $0.text == text }
-    clipboard.insert(ClipboardItem(text: text, date: Date()), at: 0)
-    if clipboard.count > 25 { clipboard.removeLast() }
+    clipboard.removeAll { $0.text == text && !$0.pinned }
+    guard !clipboard.contains(where: { $0.text == text && $0.pinned }) else { return }
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let hexColor = trimmed.count <= 9 ? BackdropRGB(hex: trimmed) : nil
+    let linkURL = ClipboardItem.detectURL(in: trimmed)
+    let insertIndex = clipboard.firstIndex(where: { !$0.pinned }) ?? clipboard.count
+    clipboard.insert(
+      ClipboardItem(text: text, date: Date(), hexColor: hexColor, linkURL: linkURL),
+      at: insertIndex)
+    if clipboard.count > 25, let lastUnpinned = clipboard.lastIndex(where: { !$0.pinned }) {
+      clipboard.remove(at: lastUnpinned)
+    }
+  }
+
+  func togglePinClipboard(_ id: UUID) {
+    guard let index = clipboard.firstIndex(where: { $0.id == id }) else { return }
+    clipboard[index].pinned.toggle()
+    let pinned = clipboard.filter(\.pinned)
+    let unpinned = clipboard.filter { !$0.pinned }
+    clipboard = pinned + unpinned
+  }
+
+  func clearUnpinnedClipboard() {
+    clipboard.removeAll { !$0.pinned }
   }
 
   func toggleLogin(_ enabled: Bool) {
@@ -400,4 +496,16 @@ struct ClipboardItem: Identifiable {
   let id = UUID()
   let text: String
   let date: Date
+  var pinned = false
+  var hexColor: BackdropRGB? = nil
+  var linkURL: URL? = nil
+
+  static func detectURL(in trimmed: String) -> URL? {
+    guard !trimmed.contains(where: \.isWhitespace),
+      let url = URL(string: trimmed),
+      let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+      let host = url.host, !host.isEmpty
+    else { return nil }
+    return url
+  }
 }
