@@ -176,27 +176,54 @@ struct MediaPage: View {
   }
 
   private var outputs: some View {
-    HStack(spacing: 5) {
-      Text("Audio output").font(.system(size: 11)).foregroundStyle(Ink.secondary)
-      Spacer(minLength: 0)
-      if workspace.audio.devices.isEmpty {
-        Text("Unavailable").font(.system(size: 10)).foregroundStyle(Ink.secondary)
-      } else {
-        GlassMenu(
-          title: "Audio output",
-          value: workspace.audio.devices.first { $0.id == workspace.audio.selected }?.name
-            ?? "Choose",
-          width: 140,
-          choices: workspace.audio.devices.map { device in
-            GlassChoice(
-              title: device.name, key: "audio-\(device.id)", icon: "speaker.wave.2",
-              selected: device.id == workspace.audio.selected
-            ) { workspace.audio.select(device) }
+    VStack(alignment: .leading, spacing: 5) {
+      HStack(spacing: 5) {
+        Text("Audio output").font(.system(size: 11)).foregroundStyle(Ink.secondary)
+        Spacer(minLength: 0)
+        if workspace.audio.devices.isEmpty {
+          Text("Unavailable").font(.system(size: 10)).foregroundStyle(Ink.secondary)
+        } else {
+          GlassMenu(
+            title: "Audio output",
+            value: workspace.audio.devices.first { $0.id == workspace.audio.selected }?.name
+              ?? "Choose",
+            width: 140,
+            choices: workspace.audio.devices.map { device in
+              GlassChoice(
+                title: device.name, key: "audio-\(device.id)", icon: "speaker.wave.2",
+                selected: device.id == workspace.audio.selected
+              ) { workspace.audio.select(device) }
+            }
+          )
+        }
+      }
+      .help(workspace.audio.message ?? "Select your Mac’s current sound output.")
+      if workspace.audio.volumeControlSupported {
+        HStack(spacing: 5) {
+          GlyphButton(
+            icon: workspace.audio.muted || workspace.audio.volume < 0.01
+              ? "speaker.slash.fill" : "speaker.wave.2.fill",
+            title: workspace.audio.muted ? "Unmute output" : "Mute output",
+            color: workspace.audio.muted ? accent : Ink.secondary,
+            size: 20
+          ) {
+            workspace.audio.toggleMute()
           }
-        )
+          LiquidSlider(
+            title: "System volume",
+            value: Binding(
+              get: { workspace.audio.muted ? 0 : workspace.audio.volume },
+              set: { workspace.audio.setVolume($0) }),
+            range: 0...1, step: 0.02,
+            valueLabel: "\(Int((workspace.audio.muted ? 0 : workspace.audio.volume) * 100))%",
+            accent: accent
+          )
+          Text("\(Int((workspace.audio.muted ? 0 : workspace.audio.volume) * 100))%")
+            .font(.system(size: 9, design: .monospaced)).foregroundStyle(Ink.secondary)
+            .frame(minWidth: 28, alignment: .trailing)
+        }
       }
     }
-    .help(workspace.audio.message ?? "Select your Mac’s current sound output.")
   }
 
   private var lyricPanel: some View {
