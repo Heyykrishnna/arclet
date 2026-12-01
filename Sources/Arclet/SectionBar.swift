@@ -11,7 +11,7 @@ struct SectionBar: View {
 
   private let sections = WorkspaceTab.allCases
   private var motion: Animation? {
-    reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control)
+    reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.pill)
   }
 
   var body: some View {
@@ -39,6 +39,8 @@ struct SectionBar: View {
                 }
               }
               .foregroundStyle(tab == selected ? accent : Ink.secondary)
+              .scaleEffect(tab == selected && motion != nil ? 1.03 : 1)
+              .animation(motion, value: selected)
               .frame(maxWidth: .infinity, maxHeight: .infinity)
               .contentShape(Rectangle())
             }
