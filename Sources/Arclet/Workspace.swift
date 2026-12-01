@@ -113,6 +113,7 @@ final class Workspace {
       lastContentSection = remembered
     }
     rememberSection = restoresSection
+    automaticallyStartBreak = defaults.bool(forKey: "automaticallyStartBreak")
     reactiveWave = defaults.bool(forKey: "reactiveWave")
     trackpadFeedback = defaults.object(forKey: "trackpadFeedback") as? Bool ?? true
     showLive = defaults.object(forKey: "showLive") as? Bool ?? true
