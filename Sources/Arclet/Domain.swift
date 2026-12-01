@@ -29,6 +29,8 @@ enum Accent: String, CaseIterable, Identifiable {
   case pearl = "Pearl"
   case frost = "Frost"
   case slate = "Slate"
+  case amber = "Amber"
+  case sage = "Sage"
 
   var id: Self { self }
 }
@@ -61,6 +63,7 @@ enum ToolPage: String, CaseIterable, Identifiable {
   case prompter = "Prompter"
   case mirror = "Mirror"
   case clipboard = "Clipboard"
+  case colors = "Colors"
   case shortcuts = "Shortcuts"
 
   var id: Self { self }
@@ -71,8 +74,102 @@ enum ToolPage: String, CaseIterable, Identifiable {
     case .prompter: "text.alignleft"
     case .mirror: "video"
     case .clipboard: "list.clipboard"
+    case .colors: "eyedropper"
     case .shortcuts: "command"
     }
+  }
+}
+
+struct PickedColor: Codable, Identifiable, Equatable {
+  var id = UUID()
+  let red: Double
+  let green: Double
+  let blue: Double
+  var date = Date()
+
+  var hex: String {
+    String(
+      format: "#%02X%02X%02X",
+      Int((min(1, max(0, red)) * 255).rounded()),
+      Int((min(1, max(0, green)) * 255).rounded()),
+      Int((min(1, max(0, blue)) * 255).rounded()))
+  }
+
+  var rgbString: String {
+    let r = Int((min(1, max(0, red)) * 255).rounded())
+    let g = Int((min(1, max(0, green)) * 255).rounded())
+    let b = Int((min(1, max(0, blue)) * 255).rounded())
+    return "rgb(\(r), \(g), \(b))"
+  }
+
+  var hslString: String {
+    let r = min(1, max(0, red))
+    let g = min(1, max(0, green))
+    let b = min(1, max(0, blue))
+    let maximum = max(r, g, b)
+    let minimum = min(r, g, b)
+    let lightness = (maximum + minimum) / 2
+    let delta = maximum - minimum
+    guard delta > 0.0001 else {
+      return "hsl(0, 0%, \(Int((lightness * 100).rounded()))%)"
+    }
+    let saturation =
+      lightness > 0.5 ? delta / (2 - maximum - minimum) : delta / (maximum + minimum)
+    var hue: Double
+    if maximum == r {
+      hue = (g - b) / delta + (g < b ? 6 : 0)
+    } else if maximum == g {
+      hue = (b - r) / delta + 2
+    } else {
+      hue = (r - g) / delta + 4
+    }
+    hue *= 60
+    return
+      "hsl(\(Int(hue.rounded())), \(Int((saturation * 100).rounded()))%, \(Int((lightness * 100).rounded()))%)"
+  }
+
+  var swiftUILiteral: String {
+    String(format: "Color(red: %.3f, green: %.3f, blue: %.3f)", red, green, blue)
+  }
+}
+
+struct StopwatchState: Codable, Equatable {
+  private(set) var accumulated: TimeInterval = 0
+  private(set) var startedAt: Date?
+  private(set) var laps: [TimeInterval] = []
+
+  var running: Bool { startedAt != nil }
+
+  func elapsed(at date: Date) -> TimeInterval {
+    guard let startedAt else { return accumulated }
+    return max(0, accumulated + date.timeIntervalSince(startedAt))
+  }
+
+  mutating func start(at date: Date) {
+    guard startedAt == nil else { return }
+    startedAt = date
+  }
+
+  mutating func pause(at date: Date) {
+    accumulated = elapsed(at: date)
+    startedAt = nil
+  }
+
+  mutating func toggle(at date: Date) {
+    if running { pause(at: date) } else { start(at: date) }
+  }
+
+  mutating func recordLap(at date: Date) {
+    let current = elapsed(at: date)
+    guard current > 0 else { return }
+    laps.insert(current, at: 0)
+    if laps.count > 24 { laps.removeLast() }
+  }
+
+  mutating func reset() {
+    accumulated = 0
+    startedAt = nil
+    laps.removeAll()
   }
 }
 
