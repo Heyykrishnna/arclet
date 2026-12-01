@@ -84,6 +84,69 @@ func motionProfilesChangeTheResponseAndFadeTogether() {
   #expect(balancedProgress > gentleProgress)
   #expect(quick.fadeDuration < balanced.fadeDuration)
   #expect(balanced.fadeDuration < gentle.fadeDuration)
+  #expect(MotionProfile.fluid.fadeDuration > balanced.fadeDuration)
+}
+
+@Test
+func motionFrictionShapesOpenCloseSpringsAndDragResistance() {
+  let profile = MotionProfile.fluid
+  let crispOpen = profile.openSpring(friction: .crisp).value(
+    target: 1.0, initialVelocity: 0.0, time: 0.08)
+  let balancedOpen = profile.openSpring(friction: .balanced).value(
+    target: 1.0, initialVelocity: 0.0, time: 0.08)
+  let viscousOpen = profile.openSpring(friction: .viscous).value(
+    target: 1.0, initialVelocity: 0.0, time: 0.08)
+  let viscousClose = profile.closeSpring(friction: .viscous).value(
+    target: 1.0, initialVelocity: 0.0, time: 0.08)
+
+  #expect(crispOpen > balancedOpen)
+  #expect(balancedOpen > viscousOpen)
+  #expect(viscousOpen > viscousClose)
+  #expect(MotionFriction.crisp.dragResistance < MotionFriction.balanced.dragResistance)
+  #expect(MotionFriction.balanced.dragResistance < MotionFriction.viscous.dragResistance)
+}
+
+@Test
+func notchDragPhysicsAppliesRubberBandFrictionAndCommitThresholds() {
+  let crispPull = NotchDragPhysics.pullProgress(
+    translationY: 90, maxTravel: 280, resistance: MotionFriction.crisp.dragResistance)
+  let viscousPull = NotchDragPhysics.pullProgress(
+    translationY: 90, maxTravel: 280, resistance: MotionFriction.viscous.dragResistance)
+  let overPull = NotchDragPhysics.pullProgress(translationY: 2_000, maxTravel: 280, resistance: 1)
+
+  #expect(crispPull > viscousPull)
+  #expect(viscousPull > 0)
+  #expect(overPull <= 1.0)
+  #expect(NotchDragPhysics.pullProgress(translationY: -20, maxTravel: 280) == 0)
+
+  let collapse = NotchDragPhysics.collapseProgress(translationY: -120, maxTravel: 280)
+  #expect(collapse < 1 && collapse >= 0.06)
+  #expect(NotchDragPhysics.collapseProgress(translationY: 15, maxTravel: 280) == 1)
+
+  #expect(NotchDragPhysics.shouldCommitOpen(progress: 0.30, velocityY: 0))
+  #expect(NotchDragPhysics.shouldCommitOpen(progress: 0.10, velocityY: 260))
+  #expect(!NotchDragPhysics.shouldCommitOpen(progress: 0.12, velocityY: 40))
+
+  #expect(NotchDragPhysics.shouldCommitClose(progress: 0.70, velocityY: 0))
+  #expect(NotchDragPhysics.shouldCommitClose(progress: 0.92, velocityY: -280))
+  #expect(!NotchDragPhysics.shouldCommitClose(progress: 0.90, velocityY: -30))
+}
+
+@Test
+func notchPhaseChoreographsScaleOffsetAndChipTuck() {
+  let start = NotchPhase(progress: 0)
+  let mid = NotchPhase(progress: 0.5)
+  let end = NotchPhase(progress: 1)
+
+  #expect(start.chipScale == 1)
+  #expect(end.chipScale < start.chipScale)
+  #expect(start.contentScale < mid.contentScale)
+  #expect(mid.contentScale < end.contentScale)
+  #expect(end.contentScale == 1)
+  #expect(start.contentOffset < end.contentOffset)
+  #expect(end.contentOffset == 0)
+  #expect(mid.rimPulse > start.rimPulse)
+  #expect(mid.rimPulse > end.rimPulse)
 }
 
 @Test
