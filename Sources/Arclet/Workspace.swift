@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 final class Workspace {
   private let defaults: UserDefaults
   private var lastContentSection: WorkspaceTab = .home
-  let media = MediaController()
+  let media: MediaController
   let agenda = AgendaController()
   let mirror = CameraController()
   let speech = SpeechController()
@@ -18,6 +18,7 @@ final class Workspace {
   var tab: WorkspaceTab = .home
   var tool: ToolPage = .notes
   var expanded = false
+  var dragProgress: CGFloat?
   private(set) var animateTabChange = true
   var pinned = false
   var popoverOpen = false
@@ -57,6 +58,9 @@ final class Workspace {
   var motionProfile: MotionProfile = .balanced {
     didSet { defaults.set(motionProfile.rawValue, forKey: "motionProfile") }
   }
+  var motionFriction: MotionFriction = .balanced {
+    didSet { defaults.set(motionFriction.rawValue, forKey: "motionFriction") }
+  }
   var rememberSection = false {
     didSet {
       defaults.set(rememberSection, forKey: "rememberSection")
@@ -77,6 +81,9 @@ final class Workspace {
     didSet { defaults.set(trackpadFeedback, forKey: "trackpadFeedback") }
   }
   var showLive = true { didSet { defaults.set(showLive, forKey: "showLive") } }
+  var showEventCountdown = true {
+    didSet { defaults.set(showEventCountdown, forKey: "showEventCountdown") }
+  }
   var trackClipboard = false {
     didSet {
       defaults.set(trackClipboard, forKey: "trackClipboard")
@@ -90,6 +97,7 @@ final class Workspace {
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
+    media = MediaController(defaults: defaults)
     background = BackdropPreferences(defaults: defaults)
     notes = defaults.string(forKey: "notes") ?? ""
     script = defaults.string(forKey: "script") ?? ""
@@ -104,6 +112,8 @@ final class Workspace {
     reduceMotion = defaults.bool(forKey: "reduceMotion")
     motionProfile =
       defaults.string(forKey: "motionProfile").flatMap(MotionProfile.init(rawValue:)) ?? .balanced
+    motionFriction =
+      defaults.string(forKey: "motionFriction").flatMap(MotionFriction.init(rawValue:)) ?? .balanced
     let restoresSection = defaults.bool(forKey: "rememberSection")
     if restoresSection,
       let remembered = defaults.string(forKey: "lastSection").flatMap(WorkspaceTab.init(rawValue:)),
@@ -117,6 +127,7 @@ final class Workspace {
     reactiveWave = defaults.bool(forKey: "reactiveWave")
     trackpadFeedback = defaults.object(forKey: "trackpadFeedback") as? Bool ?? true
     showLive = defaults.object(forKey: "showLive") as? Bool ?? true
+    showEventCountdown = defaults.object(forKey: "showEventCountdown") as? Bool ?? true
     trackClipboard = defaults.bool(forKey: "trackClipboard")
     files = Self.load([ShelfItem].self, "files", defaults) ?? []
     tasks = Self.load([TaskItem].self, "tasks", defaults) ?? []
@@ -126,19 +137,23 @@ final class Workspace {
     longBreakMinutes = defaults.object(forKey: "longBreakMinutes") as? Int ?? 15
   }
 
-  func tick() {
-    let now = Date()
-    if timer.deadline != nil
+  var upcomingEventCountdown: UpcomingEventCountdown? {
+    showEventCountdown ? agenda.upcomingCountdown(at: date) : nil
+  }
+
+  func tick(at now: Date = Date()) {
+    let currentDay = Calendar.current.startOfDay(for: now)
+    if day != currentDay {
+      day = currentDay
+      agenda.refresh()
+    }
+    let hasEventCountdown =
+      showEventCountdown
+      && (agenda.upcomingCountdown(at: now) != nil || agenda.upcomingCountdown(at: date) != nil)
+    if timer.deadline != nil || hasEventCountdown
       || expanded && (media.track?.playing == true || now.timeIntervalSince(date) >= 60)
     {
       date = now
-    }
-    if expanded {
-      let currentDay = Calendar.current.startOfDay(for: now)
-      if day != currentDay {
-        day = currentDay
-        agenda.refresh()
-      }
     }
     if timer.deadline != nil, timer.seconds(at: now) == 0 {
       let completed = timer.mode
