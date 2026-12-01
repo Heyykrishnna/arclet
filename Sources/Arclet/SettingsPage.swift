@@ -17,146 +17,52 @@ struct SettingsPage: View {
 
   var body: some View {
     HStack(spacing: 9) {
-      Card(tint: accent) {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 7) {
-
-            backgroundSettings
-            row("Accent") {
-              HStack(spacing: 7) {
-                ForEach(Accent.allCases) { choice in
-                  Button {
-                    guard workspace.accent != choice else { return }
-                    workspace.accent = choice
-                    feedback(.selection)
-                  } label: {
-                    Circle().fill(choice.color).frame(width: 12, height: 12)
-                      .padding(3)
-                      .overlay {
-                        Circle().strokeBorder(choice == workspace.accent ? choice.color : .clear)
-                      }
-                  }
-                  .buttonStyle(.plain)
-                  .accessibilityLabel(choice.rawValue)
-                  .accessibilityAddTraits(choice == workspace.accent ? .isSelected : [])
-                }
-              }
+      Card(padding: 7) {
+        VStack(spacing: 3) {
+          ForEach(SettingsSection.allCases) { item in
+            Button {
+              guard section != item else { return }
+              section = item
+              feedback(.selection)
+            } label: {
+              Label(item.rawValue, systemImage: item.icon)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(section == item ? accent : Ink.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 30)
+                .padding(.horizontal, 8)
+                .contentShape(Rectangle())
             }
-            row("Glass finish") {
-              GlassSegments(
-                title: "Glass finish", choices: Surface.allCases, selection: $workspace.surface
-              ) {
-                $0.rawValue
-              }.frame(width: 170)
-            }
-            row("Panel size") {
-              GlassSegments(
-                title: "Panel size", choices: PanelDensity.allCases, selection: $workspace.density
-              ) {
-                $0.rawValue
-              }.frame(width: 138)
-            }
-            row("Display") {
-              GlassMenu(
-                title: "Display",
-                value: workspace.screenChoices.first { $0.id == workspace.displayID }?.name
-                  ?? "Automatic",
-                width: 138,
-                choices: [
-                  GlassChoice(title: "Automatic", selected: workspace.displayID == 0) {
-                    workspace.displayID = 0
-                  }
-                ]
-                  + workspace.screenChoices.filter { $0.id != 0 }.map { screen in
-                    GlassChoice(
-                      title: screen.name, key: "display-\(screen.id)", icon: "display",
-                      selected: screen.id == workspace.displayID
-                    ) {
-                      workspace.displayID = screen.id
-                    }
-                  }
-              )
-            }
-            if hardware {
-              row("Hardware notch aligned") {
-                Image(systemName: "checkmark.circle").font(.system(size: 12)).foregroundStyle(
-                  accent
-                )
-                .accessibilityHidden(true)
-              }
-            } else {
-              row("Horizontal alignment") {
-                LiquidSlider(
-                  title: "Horizontal alignment", value: $workspace.horizontalOffset,
-                  range: -80...80, step: 1, accent: accent
-                )
-                .frame(width: 106)
-                GlyphButton(
-                  icon: "scope", title: "Reset horizontal alignment", color: accent, size: 21
-                ) {
-                  workspace.horizontalOffset = 0
-                }
-              }
-            }
-            Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, 2)
-            Text("Timer durations").font(.system(size: 12, weight: .semibold))
-            ForEach(TimerMode.allCases) { mode in
-              timerDuration(mode)
-            }
+            .buttonStyle(SurfaceButton(selected: section == item, accent: accent))
+            .accessibilityAddTraits(section == item ? .isSelected : [])
           }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Settings sections")
       }
-      Card {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 7) {
+      .frame(width: 138)
 
-            row("Open with") {
-              GlassMenu(
-                title: "Open with", value: workspace.trigger.rawValue, width: 127,
-                choices: Trigger.allCases.map { trigger in
-                  GlassChoice(title: trigger.rawValue, selected: trigger == workspace.trigger) {
-                    workspace.trigger = trigger
-                  }
-                }
-              )
-            }
-            toggle("Compact activity", value: $workspace.showLive)
-            if #available(macOS 14.2, *) {
-              toggle("Audio-reactive waveform", value: $workspace.reactiveWave)
-                .help("Uses playback levels from your selected player with macOS permission.")
-            }
-            toggle("Reduce motion", value: $workspace.reduceMotion)
-            toggle("Trackpad haptics", value: $workspace.trackpadFeedback)
-            toggle(
-              "Launch at login",
-              value: Binding(
-                get: {
-                  workspace.loginStatus == .enabled || workspace.loginStatus == .requiresApproval
-                },
-                set: workspace.toggleLogin
-              ))
-            Text(
-              workspace.keyboardAvailable
-                ? "Keyboard shortcut   ⇧⌥Space" : "Keyboard shortcut unavailable"
-            )
-            .font(.system(size: 10)).foregroundStyle(Ink.secondary)
-            .accessibilityLabel(
-              workspace.keyboardAvailable
-                ? "Keyboard shortcut Shift Option Space" : "Keyboard shortcut unavailable"
-            )
-            Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, 2)
-            toggle(
-              "Find lyrics automatically",
-              value: Binding(
-                get: { workspace.media.lyricController.automatic },
-                set: workspace.media.lyricController.setAutomatic
-              ))
-            Text("Looks up the playing track’s title, artist, album, and duration on LRCLIB.")
-              .font(.system(size: 10)).foregroundStyle(Ink.secondary)
-              .fixedSize(horizontal: false, vertical: true)
+      Card(tint: accent, padding: 10) {
+        ZStack(alignment: .topLeading) {
+          ScrollView {
+            VStack(alignment: .leading, spacing: 2) { sectionContent }
+              .padding(.horizontal, 4)
           }
+          .scrollIndicators(.automatic)
+          .id(section)
+          .transition(.opacity)
         }
+        .animation(transition, value: section)
       }
+    }
+  }
+
+  @ViewBuilder private var sectionContent: some View {
+    switch section {
+    case .appearance: appearance
+    case .behavior: behavior
+    case .media: media
+    case .focus: focus
     }
   }
 
