@@ -57,6 +57,16 @@ final class Workspace {
   var motionProfile: MotionProfile = .balanced {
     didSet { defaults.set(motionProfile.rawValue, forKey: "motionProfile") }
   }
+  var rememberSection = false {
+    didSet {
+      defaults.set(rememberSection, forKey: "rememberSection")
+      if rememberSection {
+        defaults.set(lastContentSection.rawValue, forKey: "lastSection")
+      } else {
+        defaults.removeObject(forKey: "lastSection")
+      }
+    }
+  }
   var reactiveWave = false {
     didSet { defaults.set(reactiveWave, forKey: "reactiveWave") }
   }
