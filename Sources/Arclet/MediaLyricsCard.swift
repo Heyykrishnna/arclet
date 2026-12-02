@@ -240,3 +240,14 @@ struct SyncedLyricsView: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(SurfaceButton(accent: accent, radius: 8))
+    .accessibilityLabel(line.text)
+    .accessibilityAddTraits(active ? .isSelected : [])
+    .accessibilityHint("Seek to this lyric")
+  }
+
+  private func lyricLabel(_ line: LyricLine, active: Bool, elapsed: Double) -> Text {
+    guard active, !line.segments.isEmpty else {
+      return Text(line.text).foregroundStyle(active ? Ink.text : Ink.secondary)
+    }
+    let current = line.segments.lastIndex {
+      $0.time.map { $0 <= elapsed + Lyrics.timeTolerance } ?? false
