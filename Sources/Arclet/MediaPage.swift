@@ -253,22 +253,6 @@ struct MediaPage: View {
     }
   }
 }
-  @Environment(\.colorSchemeContrast) private var contrast
-  private var increasedContrast: Bool { contrast == .increased }
-  @Environment(\.notchFeedback) private var feedback
-  @ViewState private var hovered: Int?
-  @ViewState private var follow = true
-
-  private var motion: Animation? {
-    reducedMotion || systemReduceMotion ? nil : .spring(NotchMotion.control)
-  }
-
-  private var active: Int? { Lyrics.activeIndex(in: lines, at: elapsed) }
-
-  var body: some View {
-    ScrollViewReader { reader in
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 4) {
           ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
             let current = index == active
             let highlighted = current || hovered == index
