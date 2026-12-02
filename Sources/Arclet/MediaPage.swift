@@ -86,7 +86,8 @@ struct MediaPage: View {
           PlayerArt(
             artwork: media.artwork ?? media.favicon,
             badge: media.artwork != nil ? media.favicon : nil,
-            tint: media.albumTheme?.primary.color ?? accent, size: 73)
+            tint: media.albumTheme?.primary.color ?? accent,
+            size: workspace.density == .standard ? 52 : 66)
         }
         .buttonStyle(.plain)
         .help("Focus \(track.player.rawValue)")
