@@ -253,14 +253,6 @@ struct MediaPage: View {
     }
   }
 }
-
-private struct SyncedLyricsPanel: View {
-  let lines: [LyricLine]
-  let elapsed: Double
-  let accent: Color
-  let reducedMotion: Bool
-  let seek: (Double) -> Void
-  @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @Environment(\.colorSchemeContrast) private var contrast
   private var increasedContrast: Bool { contrast == .increased }
   @Environment(\.notchFeedback) private var feedback
