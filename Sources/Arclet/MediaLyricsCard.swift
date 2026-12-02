@@ -97,3 +97,14 @@ struct MediaLyricsCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
     }
+  }
+
+  @ViewBuilder private var status: some View {
+    switch lyrics.state {
+    case .synced(_, let source):
+      if media.track?.playbackRate == nil {
+        caption("Playback timing unavailable · \(source.rawValue)", icon: "clock")
+      } else if scrub != nil {
+        caption("Seek preview · \(source.rawValue)", icon: "waveform")
+      } else {
+        caption(
