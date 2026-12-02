@@ -127,11 +127,12 @@ struct BrowserJSMetadata: Equatable, Sendable {
   let duration: Double
   let artworkURL: URL?
   let faviconURL: URL?
+  let playbackRate: Double?
 
   static func parse(_ raw: String) -> BrowserJSMetadata? {
     guard !raw.isEmpty else { return nil }
     let fields = raw.components(separatedBy: "\u{1f}")
-    guard fields.count == 8 else { return nil }
+    guard fields.count == 8 || fields.count == 9 else { return nil }
     let title = fields[0].trimmingCharacters(in: .whitespacesAndNewlines)
     guard !title.isEmpty else { return nil }
     let position = Double(fields[4].replacingOccurrences(of: ",", with: ".")) ?? 0
