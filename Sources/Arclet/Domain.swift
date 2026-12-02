@@ -352,7 +352,7 @@ enum Lyrics {
     let offsetPattern = /(?i)\[offset:\s*([+-]?\d+)\s*\]/
     let offset =
       source.firstMatch(of: offsetPattern)
-      .flatMap { Double($0.1) }.map { $0 / 1_000 } ?? 0
+      .flatMap { Double($0.1) }.flatMap { $0.isFinite ? $0 / 1_000 : nil } ?? 0
     var lines: [LyricLine] = []
 
     for row in source.split(whereSeparator: \.isNewline) {
