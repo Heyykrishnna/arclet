@@ -185,3 +185,14 @@ struct SyncedLyricsView: View {
           } else {
             Rectangle()
           }
+        }
+        .onChange(of: active) {
+          if follow { center(on: active ?? 0) }
+        }
+        .onChange(of: follow) {
+          if follow { center(on: active ?? 0) }
+        }
+      }
+    }
+  }
+
