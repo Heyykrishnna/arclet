@@ -10,10 +10,19 @@ struct MediaPage: View {
 
   var body: some View {
     HStack(spacing: 9) {
-      Card(tint: accent, padding: 11, albumTheme: media.albumTheme) {
-        VStack(alignment: .leading, spacing: 7) {
-          HStack {
-            Spacer()
+      Card(tint: accent, padding: 10, albumTheme: media.albumTheme) {
+        VStack(alignment: .leading, spacing: 5) {
+          HStack(spacing: 6) {
+            if let message = media.message {
+              Label(message, systemImage: "exclamationmark.circle")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(Ink.secondary)
+                .lineLimit(1)
+                .help(message)
+            } else {
+              Text("Playback").font(.system(size: 12, weight: .semibold))
+            }
+            Spacer(minLength: 3)
             playerMenu
           }
           if let track = media.track { playing(track) } else { connect }
