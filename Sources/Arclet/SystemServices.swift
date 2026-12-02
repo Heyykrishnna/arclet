@@ -134,6 +134,8 @@ struct AgendaEvent: Identifiable, Equatable {
 struct UpcomingEventCountdown: Equatable {
   let event: AgendaEvent
   let secondsRemaining: Int
+
+  var compactLabel: String { "\(secondsRemaining)s" }
 }
 
 @MainActor
