@@ -7,6 +7,11 @@ import SwiftUI
 @MainActor
 @Observable
 final class PanelLayout {
+  static let headerHeight: CGFloat = 26
+  static let footerHeight: CGFloat = 37
+  static let sectionSpacing: CGFloat = 8
+  static let bottomInset: CGFloat = 12
+
   var width: CGFloat = PanelDensity.standard.width
   var height: CGFloat = PanelDensity.standard.height
   var compactWidth: CGFloat = 150
@@ -14,6 +19,8 @@ final class PanelLayout {
   var compactHeight: CGFloat = 30
   var contentInset: CGFloat = 29
   var hardware = false
+
+  var contentHeight: CGFloat {
 
   func update(_ geometry: NotchGeometry, density: PanelDensity) {
     let width = min(density.width, geometry.screen.width - 12)
