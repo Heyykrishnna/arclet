@@ -207,3 +207,14 @@ struct SyncedLyricsView: View {
       }
     } else {
       view
+    }
+  }
+
+  private func lyricRow(_ index: Int, active: Bool, elapsed: Double) -> some View {
+    let line = lines[index]
+    return Button {
+      follow = true
+      seek(line.time)
+      center(on: index)
+      feedback(.selection)
+    } label: {
