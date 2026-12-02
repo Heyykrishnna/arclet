@@ -74,6 +74,7 @@ struct Track: Equatable, Sendable {
   var siteName: String? = nil
   var tabWindowIndex: Int? = nil
   var tabIndex: Int? = nil
+  var playbackRate: Double? = 1
 
   var signature: String {
     var parts = [player.id, artist, title, album]
