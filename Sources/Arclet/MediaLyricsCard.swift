@@ -130,3 +130,14 @@ struct SyncedLyricsView: View {
   let scrub: Double?
   let accent: Color
   @Binding var follow: Bool
+  let seek: (Double) -> Void
+  @ViewState private var scrollIndex: Int?
+  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
+  @Environment(\.notchFeedback) private var feedback
+
+  init(
+    lines: [LyricLine], track: Track, scrub: Double?, accent: Color, follow: Binding<Bool>,
+    seek: @escaping (Double) -> Void
+  ) {
