@@ -253,19 +253,3 @@ struct MediaPage: View {
     }
   }
 }
-          color: follow ? accent : Ink.secondary, size: 23
-        ) {
-          follow.toggle()
-          if follow {
-            withAnimation(motion) { reader.scrollTo(active ?? 0, anchor: .center) }
-          }
-        }
-        .background(Ink.popover, in: Circle())
-      }
-      .simultaneousGesture(
-        DragGesture(minimumDistance: 8).onChanged { movement in
-          if abs(movement.translation.height) > abs(movement.translation.width) { follow = false }
-        })
-    }
-  }
-}
