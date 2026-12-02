@@ -355,24 +355,70 @@ enum Lyrics {
       .flatMap { Double($0.1) }.flatMap { $0.isFinite ? $0 / 1_000 : nil } ?? 0
     var lines: [LyricLine] = []
 
-    for row in source.split(whereSeparator: \.isNewline) {
-      let matches = row.matches(of: pattern)
-      guard let last = matches.last else { continue }
-      let content = row[last.range.upperBound...].trimmingCharacters(in: .whitespaces)
-      guard !content.isEmpty else { continue }
-      for match in matches {
-        guard let minutes = Double(match.1), let seconds = Double(match.2), seconds < 60 else {
-          continue
+    let body = source.drop(while: { $0 == "\u{feff}" })
+    for row in body.split(whereSeparator: \.isNewline) {
+      var content = row.drop(while: \.isWhitespace)
+      var timestamps: [Double] = []
+      while let match = content.prefixMatch(of: pattern) {
+        if let time = timestamp(match.1, match.2, match.3) { timestamps.append(time) }
+        content = content[match.range.upperBound...].drop(while: \.isWhitespace)
+      }
+      guard let first = timestamps.first else { continue }
+      let segments = wordSegments(in: content)
+      let text = (segments.isEmpty ? String(content) : segments.map(\.text).joined())
+        .trimmingCharacters(in: .whitespaces)
+      guard !text.isEmpty else { continue }
+      for time in timestamps {
+        let words = segments.map { segment in
+          LyricSegment(
+            time: segment.time.map { max(0, $0 + (time - first) + offset) }, text: segment.text)
         }
-        let fraction = match.3.flatMap { Double("0.\($0)") } ?? 0
-        let time = max(0, minutes * 60 + seconds + fraction + offset)
-        lines.append(LyricLine(id: lines.count, time: time, text: content))
+        lines.append(
+          LyricLine(
+            id: lines.count, time: max(0, time + offset), text: text,
+            segments: words))
       }
     }
 
-    return lines.sorted {
-      $0.time == $1.time ? $0.id < $1.id : $0.time < $1.time
+    let ordered = lines.sorted { $0.time == $1.time ? $0.id < $1.id : $0.time < $1.time }
+    var grouped: [LyricLine] = []
+    for line in ordered {
+      if let previous = grouped.last, previous.time == line.time {
+        if previous.text != line.text {
+          grouped[grouped.count - 1] = LyricLine(
+            id: previous.id, time: previous.time, text: previous.text + "\n" + line.text)
+        }
+      } else {
+        grouped.append(line)
+      }
     }
+    return grouped
+  }
+
+  private static func wordSegments(in content: Substring) -> [LyricSegment] {
+    let tags = content.matches(of: /<(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?>/)
+      .filter { timestamp($0.1, $0.2, $0.3) != nil }
+    guard let first = tags.first else { return [] }
+    var segments: [LyricSegment] = []
+    if first.range.lowerBound > content.startIndex {
+      segments.append(LyricSegment(time: nil, text: String(content[..<first.range.lowerBound])))
+    }
+    for (index, tag) in tags.enumerated() {
+      let end = index + 1 < tags.count ? tags[index + 1].range.lowerBound : content.endIndex
+      let text = String(content[tag.range.upperBound..<end])
+      guard !text.isEmpty else { continue }
+      segments.append(LyricSegment(time: timestamp(tag.1, tag.2, tag.3), text: text))
+    }
+    return segments
+  }
+
+  private static func timestamp(_ minutes: Substring, _ seconds: Substring, _ part: Substring?)
+    -> Double?
+  {
+    guard let minutes = Double(minutes), let seconds = Double(seconds), seconds < 60 else {
+      return nil
+    }
+    return minutes * 60 + seconds + (part.flatMap { Double("0.\($0)") } ?? 0)
   }
 }
 
