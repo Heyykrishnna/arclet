@@ -152,3 +152,14 @@ struct SyncedLyricsView: View {
   }
 
   private var motion: Animation? {
+    reducedMotion || systemReducedMotion || scrub != nil ? nil : .easeOut(duration: 0.23)
+  }
+
+  var body: some View {
+    TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !track.playing || scrub != nil)) {
+      context in
+      let elapsed = scrub ?? track.elapsed(at: context.date)
+      let active = Lyrics.activeIndex(in: lines, at: elapsed)
+      GeometryReader { viewport in
+        pauseOnScroll(
+          ScrollView {
