@@ -253,14 +253,6 @@ struct MediaPage: View {
     }
   }
 }
-          stops: [
-            .init(color: .clear, location: 0), .init(color: .black, location: 0.14),
-            .init(color: .black, location: 0.86), .init(color: .clear, location: 1),
-          ],
-          startPoint: .top, endPoint: .bottom
-        )
-      }
-      .onAppear { reader.scrollTo(active ?? 0, anchor: .center) }
       .onChange(of: active) {
         guard follow else { return }
         withAnimation(motion) { reader.scrollTo(active ?? 0, anchor: .center) }
