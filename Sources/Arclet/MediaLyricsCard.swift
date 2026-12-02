@@ -218,3 +218,14 @@ struct SyncedLyricsView: View {
       center(on: index)
       feedback(.selection)
     } label: {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Image(systemName: "waveform")
+          .font(.system(size: 10, weight: .semibold))
+          .foregroundStyle(accent)
+          .frame(width: 14)
+          .opacity(active ? 1 : 0)
+          .accessibilityHidden(true)
+        lyricLabel(line, active: active, elapsed: elapsed)
+          .font(.system(size: 15, weight: .semibold))
+          .lineSpacing(3)
+          .fixedSize(horizontal: false, vertical: true)
