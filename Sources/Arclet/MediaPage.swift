@@ -242,82 +242,15 @@ struct MediaPage: View {
             .font(.system(size: 9, design: .monospaced)).foregroundStyle(Ink.secondary)
             .frame(minWidth: 28, alignment: .trailing)
         }
+      } else {
+        Text(
+          workspace.audio.devices.isEmpty
+            ? "No audio output detected." : "Volume is controlled by the output device."
+        )
+        .font(.system(size: 10)).foregroundStyle(Ink.secondary)
+        .lineLimit(1).frame(height: 23)
       }
     }
-  }
-
-  private var lyricPanel: some View {
-    VStack(alignment: .leading, spacing: 7) {
-      HStack {
-        Spacer()
-        GlyphButton(icon: "arrow.clockwise", title: "Find lyrics now", size: 22) { lyrics.retry() }
-          .disabled(media.track == nil || lyrics.state == .loading)
-        if lyrics.importing {
-          ProgressView().controlSize(.small).accessibilityLabel("Importing lyrics")
-        }
-        GlyphButton(icon: "square.and.arrow.down", title: "Import LRC lyrics", size: 22) {
-          lyrics.chooseFile()
-        }.disabled(media.track == nil || lyrics.importing)
-      }
-      lyricContent.frame(maxWidth: .infinity, maxHeight: .infinity)
-      if let message = lyrics.importError {
-        Text(message).font(.system(size: 10)).foregroundStyle(Ink.secondary).lineLimit(2)
-      }
-    }
-  }
-
-  @ViewBuilder private var lyricContent: some View {
-    switch lyrics.state {
-    case .idle:
-      EmptyPane(
-        icon: "music.note.list", title: "Waiting for playback",
-        detail: "Play a track in a connected player.")
-    case .loading:
-      VStack(spacing: 8) {
-        ProgressView().controlSize(.small)
-        Text("Finding lyrics…").font(.system(size: 11)).foregroundStyle(Ink.secondary)
-      }.frame(maxWidth: .infinity, maxHeight: .infinity)
-    case .synced(let lines, let source):
-      VStack(alignment: .leading, spacing: 5) {
-        SyncedLyricsPanel(
-          lines: lines, elapsed: media.track?.elapsed(at: workspace.date) ?? 0,
-          accent: accent, reducedMotion: workspace.reduceMotion
-        ) { media.action(.seek($0)) }
-        sourceLine(source, timing: "Synced")
-      }
-    case .plain(let text, let source):
-      VStack(alignment: .leading, spacing: 5) {
-        ScrollView {
-          Text(text).font(.system(size: 13, weight: .medium)).lineSpacing(6)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 4)
-        }
-        sourceLine(source, timing: "Text")
-      }
-    case .instrumental:
-      EmptyPane(icon: "waveform", title: "Instrumental track", detail: "")
-    case .unavailable:
-      EmptyPane(
-        icon: "quote.bubble", title: lyrics.automatic ? "No matching lyrics" : "Auto-lookup is off",
-        detail: lyrics.automatic
-          ? "Try another track or import an LRC file."
-          : "Use Find lyrics now or import an LRC file."
-      )
-    case .offline:
-      EmptyPane(
-        icon: "wifi.slash", title: "Lyrics lookup unavailable",
-        detail: "Try again or import an LRC file for this track.")
-    }
-  }
-
-  private func sourceLine(_ source: LyricsSource, timing: String) -> some View {
-    HStack(spacing: 5) {
-      Image(systemName: timing == "Synced" ? "dot.radiowaves.left.and.right" : "text.alignleft")
-      Text("\(timing) · \(source.rawValue)")
-    }
-    .font(.system(size: 9, weight: .medium)).foregroundStyle(Ink.secondary)
-    .accessibilityElement(children: .combine)
   }
 }
 
