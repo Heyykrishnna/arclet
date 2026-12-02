@@ -119,3 +119,14 @@ struct MediaLyricsCard: View {
   }
 
   private func caption(_ title: String, icon: String) -> some View {
+    Label(title, systemImage: icon)
+      .font(.system(size: 10, weight: .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
+  }
+}
+
+struct SyncedLyricsView: View {
+  let lines: [LyricLine]
+  let track: Track
+  let scrub: Double?
+  let accent: Color
+  @Binding var follow: Bool
