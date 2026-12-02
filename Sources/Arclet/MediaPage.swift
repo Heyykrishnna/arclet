@@ -119,7 +119,7 @@ struct MediaPage: View {
         Spacer(minLength: 2)
         VStack(alignment: .trailing, spacing: 3) {
           PlaybackButtons(media: media, tint: accent)
-          if track.duration > 0 {
+          if track.duration > 0 && track.playbackRate != nil {
             HStack(spacing: 3) {
               GlyphButton(icon: "gobackward.10", title: "Back 10 seconds", size: 22) {
                 media.action(.seek(max(0, track.elapsed(at: workspace.date) - 10)))
