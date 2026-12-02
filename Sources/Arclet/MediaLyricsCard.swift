@@ -163,3 +163,14 @@ struct SyncedLyricsView: View {
       GeometryReader { viewport in
         pauseOnScroll(
           ScrollView {
+            LazyVStack(spacing: 3) {
+              ForEach(lines.indices, id: \.self) { index in
+                lyricRow(index, active: index == active, elapsed: elapsed)
+              }
+            }
+            .scrollTargetLayout()
+            .padding(.horizontal, 2)
+            .padding(.vertical, viewport.size.height / 2)
+          }
+          .scrollPosition(id: $scrollIndex, anchor: .center)
+        )
