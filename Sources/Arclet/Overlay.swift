@@ -227,14 +227,17 @@ final class OverlayController {
       }
       updateWave()
       sendFeedback(.open)
-    } else if workspace.dragProgress != nil {
-      withAnimation(openMotion) {
-        workspace.dragProgress = nil
+    } else {
+      hover.resetExit()
+      if workspace.dragProgress != nil {
+        withAnimation(openMotion) {
+          workspace.dragProgress = nil
+        }
       }
     }
+    let focus = source != .passive
     if focus || !panel.isVisible { panel.orderFrontRegardless() }
     if focus { panel.makeKey() }
-    hover.resetExit()
   }
 
   func close(hoverInitiated: Bool = false) {
@@ -289,7 +292,7 @@ final class OverlayController {
 
   private func endPullOpen(commit: Bool) {
     if commit {
-      open(pinned: true, focus: true)
+      open(.pointer)
       return
     }
     let transition = UUID()
@@ -364,7 +367,7 @@ final class OverlayController {
 
   private func revealFileTargets() {
     if workspace.tab != .shelf { workspace.select(.shelf, animated: false) }
-    if !workspace.expanded { open(pinned: false) }
+    if !workspace.expanded { open(.passive) }
   }
 
   private func pointerMoved(isDragging: Bool = false) {
@@ -386,12 +389,13 @@ final class OverlayController {
           hoverEnabled: workspace.trigger == .hover
         )
       {
-        open(pinned: false)
+        open(.passive)
       }
     } else if hover.shouldClose(
-      insidePanel: panel.frame.insetBy(dx: -20, dy: -24).contains(cursor),
+      insidePanel: panel.frame.insetBy(dx: -8, dy: -10).contains(cursor),
       heldOpen: workspace.pinned || workspace.popoverOpen || FileDialog.isPresented
-        || workspace.background.importing || workspace.dragProgress != nil || panel.isKeyWindow,
+        || workspace.background.importing || workspace.dragProgress != nil
+        || NSEvent.pressedMouseButtons != 0,
       at: ProcessInfo.processInfo.systemUptime
     ) {
       close(hoverInitiated: true)
