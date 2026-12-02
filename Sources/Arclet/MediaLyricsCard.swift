@@ -64,3 +64,14 @@ struct MediaLyricsCard: View {
     case .synced(let lines, _):
       if let track = media.track, track.playbackRate != nil {
         SyncedLyricsView(
+          lines: lines, track: track, scrub: scrub, accent: accent,
+          follow: $follow
+        ) { media.action(.seek($0)) }
+        .id(track.signature)
+      } else {
+        lyricText(lines.map(\.text).joined(separator: "\n"))
+      }
+    case .plain(let text, _):
+      lyricText(text)
+    case .instrumental:
+      EmptyPane(icon: "waveform", title: "Instrumental track", detail: "")
