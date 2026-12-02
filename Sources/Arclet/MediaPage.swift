@@ -7,7 +7,6 @@ struct MediaPage: View {
   @ViewState private var seeking = false
 
   private var media: MediaController { workspace.media }
-  private var lyrics: LyricsController { media.lyricController }
 
   var body: some View {
     HStack(spacing: 9) {
