@@ -253,14 +253,6 @@ struct MediaPage: View {
     }
   }
 }
-      .onChange(of: active) {
-        guard follow else { return }
-        withAnimation(motion) { reader.scrollTo(active ?? 0, anchor: .center) }
-      }
-      .overlay(alignment: .bottomTrailing) {
-        GlyphButton(
-          icon: follow ? "location.fill" : "location",
-          title: follow ? "Pause lyrics following" : "Follow playback",
           color: follow ? accent : Ink.secondary, size: 23
         ) {
           follow.toggle()
