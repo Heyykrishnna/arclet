@@ -191,7 +191,6 @@ struct MediaPage: View {
           ActionButton(title: "Chrome", icon: "globe") { media.connect(.chrome) }
         }
       }.liquidGroup()
-      Spacer(minLength: 0)
     }.frame(maxWidth: .infinity, alignment: .leading)
   }
 
