@@ -195,7 +195,7 @@ struct MediaPage: View {
   }
 
   private var outputs: some View {
-    VStack(alignment: .leading, spacing: 5) {
+    VStack(alignment: .leading, spacing: 2) {
       HStack(spacing: 5) {
         Text("Audio output").font(.system(size: 11)).foregroundStyle(Ink.secondary)
         Spacer(minLength: 0)
@@ -216,6 +216,7 @@ struct MediaPage: View {
           )
         }
       }
+      .frame(height: 25)
       .help(workspace.audio.message ?? "Select your Mac’s current sound output.")
       if workspace.audio.volumeControlSupported {
         HStack(spacing: 5) {
