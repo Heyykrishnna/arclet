@@ -469,6 +469,8 @@ private actor MusicScripts {
   private static let mediaElementJS = """
     const media = [...document.querySelectorAll('video, audio')];
     const a = media.find(e => !e.paused && !e.ended)
+      || media.find(e => Number.isFinite(e.duration) && e.duration > 0) || media[0];
+    """
   private static let inspectJS =
     "(() => { const m = [...document.querySelectorAll('video, audio')]; const a = m.find(e => !e.paused && !e.ended) || m.find(e => Number.isFinite(e.duration) && e.duration > 0) || m[0]; const ms = navigator.mediaSession && navigator.mediaSession.metadata; const title = (ms && ms.title) || document.title || ''; const artist = (ms && ms.artist) || ''; const album = (ms && ms.album) || ''; const art = (ms && ms.artwork && ms.artwork.length) ? ms.artwork[ms.artwork.length - 1].src : ''; const playing = a ? (!a.paused && !a.ended) : (navigator.mediaSession && navigator.mediaSession.playbackState === 'playing'); const pos = a && Number.isFinite(a.currentTime) ? a.currentTime : 0; const dur = a && Number.isFinite(a.duration) ? a.duration : 0; const iconEl = document.querySelector('link[rel~=\"icon\"], link[rel=\"shortcut icon\"], link[rel=\"apple-touch-icon\"]'); const icon = iconEl && iconEl.href ? iconEl.href : ''; const sep = String.fromCharCode(31); return [title, artist, album, playing ? '1' : '0', pos, dur, art, icon].join(sep); })()"
 
