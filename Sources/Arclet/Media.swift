@@ -89,11 +89,12 @@ struct Track: Equatable, Sendable {
       position: duration > 0 ? min(duration, seconds) : seconds,
       duration: duration, artworkReference: artworkReference, sampledAt: date,
       sourceURL: sourceURL, faviconURL: faviconURL, siteName: siteName,
-      tabWindowIndex: tabWindowIndex, tabIndex: tabIndex)
+      tabWindowIndex: tabWindowIndex, tabIndex: tabIndex, playbackRate: playbackRate)
   }
 
   func elapsed(at date: Date) -> Double {
-    let elapsed = position + (playing ? max(0, date.timeIntervalSince(sampledAt)) : 0)
+    let delta = playing ? max(0, date.timeIntervalSince(sampledAt)) : 0
+    let elapsed = position + delta * (playbackRate ?? 0)
     return duration > 0 ? min(duration, elapsed) : elapsed
   }
 }
