@@ -253,14 +253,6 @@ struct MediaPage: View {
     }
   }
 }
-            } label: {
-              Text(line.text)
-                .font(.system(size: current ? 19 : 14, weight: current ? .bold : .medium))
-                .foregroundStyle(highlighted ? Ink.text : Ink.secondary)
-                .opacity(highlighted || increasedContrast ? 1 : distance <= 2 ? 0.88 : 0.70)
-                .blur(
-                  radius: highlighted || increasedContrast || motion == nil
-                    ? 0 : distance <= 2 ? 0.2 : 0.7
                 )
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
