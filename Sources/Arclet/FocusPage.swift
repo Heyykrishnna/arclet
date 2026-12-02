@@ -67,7 +67,7 @@ struct FocusPage: View {
   private var countdownBody: some View {
     VStack(spacing: 6) {
       let seconds = scrub?.seconds ?? workspace.timer.seconds(at: workspace.date)
-      VStack(spacing: 7) {
+      VStack(spacing: 5) {
         DotClock(time: Workspace.clockText(seconds), color: timerInk)
           .frame(width: 192, height: 43)
         HStack(spacing: 7) {
