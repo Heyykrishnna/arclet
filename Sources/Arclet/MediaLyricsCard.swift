@@ -86,3 +86,14 @@ struct MediaLyricsCard: View {
         icon: "wifi.slash", title: "Lyrics lookup unavailable",
         detail: "Try again or import an LRC file for this track.")
     }
+  }
+
+  private func lyricText(_ text: String) -> some View {
+    ScrollView {
+      Text(text)
+        .font(.system(size: 14, weight: .medium))
+        .lineSpacing(5)
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(8)
+    }
