@@ -685,8 +685,10 @@ struct NotchHover {
     self.waitingForPointer = waitingForPointer
     resetExit()
   }
+
   mutating func closed(manually: Bool) {
     inhibited = manually
+    waitingForPointer = false
     resetExit()
   }
 
