@@ -715,11 +715,11 @@ private actor MusicScripts {
     switch action {
     case .toggle:
       js =
-        "(() => { const m = [...document.querySelectorAll('video, audio')]; const a = m.find(e => !e.paused) || m[0]; if (!a) return 'none'; if (a.paused) { a.play(); } else { a.pause(); } return 'ok'; })()"
+        "(() => { \(Self.mediaElementJS) if (!a) return 'none'; if (a.paused) { a.play(); } else { a.pause(); } return 'ok'; })()"
     case .seek(let seconds):
       let target = max(0, seconds.isFinite ? seconds : 0)
       js =
-        "(() => { const m = [...document.querySelectorAll('video, audio')]; const a = m.find(e => !e.paused) || m[0]; if (!a) return 'none'; a.currentTime = \(target); return 'ok'; })()"
+        "(() => { \(Self.mediaElementJS) if (!a) return 'none'; a.currentTime = \(target); return 'ok'; })()"
     case .next:
       js =
         "(() => { const btn = document.querySelector('.ytp-next-button, [aria-label*=\"Next\" i], button[data-testid=\"control-button-skip-forward\"]'); if (btn) { btn.click(); return 'ok'; } const a = document.querySelector('video, audio'); if (a && Number.isFinite(a.duration)) { a.currentTime = Math.min(a.duration, a.currentTime + 15); return 'ok'; } return 'none'; })()"
