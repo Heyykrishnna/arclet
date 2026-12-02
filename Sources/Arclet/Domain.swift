@@ -46,6 +46,7 @@ enum PanelDensity: String, CaseIterable, Identifiable {
   case spacious = "Spacious"
 
   var id: Self { self }
+  var label: String { self == .standard ? "Compact" : rawValue }
   var width: CGFloat { self == .standard ? 740 : 852 }
   var height: CGFloat { self == .standard ? 310 : 345 }
 }
