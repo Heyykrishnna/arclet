@@ -253,22 +253,6 @@ struct MediaPage: View {
     }
   }
 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(SurfaceButton(accent: accent))
-            .onHover { inside in
-              if inside { hovered = index } else if hovered == index { hovered = nil }
-            }
-            .accessibilityAddTraits(current ? .isSelected : [])
-            .accessibilityHint("Seek to this line")
-            .id(index)
-          }
-        }
-        .padding(.vertical, 25)
-      }
-      .scrollIndicators(.hidden)
-      .mask {
-        LinearGradient(
           stops: [
             .init(color: .clear, location: 0), .init(color: .black, location: 0.14),
             .init(color: .black, location: 0.86), .init(color: .clear, location: 1),
