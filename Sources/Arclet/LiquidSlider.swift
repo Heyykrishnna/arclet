@@ -93,7 +93,7 @@ struct LiquidSlider: View {
           }
       )
     }
-    .frame(height: 28)
+    .frame(height: height)
 
     .onHover { hovering = $0 }
     .focusable()
