@@ -99,12 +99,12 @@ struct FocusPage: View {
                   .padding(.horizontal, 8).padding(.vertical, 3)
                   .background(timerInk.opacity(current ? 0.16 : 0.06), in: Capsule())
               }
+              .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
           }
         }
       }
-      Spacer(minLength: 0)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
       HStack(spacing: 7) {
         let running = workspace.timer.deadline != nil
         ActionButton(
