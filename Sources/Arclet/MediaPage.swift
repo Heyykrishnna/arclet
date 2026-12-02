@@ -25,10 +25,11 @@ struct MediaPage: View {
             Spacer(minLength: 3)
             playerMenu
           }
-          if let track = media.track { playing(track) } else { connect }
-          if let message = media.message {
-            Text(message).font(.system(size: 10)).foregroundStyle(Ink.secondary).lineLimit(2)
+          .frame(height: 25)
+          Group {
+            if let track = media.track { playing(track) } else { connect }
           }
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
           Rectangle().fill(Ink.line).frame(height: 1)
           outputs
         }
