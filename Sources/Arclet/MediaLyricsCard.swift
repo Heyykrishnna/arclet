@@ -229,3 +229,14 @@ struct SyncedLyricsView: View {
           .font(.system(size: 15, weight: .semibold))
           .lineSpacing(3)
           .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .padding(.horizontal, 7)
+      .padding(.vertical, 8)
+      .frame(minHeight: 35)
+      .background(
+        active ? accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 8)
+      )
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(SurfaceButton(accent: accent, radius: 8))
