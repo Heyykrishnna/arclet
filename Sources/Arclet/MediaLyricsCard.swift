@@ -75,3 +75,14 @@ struct MediaLyricsCard: View {
       lyricText(text)
     case .instrumental:
       EmptyPane(icon: "waveform", title: "Instrumental track", detail: "")
+    case .unavailable:
+      EmptyPane(
+        icon: "quote.bubble", title: lyrics.automatic ? "No matching lyrics" : "Auto-lookup is off",
+        detail: lyrics.automatic
+          ? "Try another track or import an LRC file."
+          : "Use Find lyrics now or import an LRC file.")
+    case .offline:
+      EmptyPane(
+        icon: "wifi.slash", title: "Lyrics lookup unavailable",
+        detail: "Try again or import an LRC file for this track.")
+    }
