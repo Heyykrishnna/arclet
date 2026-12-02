@@ -174,3 +174,14 @@ struct SyncedLyricsView: View {
           }
           .scrollPosition(id: $scrollIndex, anchor: .center)
         )
+        .scrollIndicators(follow ? .hidden : .visible)
+        .mask {
+          if follow && contrast != .increased {
+            LinearGradient(
+              stops: [
+                .init(color: .clear, location: 0), .init(color: .black, location: 0.09),
+                .init(color: .black, location: 0.91), .init(color: .clear, location: 1),
+              ], startPoint: .top, endPoint: .bottom)
+          } else {
+            Rectangle()
+          }
