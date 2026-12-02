@@ -326,6 +326,8 @@ struct LyricLine: Identifiable, Equatable, Sendable {
 }
 
 struct LyricSegment: Equatable, Sendable {
+  let time: Double?
+  let text: String
 }
 
 enum Lyrics {
