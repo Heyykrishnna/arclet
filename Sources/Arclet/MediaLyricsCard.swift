@@ -251,3 +251,19 @@ struct SyncedLyricsView: View {
     }
     let current = line.segments.lastIndex {
       $0.time.map { $0 <= elapsed + Lyrics.timeTolerance } ?? false
+    }
+    var text = AttributedString()
+    for (index, segment) in line.segments.enumerated() {
+      var part = AttributedString(segment.text)
+      if index == current {
+        part.foregroundColor = accent
+        part.swiftUI.underlineStyle = .single
+      } else {
+        part.foregroundColor =
+          index < (current ?? 0) || segment.time == nil ? Ink.text : Ink.secondary
+      }
+      text += part
+    }
+    return Text(text)
+  }
+}
