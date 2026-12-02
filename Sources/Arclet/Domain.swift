@@ -325,6 +325,8 @@ struct LyricLine: Identifiable, Equatable, Sendable {
   var segments: [LyricSegment] = []
 }
 
+}
+
 enum Lyrics {
   static func activeIndex(in lines: [LyricLine], at time: Double) -> Int? {
     lines.lastIndex { $0.time <= time }
