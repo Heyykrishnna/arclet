@@ -236,7 +236,7 @@ struct MediaPage: View {
               set: { workspace.audio.setVolume($0) }),
             range: 0...1, step: 0.02,
             valueLabel: "\(Int((workspace.audio.muted ? 0 : workspace.audio.volume) * 100))%",
-            accent: accent
+            accent: accent, height: 23
           )
           Text("\(Int((workspace.audio.muted ? 0 : workspace.audio.volume) * 100))%")
             .font(.system(size: 9, design: .monospaced)).foregroundStyle(Ink.secondary)
