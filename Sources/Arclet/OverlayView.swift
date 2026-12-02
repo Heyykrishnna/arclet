@@ -78,7 +78,7 @@ struct OverlayView: View {
           } else if workspace.showLive, let upcoming = workspace.upcomingEventCountdown {
             HStack(spacing: 2) {
               Image(systemName: "calendar").font(.system(size: 7.5, weight: .bold))
-              Text(Workspace.clockText(upcoming.secondsRemaining)).monospacedDigit()
+              Text(upcoming.compactLabel).monospacedDigit()
             }
             .minimumScaleFactor(0.68)
             .foregroundStyle(
