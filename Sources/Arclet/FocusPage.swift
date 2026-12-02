@@ -87,12 +87,12 @@ struct FocusPage: View {
             ForEach([15, 25, 45], id: \.self) { preset in
               let current = workspace.minutes(for: .focus) == preset
               Button {
-            let current = workspace.minutes(for: .focus) == preset
-            Button {
-              workspace.setMinutes(preset, mode: .focus)
-              workspace.setTimerMode(.focus)
-              feedback(.selection)
-            } label: {
+                workspace.setMinutes(preset, mode: .focus)
+                workspace.setTimerMode(.focus)
+                feedback(.selection)
+              } label: {
+                Text("\(preset)m")
+                  .font(
               Text("\(preset)m")
                 .font(.system(size: 10, weight: current ? .semibold : .medium, design: .monospaced))
                 .foregroundStyle(current ? timerInk : timerInk.opacity(0.68))
