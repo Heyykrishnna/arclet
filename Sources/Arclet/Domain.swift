@@ -663,6 +663,7 @@ enum NotchDragPhysics {
 struct NotchHover {
   private var outsideSince: TimeInterval?
   private var inhibited = false
+  private var waitingForPointer = false
 
   mutating func shouldOpen(insideChip: Bool, insideRearmArea: Bool, hoverEnabled: Bool) -> Bool {
     if !insideRearmArea { inhibited = false }
@@ -670,7 +671,8 @@ struct NotchHover {
   }
 
   mutating func shouldClose(insidePanel: Bool, heldOpen: Bool, at time: TimeInterval) -> Bool {
-    guard !insidePanel, !heldOpen else {
+    if insidePanel { waitingForPointer = false }
+    guard !insidePanel, !heldOpen, !waitingForPointer else {
       resetExit()
       return false
     }
