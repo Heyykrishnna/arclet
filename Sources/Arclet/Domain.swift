@@ -331,6 +331,8 @@ struct LyricSegment: Equatable, Sendable {
 }
 
 enum Lyrics {
+  static let timeTolerance = 0.000_001
+
   static func activeIndex(in lines: [LyricLine], at time: Double) -> Int? {
     lines.lastIndex { $0.time <= time }
   }
