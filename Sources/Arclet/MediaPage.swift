@@ -253,14 +253,6 @@ struct MediaPage: View {
     }
   }
 }
-                )
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 5)
-                .background(
-                  accent.opacity(current ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 7)
-                )
                 .contentShape(Rectangle())
             }
             .buttonStyle(SurfaceButton(accent: accent))
