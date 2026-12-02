@@ -30,6 +30,7 @@ struct LiquidSlider: View {
   var increment: Double?
   var valueLabel: String?
   var accent = Ink.text
+  var height: CGFloat = 28
   var onEditingChanged: (Bool) -> Void = { _ in }
   @ViewState private var dragging = false
   @ViewState private var hovering = false
