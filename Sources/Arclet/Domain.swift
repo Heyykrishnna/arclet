@@ -325,6 +325,7 @@ struct LyricLine: Identifiable, Equatable, Sendable {
   var segments: [LyricSegment] = []
 }
 
+struct LyricSegment: Equatable, Sendable {
 }
 
 enum Lyrics {
