@@ -253,14 +253,6 @@ struct MediaPage: View {
     }
   }
 }
-          ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
-            let current = index == active
-            let highlighted = current || hovered == index
-            let distance = abs(index - (active ?? 0))
-            Button {
-              follow = true
-              seek(line.time)
-              feedback(.selection)
             } label: {
               Text(line.text)
                 .font(.system(size: current ? 19 : 14, weight: current ? .bold : .medium))
