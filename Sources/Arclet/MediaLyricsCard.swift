@@ -31,3 +31,14 @@ struct MediaLyricsCard: View {
       Text("Lyrics").font(.system(size: 12, weight: .semibold))
       Spacer(minLength: 4)
       if case .synced = lyrics.state, media.track?.playbackRate != nil {
+        GlyphButton(
+          icon: follow ? "location.fill" : "location",
+          title: follow ? "Pause following lyrics" : "Follow playback",
+          color: follow ? accent : Ink.secondary, size: 23
+        ) { follow.toggle() }
+      }
+      GlyphButton(icon: "arrow.clockwise", title: "Find lyrics now", size: 23) { lyrics.retry() }
+        .disabled(media.track == nil || lyrics.state == .loading)
+      if lyrics.importing {
+        ProgressView().controlSize(.small).frame(width: 23).accessibilityLabel("Importing lyrics")
+      } else {
