@@ -141,3 +141,14 @@ struct SyncedLyricsView: View {
     lines: [LyricLine], track: Track, scrub: Double?, accent: Color, follow: Binding<Bool>,
     seek: @escaping (Double) -> Void
   ) {
+    self.lines = lines
+    self.track = track
+    self.scrub = scrub
+    self.accent = accent
+    self.seek = seek
+    _follow = follow
+    let initialTime = scrub ?? track.elapsed(at: Date())
+    _scrollIndex = ViewState(initialValue: Lyrics.activeIndex(in: lines, at: initialTime) ?? 0)
+  }
+
+  private var motion: Animation? {
