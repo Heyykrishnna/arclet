@@ -137,6 +137,7 @@ struct BrowserJSMetadata: Equatable, Sendable {
     guard !title.isEmpty else { return nil }
     let position = Double(fields[4].replacingOccurrences(of: ",", with: ".")) ?? 0
     let duration = Double(fields[5].replacingOccurrences(of: ",", with: ".")) ?? 0
+    let rate = fields.count == 9 ? Double(fields[8]) : 1
     return BrowserJSMetadata(
       title: title,
       artist: fields[1].trimmingCharacters(in: .whitespacesAndNewlines),
@@ -145,7 +146,8 @@ struct BrowserJSMetadata: Equatable, Sendable {
       position: min(604_800, max(0, position.isFinite ? position : 0)),
       duration: min(604_800, max(0, duration.isFinite ? duration : 0)),
       artworkURL: URL(string: fields[6].trimmingCharacters(in: .whitespacesAndNewlines)),
-      faviconURL: URL(string: fields[7].trimmingCharacters(in: .whitespacesAndNewlines))
+      faviconURL: URL(string: fields[7].trimmingCharacters(in: .whitespacesAndNewlines)),
+      playbackRate: rate.flatMap { (0...16).contains($0) ? $0 : nil }
     )
   }
 }
