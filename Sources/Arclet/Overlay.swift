@@ -78,6 +78,8 @@ final class NotchPanel: NSPanel {
 final class OverlayController {
   enum OpenSource {
     case passive, pointer, command
+  }
+
   let workspace: Workspace
   let layout = PanelLayout()
   private var geometry: NotchGeometry?
@@ -112,7 +114,7 @@ final class OverlayController {
     let hosting = NSHostingView(
       rootView: OverlayView(
         workspace: workspace, layout: layout,
-        chipAction: { [weak self] in self?.open(pinned: true, focus: true) },
+        chipAction: { [weak self] in self?.open(.pointer) },
         close: { [weak self] in self?.close() },
         pin: { [weak self] in self?.togglePin() },
         feedback: { [weak self] in self?.sendFeedback($0) },
@@ -195,20 +197,20 @@ final class OverlayController {
   }
 
   func toggle() {
-    if workspace.expanded { close() } else { open(pinned: true, focus: true) }
+    if workspace.expanded { close() } else { open(.command) }
   }
 
   func openSettings() {
     workspace.select(.settings)
-    open(pinned: true, focus: true)
+    open(.command)
   }
 
-  func open(pinned: Bool, focus: Bool = false) {
+  func open(_ source: OpenSource) {
     guard let panel, geometry != nil else { return }
     pendingCollapse = nil
     pendingDragCollapse = nil
-    workspace.pinned = pinned
     if !workspace.expanded {
+      hover.opened(waitingForPointer: source == .command)
       let transition = UUID()
       pendingOpen = transition
       workspace.date = Date()
