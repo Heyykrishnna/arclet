@@ -196,3 +196,14 @@ struct SyncedLyricsView: View {
     }
   }
 
+  private func center(on index: Int) {
+    withAnimation(motion) { scrollIndex = index }
+  }
+
+  @ViewBuilder private func pauseOnScroll(_ view: some View) -> some View {
+    if #available(macOS 15, *) {
+      view.onScrollPhaseChange { _, phase in
+        if phase == .interacting && follow { follow = false }
+      }
+    } else {
+      view
