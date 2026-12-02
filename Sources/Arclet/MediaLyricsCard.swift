@@ -53,3 +53,14 @@ struct MediaLyricsCard: View {
   @ViewBuilder private var content: some View {
     switch lyrics.state {
     case .idle:
+      EmptyPane(
+        icon: "music.note.list", title: "Waiting for playback",
+        detail: "Play a track in a connected player.")
+    case .loading:
+      VStack(spacing: 8) {
+        ProgressView().controlSize(.small)
+        Text("Finding lyrics…").font(.system(size: 11)).foregroundStyle(Ink.secondary)
+      }
+    case .synced(let lines, _):
+      if let track = media.track, track.playbackRate != nil {
+        SyncedLyricsView(
