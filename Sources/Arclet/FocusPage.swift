@@ -93,11 +93,12 @@ struct FocusPage: View {
               } label: {
                 Text("\(preset)m")
                   .font(
-              Text("\(preset)m")
-                .font(.system(size: 10, weight: current ? .semibold : .medium, design: .monospaced))
-                .foregroundStyle(current ? timerInk : timerInk.opacity(0.68))
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(timerInk.opacity(current ? 0.16 : 0.06), in: Capsule())
+                    .system(size: 10, weight: current ? .semibold : .medium, design: .monospaced)
+                  )
+                  .foregroundStyle(current ? timerInk : timerInk.opacity(0.68))
+                  .padding(.horizontal, 8).padding(.vertical, 3)
+                  .background(timerInk.opacity(current ? 0.16 : 0.06), in: Capsule())
+              }
             }
             .buttonStyle(.plain)
           }
