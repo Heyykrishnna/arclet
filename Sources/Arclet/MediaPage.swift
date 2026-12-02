@@ -175,10 +175,9 @@ struct MediaPage: View {
   }
 
   private var connect: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Spacer(minLength: 0)
-      Text("Choose a player").font(.system(size: 19, weight: .semibold)).tracking(-0.4)
-      Text("Connect Apple Music or Spotify, or play media in Chrome, Safari, or Arc.")
+    VStack(alignment: .leading, spacing: 6) {
+      Text("Choose a player").font(.system(size: 17, weight: .semibold)).tracking(-0.3)
+      Text("Connect a player or play media in a supported browser.")
         .font(.system(size: 11)).foregroundStyle(Ink.secondary)
         .fixedSize(horizontal: false, vertical: true)
       HStack(spacing: 6) {
