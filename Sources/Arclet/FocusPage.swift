@@ -69,7 +69,7 @@ struct FocusPage: View {
       let seconds = scrub?.seconds ?? workspace.timer.seconds(at: workspace.date)
       VStack(spacing: 5) {
         DotClock(time: Workspace.clockText(seconds), color: timerInk)
-          .frame(width: 192, height: 43)
+          .frame(width: 192, height: 40)
         HStack(spacing: 7) {
           GlyphButton(
             icon: "minus", title: "Subtract 1 minute", color: timerInk, size: 26
