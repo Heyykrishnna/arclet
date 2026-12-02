@@ -21,6 +21,11 @@ final class PanelLayout {
   var hardware = false
 
   var contentHeight: CGFloat {
+    max(
+      0,
+      height - contentInset - Self.headerHeight - Self.footerHeight
+        - 2 * Self.sectionSpacing - Self.bottomInset)
+  }
 
   func update(_ geometry: NotchGeometry, density: PanelDensity) {
     let width = min(density.width, geometry.screen.width - 12)
@@ -71,6 +76,8 @@ final class NotchPanel: NSPanel {
 
 @MainActor
 final class OverlayController {
+  enum OpenSource {
+    case passive, pointer, command
   let workspace: Workspace
   let layout = PanelLayout()
   private var geometry: NotchGeometry?
