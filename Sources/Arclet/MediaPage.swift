@@ -34,7 +34,13 @@ struct MediaPage: View {
           outputs
         }
       }
-      Card(padding: 12) { lyricPanel }
+      Card(padding: 10) {
+        MediaLyricsCard(workspace: workspace, accent: accent, scrub: scrub)
+      }
+    }
+    .onChange(of: media.track?.signature) {
+      scrub = nil
+      seeking = false
     }
   }
 
@@ -72,8 +78,8 @@ struct MediaPage: View {
   }
 
   private func playing(_ track: Track) -> some View {
-    VStack(alignment: .leading, spacing: 5) {
-      HStack(spacing: 10) {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(spacing: 8) {
         Button {
           media.focusSource()
         } label: {
