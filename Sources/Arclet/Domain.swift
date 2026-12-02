@@ -334,12 +334,22 @@ enum Lyrics {
   static let timeTolerance = 0.000_001
 
   static func activeIndex(in lines: [LyricLine], at time: Double) -> Int? {
-    lines.lastIndex { $0.time <= time }
+    var lower = 0
+    var upper = lines.count
+    while lower < upper {
+      let middle = lower + (upper - lower) / 2
+      if lines[middle].time <= time + timeTolerance {
+        lower = middle + 1
+      } else {
+        upper = middle
+      }
+    }
+    return lower > 0 ? lower - 1 : nil
   }
 
   static func parse(_ source: String) -> [LyricLine] {
     let pattern = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/
-    let offsetPattern = /\[offset:([+-]?\d+)\]/
+    let offsetPattern = /(?i)\[offset:\s*([+-]?\d+)\s*\]/
     let offset =
       source.firstMatch(of: offsetPattern)
       .flatMap { Double($0.1) }.map { $0 / 1_000 } ?? 0
