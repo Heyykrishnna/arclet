@@ -82,11 +82,11 @@ struct FocusPage: View {
           .disabled(seconds >= TimerState.adjustmentRange.upperBound || scrub != nil)
         }
         .frame(maxWidth: 278)
-      }
-      .frame(maxWidth: .infinity)
-      if workspace.timer.mode == .focus, workspace.timer.deadline == nil {
-        HStack(spacing: 5) {
-          ForEach([15, 25, 45], id: \.self) { preset in
+        if workspace.timer.mode == .focus, workspace.timer.deadline == nil {
+          HStack(spacing: 5) {
+            ForEach([15, 25, 45], id: \.self) { preset in
+              let current = workspace.minutes(for: .focus) == preset
+              Button {
             let current = workspace.minutes(for: .focus) == preset
             Button {
               workspace.setMinutes(preset, mode: .focus)
