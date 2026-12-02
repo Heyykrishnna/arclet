@@ -125,47 +125,52 @@ struct MediaPage: View {
                 media.action(.seek(max(0, track.elapsed(at: Date()) - 10)))
               }
               GlyphButton(icon: "goforward.10", title: "Forward 10 seconds", size: 22) {
-                media.action(.seek(min(track.duration, track.elapsed(at: workspace.date) + 10)))
+                media.action(.seek(min(track.duration, track.elapsed(at: Date()) + 10)))
               }
             }
           }
         }
       }
-      Spacer(minLength: 0)
-      let elapsed = min(track.duration, scrub ?? track.elapsed(at: workspace.date))
-      if track.duration > 0 {
-        HStack(spacing: 5) {
-          Text(Workspace.clockText(Int(elapsed)))
-            .frame(minWidth: 32, alignment: .leading)
-          LiquidSlider(
-            title: "Playback position",
-            value: Binding(
-              get: { elapsed },
-              set: { value in
-                scrub = value
-                if !seeking {
-                  media.action(.seek(value))
-                  scrub = nil
-                }
-              }), range: 0...track.duration, increment: 5,
-            valueLabel: Workspace.clockText(Int(elapsed)), accent: accent,
-            onEditingChanged: { active in
-              seeking = active
-              if !active, let scrub {
-                media.action(.seek(scrub))
-                self.scrub = nil
-              }
-            }
-          )
-          Text(Workspace.clockText(Int(track.duration)))
-            .frame(minWidth: 32, alignment: .trailing)
-        }
-        .font(.system(size: 9, design: .monospaced))
-        .foregroundStyle(Ink.secondary)
+      if track.duration > 0 && track.playbackRate != nil {
+        seekBar(track)
+      } else {
+        Color.clear.frame(height: 23).accessibilityHidden(true)
       }
-    }.onChange(of: track.signature) {
-      scrub = nil
-      seeking = false
+    }
+  }
+
+  private func seekBar(_ track: Track) -> some View {
+    TimelineView(.animation(minimumInterval: 0.1, paused: !track.playing || seeking)) { context in
+      let elapsed = min(track.duration, scrub ?? track.elapsed(at: context.date))
+      HStack(spacing: 3) {
+        Text(Workspace.clockText(Int(elapsed)))
+          .frame(width: 44, alignment: .leading)
+        LiquidSlider(
+          title: "Playback position",
+          value: Binding(
+            get: { elapsed },
+            set: { value in
+              if seeking {
+                scrub = value
+              } else {
+                media.action(.seek(value))
+              }
+            }), range: 0...track.duration, increment: 5,
+          valueLabel: Workspace.clockText(Int(elapsed)), accent: accent, height: 23,
+          onEditingChanged: { active in
+            seeking = active
+            if !active, let scrub {
+              media.action(.seek(scrub))
+              self.scrub = nil
+            }
+          }
+        )
+        .id(track.signature)
+        Text(Workspace.clockText(Int(track.duration)))
+          .frame(width: 44, alignment: .trailing)
+      }
+      .font(.system(size: 10, design: .monospaced))
+      .foregroundStyle(Ink.secondary)
     }
   }
 
