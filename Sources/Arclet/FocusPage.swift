@@ -55,6 +55,7 @@ struct FocusPage: View {
           )
         }
       }
+      .frame(height: 25)
       if mode == .timer {
         countdownBody
       } else {
