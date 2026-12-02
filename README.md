@@ -1,51 +1,153 @@
 # Arclet
 
-Arclet is a native macOS utility that turns the space around the camera notch into a workspace. The packaged release is for Apple silicon Macs running macOS 14 or later. A display without a hardware cutout gets a virtual notch.
+Arclet is a native macOS utility that turns the space around the MacBook camera notch into an interactive **Liquid Glass** workspace. It runs on Apple silicon Macs with macOS 14 or later and automatically adapts with a virtual notch on external or non-notched displays.
 
-## Open Arclet
+---
 
-1. Extract the ZIP and move **Arclet.app** into **Applications**.
-2. Open Arclet. Move the pointer onto the notch, click it, or press **Shift–Option–Space**. The Arclet menu bar icon also opens the dashboard and settings.
-3. The notch widens before the panel content fades in and reverses along the same damped spring path. The panel starts with a pure black background. Move the pointer away to close the panel after a short grace period. Use the pin button to hold the workspace open. Click the close button or press **Escape** when the panel has keyboard focus.
+## Requirements
 
-Arclet allows one notch per user session. When a newer copy starts, it asks earlier Arclet builds to quit before showing its own notch.
+- **Mac:** Apple silicon (`arm64`) running **macOS 14.0 or later** (macOS 26+ enables system `.glassEffect` alongside Metal optical glass).
+- **Toolchain (when building from source):** Xcode or Apple Command Line Tools (`xcode-select --install`) with Swift 6. Zero external Swift package dependencies are required.
 
-This local build uses an ad-hoc signature. If Gatekeeper blocks it, use **System Settings → Privacy & Security → Open Anyway** once for Arclet. A Developer ID signature and notarization are required for standard public distribution.
+---
+
+## Download, Extract & Install
+
+> **Note:** Git tracks only source code (`dist/` and `.build/` are gitignored). Downloading from Git or GitHub gives you the source project, which compiles into a standalone `Arclet.app` in one step.
+
+### Option 1: Clone with Git & Build `Arclet.app` (Recommended)
+
+1. **Clone the repository:**
+
+   ```zsh
+   git clone https://github.com/Heyykrishnna/arclet.git
+   cd arclet
+   ```
+
+2. **Build and codesign the app bundle:**
+
+   ```zsh
+   ./scripts/build-app.zsh
+   ```
+
+   This compiles the release binary, generates `Arclet.icns`, bundles resources into `dist/Arclet.app`, and verifies the signature.
+
+3. **Move Arclet to Applications and launch it:**
+   ```zsh
+   ditto dist/Arclet.app /Applications/Arclet.app
+   open -a /Applications/Arclet.app
+   ```
+
+### Option 2: Download ZIP from GitHub & Extract
+
+1. **Download the repository ZIP:**
+   - Open `https://github.com/Heyykrishnna/arclet`, click **Code → Download ZIP**, or run:
+     ```zsh
+     curl -L https://github.com/Heyykrishnna/arclet/archive/refs/heads/main.zip -o arclet-main.zip
+     ```
+
+2. **Extract the downloaded archive:**
+   - Double-click `arclet-main.zip` in **Finder**, or extract via Terminal:
+     ```zsh
+     unzip -q arclet-main.zip
+     cd arclet-main
+     ```
+
+3. **Build and install into Applications:**
+   ```zsh
+   ./scripts/build-app.zsh
+   ditto dist/Arclet.app /Applications/Arclet.app
+   open -a /Applications/Arclet.app
+   ```
+
+### Option 3: Create or Extract a Shareable `Arclet.app.zip`
+
+- **Package `dist/Arclet.app` into a distributable `.zip`** (always use `ditto` rather than plain `zip` on macOS so symlinks, permissions, and code signatures stay intact):
+  ```zsh
+  ditto -c -k --keepParent dist/Arclet.app dist/Arclet-1.8.0.zip
+  ```
+- **Extract a prebuilt `Arclet-1.8.0.zip`:**
+  - Double-click the `.zip` in **Finder** (or run `ditto -x -k Arclet-1.8.0.zip .`), then drag **Arclet.app** into **Applications**.
+- **Export a clean Git source archive only:**
+  ```zsh
+  git archive --format=zip --prefix=arclet/ -o arclet-source.zip HEAD
+  ```
+
+### First Launch & Gatekeeper
+
+Local builds use an ad-hoc signature (`codesign --force --sign -`). If macOS Gatekeeper blocks launch:
+
+1. Open **System Settings → Privacy & Security → Open Anyway** once for Arclet (or right-click **Arclet.app → Open**).
+2. If transferring a prebuilt `.zip` from another Mac triggers a quarantine prompt, you can inspect and clear quarantine only if you built or trust the archive:
+   ```zsh
+   xattr -dr com.apple.quarantine /Applications/Arclet.app
+   ```
+
+A Developer ID signature and Apple notarization are required for standard public distribution.
+
+---
+
+## Open & Use Arclet
+
+1. Move the pointer onto the notch, pull down on the notch pill, click it, or press **`⇧⌥Space` (Shift–Option–Space)**. The Arclet menu bar icon also opens the dashboard and settings.
+2. The notch expands along a damped spring curve with configurable motion profiles and spring friction before panel content fades in, then reverses smoothly on collapse.
+3. By default, Arclet uses **Liquid Glass**, syncing live with your macOS Light/Dark appearance using behind-window desktop translucency (`NSVisualEffectView`), macOS 26 `.glassEffect` (where available), and a Metal optical shader for bevel refraction, RGB chromatic dispersion, Schlick Fresnel grazing sheen, Blinn-Phong specular highlights, and layered shadows. You can also switch to **Black**, **Coast**, **Solid color**, or **Photo** in **Settings → Appearance**.
+4. Move the pointer away to auto-collapse after a brief grace period, click the **Pin** button to keep the workspace open, drag the bottom grabber up, click **Close**, or press **Escape** when focused.
+5. Arclet enforces one active instance per user session. Launching a newer build cleanly replaces an earlier running instance.
+
+### Keyboard Shortcuts & Gestures
+
+- **`⇧⌥Space`** — Toggle open/close from anywhere.
+- **`⌘1` – `⌘8`** — Switch directly between **Home**, **Media**, **Agenda**, **Focus**, **Shelf**, **Tools**, **Agents**, and **Settings**.
+- **`Space`** — Toggle media playback when the panel is focused outside text inputs.
+- **Drag down on notch / Drag bottom grabber up** — Interactive rubber-band open/close gestures with haptic feedback on Force Touch trackpads.
+
+---
 
 ## What it includes
 
-- **Home** shows playback, the focus timer, the next Calendar event with one-click meeting join, battery status, and shortcuts to Shelf, Notes, Prompter, Mirror, and Clipboard. The playback card takes its accent and shadow colors from the current album artwork or site favicon.
-- **Media** controls Apple Music, Spotify, and browser media from Google Chrome, Safari, Arc, Brave, and Microsoft Edge with site favicons, tab focus, and quick 10-second skips. Choose a macOS sound output, adjust system volume or mute directly from the card (with a compact notch volume HUD), and see line-synced lyrics when the current track matches the LRCLIB catalog. Arclet can also show text lyrics stored locally by Apple Music. Import a timestamped `.lrc` file to override automatic results for a track. Click any synced line to seek to it, or pause following to browse other lines. The active line is emphasized as the lyrics scroll. Drag the glass playback thumb, or focus it and use the arrow keys to seek in five-second steps.
-- **Agenda** reads the system calendar after you grant permission. Browse any day and use **Join** to open links from Google Meet, Zoom, Microsoft Teams, Webex, and Whereby. When a timed calendar event is under 60 seconds away, the right side of the compact notch automatically starts a live 60-second countdown.
-- **Focus** shows a dot-matrix countdown and an adjustment ruler on an amber glass card, plus a built-in stopwatch with lap recording and quick session presets. It has configurable focus, short-break, and long-break timers plus a saved to-do list and completed session counter. Drag the ruler or use its arrow keys to adjust the remaining time in 15-second steps. The plus and minus buttons change it by one minute. Adjustments work while the timer runs and include a haptic tick on supported trackpads when enabled. Enable automatic short breaks under Settings → Focus. Active timers use an absolute deadline so pausing, sleeping, and relaunching preserve the correct countdown.
-- **Shelf** opens when a file drag reaches the notch. The green Store target keeps files or folders with Quick Look thumbnails, file sizes, copy-to-clipboard, and quick clear. The blue Convert target selects one supported file and offers output formats. Drag items out again or open their menu to copy, reveal, share via AirDrop, convert, or remove an item. Shelf entries reference the originals. Conversion supports common images to PNG, JPEG, HEIC, or PDF, video to MP4 or M4A, audio to M4A, plain text to PDF, and selectable PDF text to TXT.
-- **Tools** includes saved notes, a camera mirror, a teleprompter with timed reading and on-device voice follow, searchable and pinnable clipboard history with color swatches and link detection, a native screen color eyedropper (HEX, RGB, HSL, SwiftUI), and a launcher for Apple Shortcuts by name.
-- **Agents** shows usage for your local Codex and Claude Code sessions. It includes the latest model, context tokens, available plan windows, and countdowns to reset. Open it with `⌘8`.
-- **Settings** groups controls into Appearance, Behavior, Media, and Focus. Appearance includes the background, display, panel size, glass finish, and accent. Behavior includes Quick, Balanced, Gentle, and Fluid motion profiles, Crisp, Balanced, and Viscous motion friction, an option to reopen the last section on launch, and controls for opening, trackpad haptics, and launch at login. Reduce Motion takes precedence over the motion profile and friction. Media includes automatic browser media detection, compact activity, audio-reactive waveform, and automatic lyrics lookup. Pull down on the notch chip or drag up the bottom grabber to open and close smoothly with spring friction, or press `⌘1`–`⌘8` and `Space` while the panel is active. The expanded panel is 740 × 310 points in Standard and 852 × 345 points in Spacious, scaled to fit the selected display. Use the footer buttons or drag the sliding selection to switch sections. macOS 26 and later use native Liquid Glass on action controls, with a material fallback for earlier versions.
+- **Home** shows live playback, the focus timer, the next Calendar event with one-click meeting join, battery status (plus animated charger connect/disconnect HUD pills with live battery percentage), and quick links to Shelf, Notes, Prompter, Mirror, and Clipboard. The playback card adapts its accent and shadow glow to the current album art or website favicon.
+- **Media** controls Apple Music, Spotify, and browser media from Google Chrome, Safari, Arc, Brave, and Microsoft Edge with site favicons, tab switching, and 10-second skips. Switch macOS audio output devices, adjust volume or mute with a compact notch HUD, and view word/line-synced lyrics from LRCLIB, Apple Music local lyrics, or custom `.lrc` imports. Drag the glass scrubber or focus it and step in 5-second increments with arrow keys.
+- **Agenda** reads macOS Calendar (with permission), lets you browse any day, and provides one-click **Join** links for Google Meet, Zoom, Microsoft Teams, Webex, and Whereby. When a timed event begins within **60 seconds**, the right side of the compact notch automatically displays a live **60s countdown**.
+- **Focus** combines a dot-matrix timer on an amber glass card, an interactive scrub ruler (15-second steps + trackpad haptics), +/- 1-minute controls, configurable Focus / Short Break / Long Break presets, automatic break chaining, a built-in stopwatch with lap recording, and a persistent to-do checklist.
+- **Shelf** opens automatically when dragging files toward the notch. Drop into **Store** for Quick Look previews, sizes, clipboard copy, Finder reveal, AirDrop share, and drag-out; or drop into **Convert** to convert images (`PNG`, `JPEG`, `HEIC`, `PDF`), video (`MP4`, `M4A`), audio (`M4A`), plain text (`PDF`), or selectable PDFs (`TXT`) without modifying originals.
+- **Tools** includes persistent Notes, a Camera Mirror, an interactive **Teleprompter** with multi-script storage, auto-scroll, and live on-device voice word-tracking with audio-level visualizer, a searchable/pinnable Clipboard History with hex color swatches and links, a native Eyedropper (`HEX`, `RGB`, `HSL`, `SwiftUI`), and an Apple Shortcuts runner.
+- **Agents** displays live local usage for **Codex** and **Claude Code**, including current model, context tokens, plan rate-limit windows, and reset countdowns (`⌘8`).
+- **Settings** organizes **Appearance** (Liquid Glass / Black / Coast / Solid color / Photo, Accent, Glass finish `Frosted` / `Smoked`, Panel size `Standard` `740 × 310` / `Spacious` `852 × 345`, Display, Horizontal alignment), **Behavior** (Quick / Balanced / Gentle / Fluid motion profiles, Crisp / Balanced / Viscous spring friction, Reduce motion, Trackpad haptics, Remember section, Launch at login), **Media** (Compact activity, Calendar 60s countdown, Browser media detection, Audio-reactive waveform, Automatic lyrics), and **Focus** durations.
+
+---
 
 ## Connect agent usage
 
-Open **Agents** from the footer. Codex uses recent local session counters and read-only account queries through the installed Codex app-server. Sign in to Codex for account data. Input and output tokens describe local session activity. Plan windows report the percentage remaining and their next reset when the service provides it.
+Open **Agents** (`⌘8`) from the bottom dock:
 
-Move Arclet to **Applications** before connecting Claude Code. Click **Connect Claude Code**, restart the CLI, and send a message. Arclet adds a local status-line command only when no custom command exists. If you have a custom status line, copy the bridge command from Arclet and pipe its output into your existing status-line script in Bash or Zsh. The status-line field is documented by [Claude Code](https://code.claude.com/docs/en/statusline). If a workspace or managed setting overrides the user status line, configure the bridge in that setting instead.
+- **Codex:** Reads recent local session counters and read-only account queries from the installed Codex app-server using your existing CLI sign-in.
+- **Claude Code:** Move **Arclet.app** into **/Applications** first, then click **Connect Claude Code**, restart Claude Code, and send a prompt. Arclet registers its bridge status-line command only if no custom status line is set (or lets you pipe its output into an existing Zsh/Bash status-line script per the [Claude Code statusline docs](https://code.claude.com/docs/en/statusline)). Only model, token, rate-limit, and timestamp counters are saved in `~/Library/Application Support/Arclet/AgentUsage/Claude.json` — no prompts, paths, or credentials are read or stored.
 
-Claude Code sends context counters and available plan windows after a turn. Plans without window metadata still show available local token counters. The bridge saves only model, token, rate-limit, and timestamp fields in `~/Library/Application Support/Arclet/AgentUsage/Claude.json`. Arclet extracts usage fields from recent local logs and does not display or copy session messages, file paths, or credentials. Background polling runs only while the Agents panel is open. Codex's account queries use the existing CLI sign-in and make network requests through Codex.
+---
 
 ## Data and permissions
 
-Notes, scripts, tasks, shelf references, and preferences are stored locally in macOS preferences. When Audio-reactive waveform is enabled on macOS 14.2 or later, Arclet asks for system audio permission and uses live levels from the selected player only while the compact waveform is visible. It does not save audio. The indicator uses playback timing when audio levels are unavailable. An imported background photo is resized and stored locally at `~/Library/Application Support/Arclet/Background.jpg`. Imported lyrics are stored in `~/Library/Application Support/Arclet/Lyrics`. Automatic lyrics looks up the current track’s title, artist, album, and duration with [LRCLIB](https://lrclib.net/docs). You can turn it off in Settings. Catalog lyrics are kept in a small in-memory cache for the current session. Clipboard history is opt-in, stores text in memory for the current session, and excludes items marked concealed, transient, or autogenerated by their source application. The camera and microphone stop when their tool is left or the panel closes. Voice follow requires an available on-device recognizer for the current language. Spotify sends artwork URLs through its desktop player, and Arclet downloads the artwork from Spotify's image service.
+Notes, scripts, tasks, shelf references, and preferences persist locally via `UserDefaults` and `~/Library/Application Support/Arclet/`:
+
+- **Automation:** Controls Apple Music, Spotify, and supported browsers for media playback & site favicons.
+- **Calendar:** Reads events for Agenda and the 60-second pre-meeting countdown.
+- **Audio Capture (macOS 14.2+):** Powers the optional live notch waveform; no audio is stored.
+- **Camera:** Active only while the Mirror tool is open.
+- **Microphone & Speech Recognition:** Active only while Voice-follow mode is running in the Teleprompter.
+- **Local Assets:** Imported background photos live at `~/Library/Application Support/Arclet/Background.jpg`; imported lyrics live at `~/Library/Application Support/Arclet/Lyrics`. Automatic lyrics query [LRCLIB](https://lrclib.net/docs) by track metadata unless disabled in Settings. Clipboard capture is opt-in, session-only in memory, and filters concealed/transient items.
+
+---
 
 ## Build and check
 
-Use Xcode or the Apple Command Line Tools with a recent macOS SDK and Swift 6. The project has no external package dependencies.
+Run formatting, plist validation, Swift 6 strict compilation, and the full test suite before packaging:
 
-```sh
+```zsh
 ./scripts/check.zsh
 ./scripts/build-app.zsh
 codesign --verify --strict --verbose=2 dist/Arclet.app
 open dist/Arclet.app
 ```
 
-The build script compiles the executable, generates the app icon, bundles the generated coastal image, assembles the app bundle, and verifies its signature. Set `ARCLET_SIGN_IDENTITY` to use a local signing identity.
-
-The test suite covers notch geometry, hover entry and exit, spring timing and morphing, haptic event routing, single-instance ownership, slider scaling, file-drop routing, backdrop selection and photo import, timer state, lyrics parsing and catalog matching, retry handling, script matching, meeting URLs, local persistence, conversion, and off-screen rendering at both panel sizes. The release was built on Apple silicon. Live camera, microphone, Calendar, music playback, and AirDrop use macOS permissions or external apps and devices.
+`scripts/build-app.zsh` supports `ARCLET_SIGN_IDENTITY` to sign with a local Apple Development or Developer ID certificate instead of ad-hoc signing (`-`). The test suite covers notch geometry, hover entry/exit, spring physics and friction, Metal Liquid Glass optics & system theme syncing, browser media parsing & favicons, 60-second calendar countdowns, battery transition HUDs, haptic routing, single-instance locking, timer persistence, lyrics matching, file conversion, agent usage readers, and off-screen Light/Dark snapshot rendering across panel densities.
