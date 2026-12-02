@@ -676,7 +676,7 @@ struct NotchHover {
       resetExit()
       return false
     }
-    if let outsideSince { return time >= outsideSince + 0.16 }
+    if let outsideSince { return time >= outsideSince + 0.18 }
     outsideSince = time
     return false
   }
