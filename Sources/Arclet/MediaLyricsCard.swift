@@ -108,3 +108,14 @@ struct MediaLyricsCard: View {
         caption("Seek preview · \(source.rawValue)", icon: "waveform")
       } else {
         caption(
+          "\(follow ? "Following playback" : "Browsing lyrics") · \(source.rawValue)",
+          icon: follow ? "waveform" : "text.alignleft")
+      }
+    case .plain(_, let source):
+      caption("Text lyrics · \(source.rawValue)", icon: "text.alignleft")
+    default:
+      Color.clear.accessibilityHidden(true)
+    }
+  }
+
+  private func caption(_ title: String, icon: String) -> some View {
