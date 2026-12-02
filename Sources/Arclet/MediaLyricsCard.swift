@@ -42,3 +42,14 @@ struct MediaLyricsCard: View {
       if lyrics.importing {
         ProgressView().controlSize(.small).frame(width: 23).accessibilityLabel("Importing lyrics")
       } else {
+        GlyphButton(icon: "square.and.arrow.down", title: "Import LRC lyrics", size: 23) {
+          lyrics.chooseFile()
+        }.disabled(media.track == nil)
+      }
+    }
+    .frame(height: 25)
+  }
+
+  @ViewBuilder private var content: some View {
+    switch lyrics.state {
+    case .idle:
