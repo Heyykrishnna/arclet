@@ -207,7 +207,7 @@ func timerRulerSnapsAndAdjustsAnActiveDeadlineWithoutPausing() {
   timer.reset(mode: .shortBreak, minutes: 5)
   timer.start(at: date)
   let now = date.addingTimeInterval(20)
-  let seconds = TimerAdjustment.seconds(from: timer.seconds(at: now), by: 8)
+  let seconds = TimerAdjustment.seconds(from: timer.seconds(at: now), by: 16)
   #expect(seconds == 310)
   timer.adjust(remaining: seconds, at: now)
   #expect(timer.deadline == now.addingTimeInterval(310))
@@ -223,17 +223,17 @@ func timerRulerSnapsAndAdjustsAnActiveDeadlineWithoutPausing() {
 @Test
 func timerScrubSignalsOnlyChangedStepsInEitherDirection() {
   var scrub = TimerScrub(seconds: 60)
-  let reportedChanges = [1, 4, 5, -4, 0].map { scrub.update(translation: CGFloat($0)) }
+  let reportedChanges = [2, 8, 10, -8, 0].map { scrub.update(translation: CGFloat($0)) }
   #expect(reportedChanges == [false, true, false, true, true])
   #expect(scrub.seconds == scrub.initialSeconds)
 
   var completed = TimerScrub(seconds: 0)
-  let completedChanges = [-30, 4].map { completed.update(translation: CGFloat($0)) }
+  let completedChanges = [-30, 8].map { completed.update(translation: CGFloat($0)) }
   #expect(completedChanges == [false, true])
   #expect(completed.seconds == 15)
 
   var maximum = TimerScrub(seconds: TimerState.adjustmentRange.upperBound)
-  let maximumChanges = [20, -4].map { maximum.update(translation: CGFloat($0)) }
+  let maximumChanges = [20, -8].map { maximum.update(translation: CGFloat($0)) }
   #expect(maximumChanges == [false, true])
   #expect(maximum.seconds == 10_785)
 }
