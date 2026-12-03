@@ -4,7 +4,7 @@ struct MediaPage: View {
   let workspace: Workspace
   let accent: Color
   @ViewState private var scrub: Double?
-  @ViewState private var seeking = false
+  @ViewState private var showingPlaybackHelp = false
 
   private var media: MediaController { workspace.media }
 
@@ -13,21 +13,27 @@ struct MediaPage: View {
       Card(tint: accent, padding: 10, albumTheme: media.albumTheme) {
         VStack(alignment: .leading, spacing: 5) {
           HStack(spacing: 6) {
-            if let message = media.message {
-              Label(message, systemImage: "exclamationmark.circle")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(Ink.secondary)
-                .lineLimit(1)
-                .help(message)
-            } else {
-              Text("Playback").font(.system(size: 12, weight: .semibold))
+            Text("Playback").font(.system(size: 12, weight: .semibold))
+            if let track = media.track {
+              PlaybackWave(
+                track: track, theme: media.albumTheme, fallback: accent,
+                meter: media.meter, reactive: workspace.reactiveWave
+              )
+              .frame(width: 20, height: 15)
             }
             Spacer(minLength: 3)
+            if let message = media.message { playbackHelp(message) }
             playerMenu
           }
           .frame(height: 25)
           Group {
-            if let track = media.track { playing(track) } else { connect }
+            if let track = media.track {
+              playing(track)
+            } else if let chosen = media.chosenPlayer {
+              selectedSource(chosen)
+            } else {
+              connect
+            }
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           Rectangle().fill(Ink.line).frame(height: 1)
@@ -40,7 +46,55 @@ struct MediaPage: View {
     }
     .onChange(of: media.track?.signature) {
       scrub = nil
-      seeking = false
+    }
+  }
+
+  private func playbackHelp(_ message: String) -> some View {
+    Button {
+      showingPlaybackHelp = true
+    } label: {
+      Label(
+        media.browserSetupPlayer == nil ? "Playback help" : "Browser setup",
+        systemImage: "exclamationmark.circle"
+      )
+      .font(.system(size: 10, weight: .medium))
+      .lineLimit(1)
+      .padding(.horizontal, 6)
+      .frame(height: 23)
+      .contentShape(Rectangle())
+    }
+    .foregroundStyle(Ink.secondary)
+    .buttonStyle(SurfaceButton())
+    .help(message)
+    .popover(isPresented: $showingPlaybackHelp, arrowEdge: .top) {
+      VStack(alignment: .leading, spacing: 10) {
+        Text(message).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+        if let player = media.browserSetupPlayer {
+          HStack(spacing: 6) {
+            ActionButton(
+              title: "Open \(player == .chrome ? "Chrome" : player.rawValue)",
+              icon: "arrow.up.right"
+            ) {
+              showingPlaybackHelp = false
+              media.open(player)
+            }
+            ActionButton(title: "Check again", icon: "arrow.clockwise") {
+              showingPlaybackHelp = false
+              media.refresh()
+            }
+          }
+        }
+      }
+      .frame(width: 250, alignment: .leading)
+      .padding(12)
+      .background(Ink.popover)
+    }
+    .onChange(of: showingPlaybackHelp) { workspace.popoverOpen = showingPlaybackHelp }
+    .onDisappear {
+      if showingPlaybackHelp {
+        showingPlaybackHelp = false
+        workspace.popoverOpen = false
+      }
     }
   }
 
@@ -57,22 +111,28 @@ struct MediaPage: View {
         }
       }
       GlassMenu(
-        title: "Player", value: media.track?.player.rawValue ?? "Source",
-        choices: available.flatMap { player in
-          [
-            GlassChoice(
-              title: media.isConnected(player)
-                ? "Use \(player.rawValue)" : "Connect \(player.rawValue)",
-              icon: player.icon,
-              selected: media.track?.player == player
-            ) {
-              media.connect(player)
-            },
-            GlassChoice(title: "Open \(player.rawValue)", icon: "arrow.up.right") {
-              media.open(player)
-            },
-          ]
-        }
+        title: "Player",
+        value: media.chosenPlayer?.rawValue ?? media.track?.player.rawValue ?? "Automatic",
+        choices: [
+          GlassChoice(title: "Automatic", icon: "sparkle", selected: media.chosenPlayer == nil) {
+            media.useAutomaticSource()
+          }
+        ]
+          + available.flatMap { player in
+            [
+              GlassChoice(
+                title: media.isConnected(player)
+                  ? "Use \(player.rawValue)" : "Connect \(player.rawValue)",
+                icon: player.icon,
+                selected: media.chosenPlayer == player
+              ) {
+                media.connect(player)
+              },
+              GlassChoice(title: "Open \(player.rawValue)", icon: "arrow.up.right") {
+                media.open(player)
+              },
+            ]
+          }
       )
     }
   }
