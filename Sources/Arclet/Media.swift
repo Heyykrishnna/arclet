@@ -1063,9 +1063,21 @@ final class MediaController {
     self.runningSources =
       runningSources ?? {
         let ids = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        return Player.allCases.filter { ids.contains($0.id) }
+      }
+    let metadataScripts = Dictionary(
+      uniqueKeysWithValues: Player.allCases.map { ($0, MusicScripts()) })
+    self.readSource = readSource ?? { try await metadataScripts[$0]?.metadata($0, retaining: $1) }
+    let commandScripts = Dictionary(
+      uniqueKeysWithValues: Player.allCases.map { ($0, MusicScripts()) })
+    self.sendCommand = sendCommand ?? { try await commandScripts[$1.player]?.perform($0, on: $1) }
     lyricController = LyricsController(defaults: defaults)
     connected = Set(defaults.stringArray(forKey: "connectedPlayers") ?? [])
     autoDetectBrowsers = defaults.object(forKey: "autoDetectBrowsers") as? Bool ?? true
+  }
+
+  func togglePlayback() {
+    if let track { action(.setPlaying(!track.playing)) }
   }
 
   func isConnected(_ player: Player) -> Bool {
@@ -1076,6 +1088,16 @@ final class MediaController {
     connected.insert(player.id)
     denied.remove(player.id)
     defaults.set(Array(connected), forKey: "connectedPlayers")
+    selectSource(player)
+    if runningSources().contains(player) {
+      refresh()
+    } else {
+      launchingPlayer = player
+      launch(player, activating: false)
+    }
+  }
+
+  func useAutomaticSource() {
     chosenPlayer = player
     message = nil
     if !NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == player.id })
