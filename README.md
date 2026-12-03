@@ -38,7 +38,7 @@ open dist
 
 The build script compiles the release executable, generates the icon, bundles resources, and signs the app. From the Finder window, drag **Arclet.app** into **Applications**. To verify the build before moving it, run `open dist/Arclet.app`.
 
-### Option 2: Download ZIP from GitHub & Extract
+### Installation troubleshooting
 
 1. **Download the repository ZIP:**
    - Open `https://github.com/Heyykrishnna/arclet`, click **Code → Download ZIP**, or run:
