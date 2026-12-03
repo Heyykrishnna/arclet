@@ -320,9 +320,11 @@ final class Workspace {
     tasks.append(TaskItem(title: String(title.prefix(200))))
   }
 
-  func toggleTask(_ id: UUID) {
-    guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
-    tasks[index].done.toggle()
+  func setTaskCompletion(_ id: UUID, done: Bool) {
+    guard let index = tasks.firstIndex(where: { $0.id == id }), tasks[index].done != done else {
+      return
+    }
+    tasks[index].done = done
   }
 
   func removeTask(_ id: UUID) { tasks.removeAll { $0.id == id } }

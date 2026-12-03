@@ -622,7 +622,6 @@ struct NotchPhase {
   var glassOpacity: Double { fade(from: 0.08, to: 0.76) }
   var contentScale: CGFloat { 0.945 + 0.055 * CGFloat(fade(from: 0.14, to: 0.86)) }
   var contentOffset: CGFloat { -14 * CGFloat(1 - fade(from: 0.10, to: 0.88)) }
-  var contentBlur: CGFloat { CGFloat(1 - fade(from: 0.22, to: 0.78)) * 3.5 }
   var rimPulse: Double { sin(Double(progress) * .pi) * 0.24 }
 
   private func fade(from start: CGFloat, to end: CGFloat) -> Double {
