@@ -4,6 +4,13 @@ import Testing
 @testable import Arclet
 
 @Test
+func lyricsKeepLiteralTimestampsAndGroupSimultaneousLines() {
+  let lines = Lyrics.parse(
+    """
+    [OFFSET:+250]
+    [00:03.10]First voice [00:52]
+
+@Test
 func exactLyricsLookupEncodesMetadataAndSynchronizesTheCorrectLines() async throws {
   let song = LyricsTrack(
     title: "Night & Day", artist: "Sören + Co", album: "At Home", duration: 183.4)
