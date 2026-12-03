@@ -226,10 +226,15 @@ struct GlassToggle: View {
         .overlay { Capsule().strokeBorder(Ink.line) }
         .overlay {
           Circle().fill(Ink.popover)
-            .frame(width: 11, height: 11)
+            .frame(width: isOn ? 11.5 : 11, height: 11)
+            .shadow(color: .black.opacity(0.18), radius: 1.5, y: 0.5)
             .offset(x: isOn ? 7 : -7)
         }
         .frame(width: 29, height: 15)
+        .scaleEffect(
+          reducedMotion || systemReducedMotion ? 1 : (isOn ? 1.03 : 0.98),
+          anchor: .center
+        )
         .animation(
           reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.micro), value: isOn
         )
