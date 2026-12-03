@@ -74,7 +74,7 @@ ditto -c -k --keepParent dist/Arclet.app dist/Arclet-app.zip
 ### Keyboard Shortcuts & Gestures
 
 - **`⇧⌥Space`** — Toggle open/close from anywhere.
-- **`⌘1` – `⌘8`** — Switch directly between **Home**, **Media**, **Agenda**, **Focus**, **Shelf**, **Tools**, **Agents**, and **Settings**.
+- **`⌘1` – `⌘8`** — Switch directly between **Home**, **Media**, **Agenda**, **Focus**, **Shelf**, **Tools**, **Settings**, and **Agents**.
 - **`Space`** — Toggle media playback when the panel is focused outside text inputs.
 - **Drag down on notch / Drag bottom grabber up** — Interactive rubber-band open/close gestures with haptic feedback on Force Touch trackpads.
 
