@@ -93,19 +93,19 @@ final class ArcletDelegate: NSObject, NSApplicationDelegate {
     controller.start()
     setUpMenu()
     if openOnStart {
-      controller.open(pinned: true, focus: true)
+      controller.open(.command)
     }
   }
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    if let overlay { overlay.open(pinned: true, focus: true) } else { openOnStart = true }
+    if let overlay { overlay.open(.command) } else { openOnStart = true }
     return true
   }
 
   func applicationWillTerminate(_ notification: Notification) { overlay?.stop() }
 
-  @objc private func openArclet() { overlay?.open(pinned: true, focus: true) }
+  @objc private func openArclet() { overlay?.open(.command) }
   @objc private func openSettings() { overlay?.openSettings() }
   @objc private func quit() { NSApp.terminate(nil) }
 

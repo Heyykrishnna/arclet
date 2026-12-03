@@ -48,14 +48,45 @@ func clickingCloseRequiresLeavingTheNotchBeforeHoverCanOpenAgain() {
 }
 
 @Test
-func openPanelStaysOpenWhilePinnedOrAControlHasFocus() {
+func openPanelWaitsForTheExitGracePeriodAfterPinOrInteractionEnds() {
   var hover = NotchHover()
   _ = hover.shouldClose(insidePanel: false, heldOpen: false, at: 20)
   let held = hover.shouldClose(insidePanel: false, heldOpen: true, at: 21)
   let released = hover.shouldClose(insidePanel: false, heldOpen: false, at: 22)
-  let elapsed = hover.shouldClose(insidePanel: false, heldOpen: false, at: 22.18)
+  let elapsed = hover.shouldClose(insidePanel: false, heldOpen: false, at: 22.20)
   #expect(!held && !released)
   #expect(elapsed)
+}
+
+@Test
+func commandOpenAllowsPointerEntryBeforeArmingAutoClose() {
+  var hover = NotchHover()
+  hover.opened(waitingForPointer: true)
+  let beforeEntry = [
+    hover.shouldClose(insidePanel: false, heldOpen: false, at: 30),
+    hover.shouldClose(insidePanel: false, heldOpen: false, at: 32),
+  ]
+  let entry = hover.shouldClose(insidePanel: true, heldOpen: false, at: 32.1)
+  let afterEntry = [
+    hover.shouldClose(insidePanel: false, heldOpen: false, at: 32.2),
+    hover.shouldClose(insidePanel: false, heldOpen: false, at: 32.3),
+    hover.shouldClose(insidePanel: false, heldOpen: false, at: 32.4),
+  ]
+  #expect(beforeEntry == [false, false])
+  #expect(!entry)
+  #expect(afterEntry == [false, false, true])
+}
+
+@Test
+func pointerOpenCanCloseEvenIfTheFirstSampleIsAlreadyOutside() {
+  var hover = NotchHover()
+  hover.opened(waitingForPointer: true)
+  hover.closed(manually: true)
+  hover.opened(waitingForPointer: false)
+  let firstExit = hover.shouldClose(insidePanel: false, heldOpen: false, at: 40)
+  let sustainedExit = hover.shouldClose(insidePanel: false, heldOpen: false, at: 40.20)
+  #expect(!firstExit)
+  #expect(sustainedExit)
 }
 
 @Test
