@@ -438,6 +438,7 @@ func panelCanRenderEveryPageInBothDensities() throws {
   for density in PanelDensity.allCases {
     workspace.density = density
     panel.update(geometry, density: density)
+    #expect(panel.contentHeight == (density == .standard ? 195 : 255))
     for tab in WorkspaceTab.allCases {
       workspace.select(tab)
       let view = OverlayView(
@@ -469,6 +470,13 @@ func panelCanRenderEveryPageInBothDensities() throws {
   }
 }
 
+@Test @MainActor
+func mediaRendersLongTimestampedLyricsInBothDensities() async throws {
+  let suite = "app.arclet.lyric-render.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  let track = Track(
 private func temporaryFolder() throws -> URL {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
     "arclet-test-\(UUID())")
