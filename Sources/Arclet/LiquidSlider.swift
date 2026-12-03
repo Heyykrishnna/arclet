@@ -11,7 +11,11 @@ struct SliderScale {
   }
 
   func value(at fraction: Double) -> Double {
-    quantized(range.lowerBound + min(1, max(0, fraction)) * (range.upperBound - range.lowerBound))
+    quantized(continuousValue(at: fraction))
+  }
+
+  func continuousValue(at fraction: Double) -> Double {
+    range.lowerBound + min(1, max(0, fraction)) * (range.upperBound - range.lowerBound)
   }
 
   func quantized(_ value: Double) -> Double {
@@ -22,13 +26,37 @@ struct SliderScale {
   }
 }
 
+struct SliderDrag: Equatable {
+  var value: Double
+  private var previewDate: Date?
+
+  init(value: Double) { self.value = value }
+
+  mutating func takePreview(at date: Date) -> Bool {
+    guard previewDate.map({ date.timeIntervalSince($0) >= 1.0 / 15 }) ?? true else { return false }
+    previewDate = date
+    return true
+  }
+}
+
+enum SliderReadout: Equatable {
+  case time, percentage
+
+  @MainActor func text(for value: Double) -> String {
+    switch self {
+    case .time: Workspace.clockText(Int(value))
+    case .percentage: "\(Int((value * 100).rounded()))%"
+    }
+  }
+}
+
 struct LiquidSlider: View {
   let title: String
   @Binding var value: Double
   let range: ClosedRange<Double>
   var step: Double?
   var increment: Double?
-  var valueLabel: String?
+  var readout: SliderReadout?
   var accent = Ink.text
   var height: CGFloat = 28
   var onEditingChanged: (Bool) -> Void = { _ in }
