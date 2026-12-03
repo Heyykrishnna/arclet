@@ -21,10 +21,7 @@ Arclet is a native macOS utility that turns the space around the MacBook camera 
 
 ### Build from Git or a source ZIP
 
-   ```zsh
-   git clone https://github.com/Heyykrishnna/arclet.git
-   cd arclet
-   ```
+For Git, clone the repository and enter its directory.
 
 2. **Build and codesign the app bundle:**
 
