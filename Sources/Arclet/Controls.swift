@@ -104,7 +104,7 @@ struct GlassMenu: View {
       .animation(
         reducedMotion || systemReducedMotion ? nil : .easeOut(duration: 0.14), value: presented)
     }
-    .buttonStyle(SurfaceButton(selected: presented, radius: 7))
+    .buttonStyle(SurfaceButton(selected: presented, radius: 7, restingGlass: false))
     .accessibilityLabel(title)
     .accessibilityValue(value ?? "")
     .popover(isPresented: $presented, arrowEdge: .top) {
@@ -134,7 +134,7 @@ struct GlassMenu: View {
               .frame(height: 28)
               .contentShape(Rectangle())
             }
-            .buttonStyle(SurfaceButton(selected: item.selected, radius: 6))
+            .buttonStyle(SurfaceButton(selected: item.selected, radius: 6, restingGlass: false))
             .accessibilityAddTraits(item.selected ? .isSelected : [])
             .disabled(item.disabled)
           }
@@ -172,7 +172,7 @@ struct GlassSegments<Selection: Hashable>: View {
             .frame(height: 21)
             .contentShape(Rectangle())
         }
-        .buttonStyle(SurfaceButton(selected: selected, radius: 5))
+        .buttonStyle(SurfaceButton(selected: selected, radius: 5, restingGlass: false))
         .accessibilityAddTraits(selected ? .isSelected : [])
       }
     }
@@ -214,7 +214,7 @@ struct GlassToggle: View {
         .frame(width: 44, height: 26, alignment: .trailing)
         .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(SurfaceButton(restingGlass: false))
     .accessibilityLabel(title)
     .accessibilityValue(isOn ? "On" : "Off")
     .accessibilityAddTraits(isOn ? .isSelected : [])
