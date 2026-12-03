@@ -436,6 +436,7 @@ func panelCanRenderEveryPageInBothDensities() throws {
   }
 
   for density in PanelDensity.allCases {
+    workspace.density = density
     panel.update(geometry, density: density)
     for tab in WorkspaceTab.allCases {
       workspace.select(tab)
