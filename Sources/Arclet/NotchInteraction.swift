@@ -3,9 +3,9 @@ import Darwin
 import SwiftUI
 
 enum NotchMotion {
-  static let control = Spring(mass: 0.72, stiffness: 370, damping: 30)
-  static let micro = Spring(mass: 0.65, stiffness: 420, damping: 29)
-  static let pill = Spring(mass: 0.80, stiffness: 350, damping: 28)
+  static let control = Spring(mass: 0.62, stiffness: 510, damping: 34)
+  static let micro = Spring(mass: 0.58, stiffness: 540, damping: 34)
+  static let pill = Spring(mass: 0.65, stiffness: 530, damping: 35)
 }
 
 enum MotionFriction: String, CaseIterable, Identifiable {
@@ -68,27 +68,27 @@ enum MotionProfile: String, CaseIterable, Identifiable {
   func openSpring(friction: MotionFriction = .balanced) -> Spring {
     let base = spring
     return Spring(
-      mass: base.mass * friction.massScale,
-      stiffness: base.stiffness * friction.stiffnessScale,
-      damping: base.damping * friction.dampingScale * 0.96
+      mass: base.mass * friction.massScale * 0.90,
+      stiffness: base.stiffness * friction.stiffnessScale * 1.10,
+      damping: base.damping * friction.dampingScale * 0.94
     )
   }
 
   func closeSpring(friction: MotionFriction = .balanced) -> Spring {
     let base = spring
     return Spring(
-      mass: base.mass * friction.massScale * 1.12,
-      stiffness: base.stiffness * friction.stiffnessScale * 0.88,
-      damping: base.damping * friction.dampingScale * 1.16
+      mass: base.mass * friction.massScale * 0.90,
+      stiffness: base.stiffness * friction.stiffnessScale * 1.07,
+      damping: base.damping * friction.dampingScale * 0.96
     )
   }
 
   var fadeDuration: Double {
     switch self {
-    case .quick: 0.17
-    case .balanced: 0.22
-    case .gentle: 0.29
-    case .fluid: 0.27
+    case .quick: 0.11
+    case .balanced: 0.15
+    case .gentle: 0.21
+    case .fluid: 0.18
     }
   }
 }
