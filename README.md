@@ -51,7 +51,8 @@ The build script compiles the release executable, generates the icon, bundles re
 | macOS cannot verify a local or trusted build. | Attempt to open Arclet once, then go to **System Settings → Privacy & Security → Open Anyway**. Local builds are signed ad hoc by default. [Apple's Gatekeeper instructions](https://support.apple.com/en-us/102445) |
 | macOS says Arclet is damaged, or `codesign --verify` reports a failure. | Download the archive again or rebuild from a clean source copy. Verify the extracted app's signature before attempting another launch. |
 | Arclet launched but no window appeared. | Arclet opens as a menu bar utility. Click its menu bar icon or press **⇧⌥Space**. On an external display, look for the virtual notch at the top edge. |
-| Media controls or the calendar are unavailable after installation. | In **System Settings → Privacy & Security**, check **Automation** for your player or browser and **Calendars** for Agenda. Browser scrubbing and lyrics timing also require the browser's **Allow JavaScript from Apple Events** setting when provided. |
+| Media controls or the calendar are unavailable after installation. | In **System Settings → Privacy & Security**, check **Automation** for Arclet's access to your player and **Calendars** for Agenda. |
+| Arclet shows **Browser setup** for Chrome. | In Chrome, choose **View → Developer → Allow JavaScript from Apple Events**. Return to Arclet and click **Check again**. Apple Music uses macOS Automation permission. [Chromium's AppleScript guide](https://chromium.googlesource.com/experimental/website/+/HEAD/site/developers/applescript.md) |
 
 ### Package a build for sharing
 
@@ -75,20 +76,22 @@ ditto -c -k --keepParent dist/Arclet.app dist/Arclet-app.zip
 
 - **`⇧⌥Space`** — Toggle open/close from anywhere.
 - **`⌘1` – `⌘8`** — Switch directly between **Home**, **Media**, **Agenda**, **Focus**, **Shelf**, **Tools**, **Settings**, and **Agents**.
-- **`Space`** — Toggle media playback when the panel is focused outside text inputs.
+- **`Space`** — Pause or resume media when the panel is focused outside text inputs. The playback button and timeline respond as soon as Arclet receives your input.
 - **Drag down on notch / Drag bottom grabber up** — Interactive rubber-band open/close gestures with haptic feedback on Force Touch trackpads.
 
 ---
 
 ## What it includes
 
+Click or drag across the bottom dock to change sections. A short underline marks keyboard focus. Use the left and right arrow keys to move between sections. [Liquid Glass tabs reference](https://liquidglass.onemorethink.dev/docs/tabs/)
+
 - **Home** shows live playback, the focus timer, the next Calendar event with one-click meeting join, battery status (plus animated charger connect/disconnect HUD pills with live battery percentage), and quick links to Shelf, Notes, Prompter, Mirror, and Clipboard. The playback card adapts its accent and shadow glow to the current album art or website favicon.
-- **Media** controls Apple Music, Spotify, and browser media from Google Chrome, Safari, Arc, Brave, and Microsoft Edge with site favicons, tab switching, and 10-second skips. Switch macOS audio output devices, adjust volume or mute with a compact notch HUD, and view lyrics from LRCLIB, Apple Music, or custom `.lrc` imports. Drag the scrubber to preview the lyrics at a new time, or focus it and use the arrow keys to seek in five-second steps.
+- **Media** controls Apple Music, Spotify, and supported browsers. Pick a player to control it even when another player is active, or choose **Automatic** to let Arclet follow playback. Switch macOS audio outputs, use 10-second skips, and view lyrics from LRCLIB, Apple Music, or custom .lrc imports. Drag the playback scrubber to preview lyrics, then release to seek. The volume slider previews the level as you drag and applies it on release. With the playback scrubber focused, use the arrow keys to seek in five-second steps. The waveform moves during playback and settles on pause. Enable **Settings → Media → Audio-reactive waveform** to have the bars respond to audio levels.
 - **Agenda** reads macOS Calendar (with permission), lets you browse any day, and provides one-click **Join** links for Google Meet, Zoom, Microsoft Teams, Webex, and Whereby. When a timed event begins within **60 seconds**, the right side of the compact notch automatically displays a live countdown such as **52s**.
-- **Focus** combines a dot-matrix timer on an amber glass card, an interactive scrub ruler (15-second steps + trackpad haptics), +/- 1-minute controls, configurable Focus / Short Break / Long Break presets, automatic break chaining, a built-in stopwatch with lap recording, and a persistent to-do checklist.
+- **Focus** shows a countdown above a labelled ruler. Drag or flick it to adjust the duration and settle on a 15-second step. Use the arrow keys for 15-second adjustments or the buttons for one-minute adjustments. Focus also includes presets and automatic break chaining. In **Stopwatch**, drag **Slide to stop** to the end or focus it and press **Return**. **Resume** continues with the saved time and laps. Click a task or its glass checkbox to mark it done. [Time scrubber reference](https://bencho.dev/blocks/time-scrubber)
 - **Shelf** opens automatically when dragging files toward the notch. Drop into **Store** for Quick Look previews, sizes, clipboard copy, Finder reveal, AirDrop share, and drag-out; or drop into **Convert** to convert images (`PNG`, `JPEG`, `HEIC`, `PDF`), video (`MP4`, `M4A`), audio (`M4A`), plain text (`PDF`), or selectable PDFs (`TXT`) without modifying originals.
 - **Tools** includes persistent Notes, a Camera Mirror, an interactive **Teleprompter** with multi-script storage, auto-scroll, and live on-device voice word-tracking with audio-level visualizer, a searchable/pinnable Clipboard History with hex color swatches and links, a native Eyedropper (`HEX`, `RGB`, `HSL`, `SwiftUI`), and an Apple Shortcuts runner.
-- **Agents** displays live local usage for **Codex** and **Claude Code**, including current model, context tokens, plan rate-limit windows, and reset countdowns (`⌘8`).
+- **Agents** displays live local usage for **Codex** and **Claude Code** (⌘8). Switch between a bar and dots, or hover over and select **Used** and **Available** to inspect the reported context window. Plan limits and reset countdowns appear below. [Context meter reference](https://bencho.dev/blocks/context-meter)
 - **Settings** organizes **Appearance** (Liquid Glass / Black / Coast / Solid color / Photo, Accent, Glass finish `Frosted` / `Smoked`, Panel size `Compact` `740 × 326` / `Spacious` `852 × 386`, Display, Horizontal alignment), **Behavior** (Quick / Balanced / Gentle / Fluid motion profiles, Crisp / Balanced / Viscous spring friction, Reduce motion, Trackpad haptics, Remember section, Launch at login), **Media** (Compact activity, Calendar 60s countdown, Browser media detection, Audio-reactive waveform, Automatic lyrics), and **Focus** durations.
 
 ---
@@ -116,7 +119,7 @@ Notes, scripts, tasks, shelf references, and preferences persist locally via `Us
 
 - **Automation:** Controls Apple Music, Spotify, and supported browsers for media playback & site favicons.
 - **Calendar:** Reads events for Agenda and the 60-second pre-meeting countdown.
-- **Audio Capture (macOS 14.2+):** Powers the optional live notch waveform; no audio is stored.
+- **Audio Capture (macOS 14.2+):** Lets the compact notch and Media waveforms respond to the connected player’s audio levels when enabled. No audio is stored.
 - **Camera:** Active only while the Mirror tool is open.
 - **Microphone & Speech Recognition:** Active only while Voice-follow mode is running in the Teleprompter.
 - **Local Assets:** Imported background photos live at `~/Library/Application Support/Arclet/Background.jpg`; imported lyrics live at `~/Library/Application Support/Arclet/Lyrics`. Automatic lyrics query [LRCLIB](https://lrclib.net/docs) by track metadata unless disabled in Settings. Clipboard capture is opt-in, session-only in memory, and filters concealed/transient items.
