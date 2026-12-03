@@ -112,21 +112,35 @@ struct TimerRuler: View, Animatable {
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
   @Environment(\.notchReducedMotion) private var reducedMotion
 
+  nonisolated var animatableData: Double {
+    get { seconds }
+    set { seconds = newValue }
+  }
+
   var body: some View {
     let emphasized = engaged || hovered
     Canvas { context, size in
-      let spacing = size.width / 30
-      let phase = (Double(seconds) / Double(TimerAdjustment.step)).truncatingRemainder(
-        dividingBy: 4)
-      for index in -20...20 {
-        let x = size.width / 2 + (CGFloat(index) + phase) * spacing
+      let spacing = TimerAdjustment.pointsPerStep
+      let phase = seconds / Double(TimerAdjustment.step)
+      let center = Int(phase.rounded(.down))
+      let visible = Int((size.width / (2 * spacing)).rounded(.up)) + 1
+      let first = max(0, center - visible)
+      let last = min(TimerState.adjustmentRange.upperBound / TimerAdjustment.step, center + visible)
+      guard first <= last else { return }
+      for index in first...last {
+        let x = size.width / 2 + (CGFloat(index) - phase) * spacing
         let major = index.isMultiple(of: 4)
-        let length: CGFloat = major ? 12 : 6
-        let bounds = CGRect(x: x - 0.5, y: (size.height - length) / 2, width: 1, height: length)
-        let opacity = major ? 0.44 : 0.22
+        let length: CGFloat = major ? 13 : index.isMultiple(of: 2) ? 8 : 5
+        let bounds = CGRect(x: x - 0.5, y: 19 - length, width: 1, height: length)
         context.fill(
           Path(roundedRect: bounds, cornerRadius: 0.5),
-          with: .color(color.opacity(emphasized ? opacity + 0.10 : opacity)))
+          with: .color(color.opacity(major ? 0.70 : 0.42)))
+        if major {
+          let label = Text("\(index / 4)m")
+            .font(.system(size: 8, weight: .medium, design: .monospaced))
+            .foregroundStyle(color.opacity(0.79))
+          context.draw(label, at: CGPoint(x: x, y: 28))
+        }
       }
     }
     .mask {
@@ -136,12 +150,22 @@ struct TimerRuler: View, Animatable {
           .init(color: .black, location: 0.85), .init(color: .clear, location: 1),
         ], startPoint: .leading, endPoint: .trailing)
     }
-    .overlay {
+    .overlay(alignment: .top) {
       Capsule().fill(color)
-        .frame(width: emphasized ? 3 : 2, height: emphasized ? 22 : 18)
+        .frame(width: emphasized ? 3 : 2, height: 20)
         .shadow(color: color.opacity(emphasized ? 0.33 : 0.16), radius: 3)
+        .padding(.top, 2)
     }
-    .frame(height: 30)
+    .frame(height: 35)
+    .background {
+      RoundedRectangle(cornerRadius: 9)
+        .fill(color.opacity(emphasized ? 0.085 : 0.05))
+    }
+    .overlay {
+      RoundedRectangle(cornerRadius: 9)
+        .strokeBorder(color.opacity(engaged ? 0.25 : 0.10))
+        .allowsHitTesting(false)
+    }
     .contentShape(Rectangle())
     .onHover { hovered = $0 }
     .animation(
