@@ -7,7 +7,7 @@ Arclet is a native macOS utility that turns the space around the MacBook camera 
 ## Requirements
 
 - **Mac:** Apple silicon (`arm64`) running **macOS 14.0 or later** (macOS 26+ enables system `.glassEffect` alongside Metal optical glass).
-- **Toolchain (when building from source):** Xcode or Apple Command Line Tools (`xcode-select --install`) with Swift 6. Zero external Swift package dependencies are required.
+- **Toolchain (when building from source):** Xcode or Apple Command Line Tools with Swift 6.2 or later and the macOS 26 SDK or later. Arclet has zero external Swift package dependencies. [Xcode 26 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-26-release-notes)
 
 ---
 
