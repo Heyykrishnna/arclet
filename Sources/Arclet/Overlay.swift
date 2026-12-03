@@ -337,10 +337,15 @@ final class OverlayController {
 
   private func updateWave() {
     let track = workspace.media.track
-    let enabled =
-      workspace.reactiveWave && workspace.showLive && !workspace.expanded
+    let compactWaveVisible =
+      workspace.showLive && !workspace.expanded && workspace.powerHUD == nil
       && workspace.timer.deadline == nil && workspace.upcomingEventCountdown == nil
-      && !workspace.volumeHUDVisible && !workspace.stopwatch.running && track?.playing == true
+      && !workspace.volumeHUDVisible && !workspace.stopwatch.running
+    let mediaWaveVisible = workspace.expanded && workspace.tab == .media
+    let enabled =
+      workspace.reactiveWave && !workspace.reduceMotion
+      && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      && track?.playing == true && (compactWaveVisible || mediaWaveVisible)
     guard enabled || waveRequested else { return }
     waveRequested = enabled
     workspace.media.meter.update(
@@ -373,25 +378,27 @@ final class OverlayController {
   private func pointerMoved(isDragging: Bool = false) {
     guard let panel, let geometry else { return }
     let cursor = NSEvent.mouseLocation
-    let chip = panelFrames(on: geometry).compact
-    let insideChip = chip.insetBy(dx: -2, dy: -3).intersection(geometry.screen).contains(cursor)
-    if isDragging, insideChip, !workspace.expanded || workspace.tab != .shelf,
-      FileDrop.acceptsActiveDrag()
-    {
-      revealFileTargets()
-      return
-    }
-    if !workspace.expanded {
-      if workspace.dragProgress == nil,
-        hover.shouldOpen(
-          insideChip: insideChip,
-          insideRearmArea: chip.insetBy(dx: -7, dy: -4).contains(cursor),
-          hoverEnabled: workspace.trigger == .hover
-        )
-      {
-        open(.passive)
+    if !workspace.expanded || (isDragging && workspace.tab != .shelf) {
+      let chip = panelFrames(on: geometry).compact
+      let insideChip = chip.insetBy(dx: -2, dy: -3).intersection(geometry.screen).contains(cursor)
+      if isDragging, insideChip, FileDrop.acceptsActiveDrag() {
+        revealFileTargets()
+        return
       }
-    } else if hover.shouldClose(
+      if !workspace.expanded {
+        if workspace.dragProgress == nil,
+          hover.shouldOpen(
+            insideChip: insideChip,
+            insideRearmArea: chip.insetBy(dx: -7, dy: -4).contains(cursor),
+            hoverEnabled: workspace.trigger == .hover
+          )
+        {
+          open(.passive)
+        }
+        return
+      }
+    }
+    if hover.shouldClose(
       insidePanel: panel.frame.insetBy(dx: -8, dy: -10).contains(cursor),
       heldOpen: workspace.pinned || workspace.popoverOpen || FileDialog.isPresented
         || workspace.background.importing || workspace.dragProgress != nil
@@ -445,8 +452,10 @@ final class OverlayController {
     if flags.isEmpty, event.keyCode == 49, !(panel?.firstResponder is NSTextView),
       workspace.media.track != nil
     {
-      workspace.media.action(.toggle)
-      sendFeedback(.control)
+      if !event.isARepeat {
+        workspace.media.togglePlayback()
+        sendFeedback(.control)
+      }
       return true
     }
     return false
