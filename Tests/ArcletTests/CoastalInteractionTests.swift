@@ -320,6 +320,9 @@ func browserJSMetadataParsesMediaSessionFieldsAndFavicon() throws {
   #expect(BrowserJSMetadata.parse("") == nil)
 
   let pageURL = try #require(URL(string: "https://www.soundcloud.com/artist/track"))
+  let faster = try #require(BrowserJSMetadata.parse(payload + "\u{1f}1.5"))
+  let start = Date(timeIntervalSince1970: 50)
+  let track = try #require(
   let candidates = FaviconResolver.candidates(for: pageURL, explicit: parsed.faviconURL)
   #expect(candidates.first == parsed.faviconURL)
   #expect(candidates.contains(URL(string: "https://www.soundcloud.com/favicon.ico")!))
