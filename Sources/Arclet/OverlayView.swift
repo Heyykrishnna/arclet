@@ -123,7 +123,9 @@ struct OverlayView: View {
             PlaybackWave(
               track: track, theme: workspace.media.albumTheme, fallback: workspace.accent.color,
               meter: workspace.media.meter, reactive: workspace.reactiveWave,
-              paused: workspace.expanded)
+              paused: workspace.expanded
+            )
+            .frame(width: 15, height: 10)
           } else {
             Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold))
           }

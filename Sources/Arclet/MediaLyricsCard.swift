@@ -234,7 +234,7 @@ struct SyncedLyricsView: View {
             Color.clear
           }
         }
-        .frame(width: 14, height: 12)
+        .frame(width: 12, height: 9)
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.bottom] - 1 }
         .accessibilityHidden(true)
         lyricLabel(line, active: active, elapsed: elapsed)

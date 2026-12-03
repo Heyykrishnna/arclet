@@ -241,14 +241,15 @@ struct PlaybackWave: View {
       let phase = PlaybackWaveMotion.phase(for: track, at: context.date)
       let levels = animated && reactive ? meter.levels : nil
       Canvas { graphics, size in
-        let width = size.width / 9
+        let width = min(2.0, max(1.2, size.width / 10))
+        let step = (size.width - width) / 4
         var bars = Path()
         for index in 0..<5 {
           let height =
             size.height
             * PlaybackWaveMotion.height(
               for: index, phase: phase, levels: levels, animated: animated)
-          let x = size.width / 5 * (Double(index) + 0.5) - width / 2
+          let x = step * Double(index)
           bars.addRoundedRect(
             in: CGRect(x: x, y: (size.height - height) / 2, width: width, height: height),
             cornerSize: CGSize(width: width / 2, height: width / 2))
