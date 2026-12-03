@@ -81,11 +81,14 @@ struct SectionBar: View {
       activate(tab)
     } label: {
       HStack(spacing: 4) {
-        Image(systemName: tab.icon).font(.system(size: 11, weight: .semibold))
+        Image(systemName: tab.icon)
+          .font(.system(size: 11, weight: .semibold))
+          .scaleEffect(motion != nil && tab == highlighted ? 1.08 : 1)
         if showTitle {
           Text(tab.rawValue).font(.system(size: 10, weight: .medium)).lineLimit(1)
         }
       }
+      .animation(motion, value: highlighted)
       .foregroundStyle(tab == highlighted ? Ink.text : Ink.secondary)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .contentShape(Rectangle())
