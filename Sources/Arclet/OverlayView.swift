@@ -193,7 +193,7 @@ struct OverlayView: View {
     }
     .padding(.horizontal, 24)
     .padding(.top, layout.contentInset)
-    .padding(.bottom, 10)
+    .padding(.bottom, PanelLayout.bottomInset)
     .foregroundStyle(Ink.text)
     .overlay(alignment: .bottom) {
       if let message = workspace.notification {
@@ -332,7 +332,6 @@ struct OverlayView: View {
         color: workspace.pinned ? accent : Ink.secondary, size: 24, action: pin)
       GlyphButton(icon: "xmark", title: "Collapse Arclet", size: 24, action: close)
     }
-    .frame(height: 25)
   }
 
   private var footer: some View {
