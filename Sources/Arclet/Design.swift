@@ -163,21 +163,27 @@ struct GlyphButton: View {
   let title: String
   var color = Ink.secondary
   var size: CGFloat = 27
+  var animatesIcon = false
   let action: () -> Void
   @Environment(\.notchFeedback) private var feedback
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
 
   var body: some View {
+    let animate = animatesIcon && !systemReducedMotion && !reducedMotion
     Button {
       action()
       feedback(.control)
     } label: {
       Image(systemName: icon)
         .font(.system(size: min(size * 0.48, 17), weight: .semibold))
+        .contentTransition(animate ? .symbolEffect(.replace) : .identity)
+        .animation(animate ? .easeOut(duration: 0.14) : nil, value: icon)
         .frame(width: size, height: size)
         .foregroundStyle(color)
         .contentShape(Rectangle())
     }
-    .buttonStyle(SurfaceButton())
+    .buttonStyle(SurfaceButton(accent: color))
     .accessibilityLabel(title)
     .help(title)
   }
@@ -185,12 +191,14 @@ struct GlyphButton: View {
 
 struct SurfaceButton: ButtonStyle {
   var selected = false
-  var accent = Color.white
+  var accent = Ink.text
   var radius: CGFloat = 8
+  var restingGlass = true
 
   func makeBody(configuration: Configuration) -> some View {
     SurfaceButtonBody(
-      configuration: configuration, selected: selected, accent: accent, radius: radius)
+      configuration: configuration, selected: selected, accent: accent, radius: radius,
+      restingGlass: restingGlass)
   }
 
   private struct SurfaceButtonBody: View {
@@ -198,57 +206,42 @@ struct SurfaceButton: ButtonStyle {
     let selected: Bool
     let accent: Color
     let radius: CGFloat
+    let restingGlass: Bool
     @ViewState private var hover = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
     @Environment(\.notchReducedMotion) private var reducedMotion
 
     private var pressed: Bool { enabled && configuration.isPressed }
-    private var filled: Double { pressed ? 0.20 : selected ? 0.14 : hover && enabled ? 0.083 : 0 }
+    private var strength: Double { pressed ? 0.17 : selected ? 0.11 : hover && enabled ? 0.055 : 0 }
 
     var body: some View {
       let motionAllowed = !reducedMotion && !systemReducedMotion
+      let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
       configuration.label
         .background {
-          RoundedRectangle(cornerRadius: radius)
-            .fill(accent.opacity(filled))
-            .strokeBorder(accent.opacity(selected || pressed ? 0.15 : 0))
-            .animation(motionAllowed ? .easeOut(duration: 0.13) : nil, value: filled)
+          GlassControlChrome(
+            shape: shape, tint: accent, strength: strength,
+            visibility: restingGlass ? 1 : pressed || selected || hover && enabled ? 0.68 : 0
+          )
         }
-        .scaleEffect(pressed && motionAllowed ? 0.975 : 1)
-        .opacity(enabled ? 1 : 0.45)
+        .overlay {
+          if pressed {
+            shape.fill(
+              RadialGradient(
+                colors: [.white.opacity(0.25), .clear], center: .center,
+                startRadius: 0, endRadius: 34)
+            )
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+          }
+        }
+        .scaleEffect(pressed && motionAllowed ? 0.985 : 1)
+        .opacity(enabled ? 1 : 0.46)
         .animation(motionAllowed ? .spring(NotchMotion.control) : nil, value: pressed)
+        .animation(motionAllowed ? .easeOut(duration: 0.10) : nil, value: hover)
         .onHover { hover = $0 }
     }
-  }
-}
-
-struct ActionButton: View {
-  let title: String
-  var icon: String? = nil
-  var tint: Color? = nil
-  let action: () -> Void
-  @Environment(\.colorScheme) private var scheme
-  @Environment(\.notchFeedback) private var feedback
-
-  var body: some View {
-    Button {
-      feedback(.control)
-      action()
-    } label: {
-      HStack(spacing: 6) {
-        if let icon { Image(systemName: icon).font(.system(size: 11, weight: .semibold)) }
-        Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
-      }
-      .padding(.horizontal, 11)
-      .frame(height: 28)
-      .foregroundStyle(tint == nil || scheme == .light ? Ink.text : Color(white: 0.09))
-      .background {
-        if let tint, scheme == .dark { Capsule().fill(tint) }
-      }
-      .liquidFinish(in: Capsule(), tint: scheme == .light ? tint?.opacity(0.26) : nil)
-    }
-    .buttonStyle(SurfaceButton(accent: tint ?? Ink.text, radius: 14))
   }
 }
 
@@ -332,14 +325,16 @@ struct PlaybackButtons: View {
       GlyphButton(icon: "backward.end.fill", title: "Previous track", size: large ? 36 : 25) {
         media.action(.previous)
       }
+      .disabled(!media.canSkipTracks)
       GlyphButton(
         icon: media.track?.playing == true ? "pause.fill" : "play.fill",
         title: media.track?.playing == true ? "Pause" : "Play",
-        color: tint, size: large ? 41 : 29
-      ) { media.action(.toggle) }
+        color: tint, size: large ? 41 : 29, animatesIcon: true
+      ) { media.togglePlayback() }
       GlyphButton(icon: "forward.end.fill", title: "Next track", size: large ? 36 : 25) {
         media.action(.next)
       }
+      .disabled(!media.canSkipTracks)
     }.disabled(media.track == nil)
   }
 }
