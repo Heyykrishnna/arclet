@@ -153,14 +153,16 @@ func upcomingCalendarEventStarts60SecondCountdownAndClearsOnStart() throws {
     AgendaController.upcomingCountdown(
       in: [allDay, meeting], at: meeting.start.addingTimeInterval(-0.4)))
   #expect(atSubSecond.secondsRemaining == 1)
+  #expect(atSubSecond.compactLabel == "1s")
 
   #expect(AgendaController.upcomingCountdown(in: [allDay, meeting], at: meeting.start) == nil)
 
   let workspace = Workspace(defaults: defaults)
   #expect(workspace.showEventCountdown)
   workspace.agenda.todayEvents = [meeting]
-  workspace.tick(at: meeting.start.addingTimeInterval(-45))
-  #expect(workspace.upcomingEventCountdown?.secondsRemaining == 45)
+  workspace.tick(at: meeting.start.addingTimeInterval(-51.5))
+  #expect(workspace.upcomingEventCountdown?.compactLabel == "52s")
+  #expect(Workspace.clockText(52) == "00:52")
 
   workspace.tick(at: meeting.start)
   #expect(workspace.upcomingEventCountdown == nil)
