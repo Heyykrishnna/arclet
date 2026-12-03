@@ -188,12 +188,16 @@ struct GlassSegments<Selection: Hashable>: View {
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
                       .strokeBorder(Ink.line.opacity(0.85), lineWidth: 0.75)
                   }
+                  .matchedGeometryEffect(id: "segmentPill", in: segmentSpace)
+              }
+            }
             .contentShape(Rectangle())
         }
-        .buttonStyle(SurfaceButton(selected: selected, radius: 5, restingGlass: false))
+        .buttonStyle(SurfaceButton(selected: false, radius: 5, restingGlass: false))
         .accessibilityAddTraits(selected ? .isSelected : [])
       }
     }
+    .animation(motion, value: selection)
     .padding(2)
     .background {
       let shape = RoundedRectangle(cornerRadius: 7)
