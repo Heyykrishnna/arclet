@@ -239,7 +239,7 @@ struct SurfaceButton: ButtonStyle {
             .accessibilityHidden(true)
           }
         }
-        .scaleEffect(pressed && motionAllowed ? 0.985 : 1)
+        .scaleEffect(motionAllowed ? (pressed ? 0.93 : hover && enabled ? 1.03 : 1) : 1)
         .opacity(enabled ? 1 : 0.46)
         .animation(motionAllowed ? .spring(NotchMotion.control) : nil, value: pressed)
         .animation(motionAllowed ? .easeOut(duration: 0.10) : nil, value: hover)
