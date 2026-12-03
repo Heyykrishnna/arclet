@@ -53,12 +53,7 @@ The build script compiles the release executable, generates the icon, bundles re
 | Arclet launched but no window appeared. | Arclet opens as a menu bar utility. Click its menu bar icon or press **⇧⌥Space**. On an external display, look for the virtual notch at the top edge. |
 | Media controls or the calendar are unavailable after installation. | In **System Settings → Privacy & Security**, check **Automation** for your player or browser and **Calendars** for Agenda. Browser scrubbing and lyrics timing also require the browser's **Allow JavaScript from Apple Events** setting when provided. |
 
-2. **Extract the downloaded archive:**
-   - Double-click `arclet-main.zip` in **Finder**, or extract via Terminal:
-     ```zsh
-     unzip -q arclet-main.zip
-     cd arclet-main
-     ```
+### Package a build for sharing
 
 3. **Build and install into Applications:**
    ```zsh
