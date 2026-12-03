@@ -164,6 +164,7 @@ struct GlyphButton: View {
   var color = Ink.secondary
   var size: CGFloat = 27
   var animatesIcon = false
+  var restingGlass = false
   let action: () -> Void
   @Environment(\.notchFeedback) private var feedback
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
@@ -183,7 +184,9 @@ struct GlyphButton: View {
         .foregroundStyle(color)
         .contentShape(Rectangle())
     }
-    .buttonStyle(SurfaceButton(accent: color))
+    .buttonStyle(
+      SurfaceButton(accent: color, radius: max(7, size * 0.34), restingGlass: restingGlass)
+    )
     .accessibilityLabel(title)
     .help(title)
   }
@@ -321,17 +324,18 @@ struct PlaybackButtons: View {
   var large = false
 
   var body: some View {
-    HStack(spacing: large ? 12 : 3) {
-      GlyphButton(icon: "backward.end.fill", title: "Previous track", size: large ? 36 : 25) {
+    HStack(spacing: large ? 12 : 4) {
+      GlyphButton(icon: "backward.end.fill", title: "Previous track", size: large ? 34 : 24) {
         media.action(.previous)
       }
       .disabled(!media.canSkipTracks)
       GlyphButton(
         icon: media.track?.playing == true ? "pause.fill" : "play.fill",
         title: media.track?.playing == true ? "Pause" : "Play",
-        color: tint, size: large ? 41 : 29, animatesIcon: true
+        color: tint, size: large ? 40 : 28, animatesIcon: true
       ) { media.togglePlayback() }
-      GlyphButton(icon: "forward.end.fill", title: "Next track", size: large ? 36 : 25) {
+      .background(tint.opacity(0.14), in: Circle())
+      GlyphButton(icon: "forward.end.fill", title: "Next track", size: large ? 34 : 24) {
         media.action(.next)
       }
       .disabled(!media.canSkipTracks)

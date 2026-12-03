@@ -108,7 +108,7 @@ struct AgentContextMeter: View {
       .font(.system(size: 9, weight: .medium))
       .contentShape(Rectangle())
     }
-    .buttonStyle(SurfaceButton(selected: active, accent: tint, radius: 5))
+    .buttonStyle(SurfaceButton(selected: active, accent: tint, radius: 5, restingGlass: false))
     .onHover { inside in
       if inside { legendHover = segment } else if legendHover == segment { legendHover = nil }
     }

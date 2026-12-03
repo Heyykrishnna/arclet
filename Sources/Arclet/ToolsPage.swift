@@ -24,7 +24,7 @@ struct ToolsPage: View {
                 .foregroundStyle(active ? accent : Ink.secondary)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(SurfaceButton(selected: active, accent: accent))
+            .buttonStyle(SurfaceButton(selected: active, accent: accent, restingGlass: false))
             .accessibilityAddTraits(active ? .isSelected : [])
           }
         }
@@ -136,7 +136,7 @@ struct ToolsPage: View {
                       .font(.system(size: 9, design: .monospaced)).foregroundStyle(Ink.secondary)
                     Image(systemName: "doc.on.doc").font(.system(size: 10)).foregroundStyle(accent)
                   }.padding(6).contentShape(Rectangle())
-                }.buttonStyle(SurfaceButton())
+                }.buttonStyle(SurfaceButton(restingGlass: false))
                   .accessibilityHint("Copy this item")
                 if let url = item.linkURL {
                   GlyphButton(icon: "arrow.up.right", title: "Open link", size: 22) {
@@ -261,7 +261,7 @@ struct ToolsPage: View {
                   Label(name, systemImage: "play.circle")
                     .font(.system(size: 12)).lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
-                }.buttonStyle(SurfaceButton())
+                }.buttonStyle(SurfaceButton(restingGlass: false))
                 GlyphButton(icon: "xmark", title: "Remove \(name)", size: 22) {
                   workspace.shortcuts.removeAll { $0 == name }
                 }

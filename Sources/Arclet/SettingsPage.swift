@@ -33,7 +33,9 @@ struct SettingsPage: View {
                 .padding(.horizontal, 8)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(SurfaceButton(selected: section == item, accent: accent))
+            .buttonStyle(
+              SurfaceButton(selected: section == item, accent: accent, restingGlass: false)
+            )
             .accessibilityAddTraits(section == item ? .isSelected : [])
           }
         }

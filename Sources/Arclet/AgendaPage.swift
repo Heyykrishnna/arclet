@@ -70,7 +70,7 @@ struct AgendaPage: View {
       .foregroundStyle(selected ? Color.black : today ? accent : Ink.text)
       .background(selected ? accent : .clear, in: RoundedRectangle(cornerRadius: 5))
     }
-    .buttonStyle(SurfaceButton(radius: 5))
+    .buttonStyle(SurfaceButton(radius: 5, restingGlass: false))
     .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
     .accessibilityAddTraits(selected ? .isSelected : [])
   }

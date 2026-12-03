@@ -22,11 +22,11 @@ struct GlassControlChrome<SurfaceShape: InsettableShape>: View {
         )
       )
       shape.fill(tint.opacity(strength))
-      shape.strokeBorder(Ink.line.opacity(contrast == .increased ? 1 : 0.72))
+      shape.strokeBorder(Ink.line.opacity(contrast == .increased ? 1 : 0.48))
       shape.strokeBorder(
         LinearGradient(
           colors: [
-            .white.opacity(light ? 0.82 : 0.27), .clear, .white.opacity(light ? 0.42 : 0.10),
+            .white.opacity(light ? 0.72 : 0.20), .clear, .white.opacity(light ? 0.34 : 0.08),
           ],
           startPoint: .topLeading, endPoint: .bottomTrailing
         )
