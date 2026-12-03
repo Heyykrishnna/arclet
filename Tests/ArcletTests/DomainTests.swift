@@ -519,6 +519,20 @@ func mediaRendersLongTimestampedLyricsInBothDensities() async throws {
       contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.contentView = view
     await Task.yield()
+    view.layoutSubtreeIfNeeded()
+    let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: frame))
+    view.cacheDisplay(in: frame, to: bitmap)
+    #expect(bitmap.size == frame.size)
+
+    if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+      let url = URL(fileURLWithPath: directory).appendingPathComponent(
+        "\(density.rawValue)-Lyrics.png")
+      let data = try #require(bitmap.representation(using: .png, properties: [:]))
+      try data.write(to: url)
+    }
+  }
+}
+
 private func temporaryFolder() throws -> URL {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
     "arclet-test-\(UUID())")
