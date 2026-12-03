@@ -69,9 +69,9 @@ enum MotionProfile: String, CaseIterable, Identifiable {
   func openSpring(friction: MotionFriction = .balanced) -> Spring {
     let base = spring
     return Spring(
-      mass: base.mass * friction.massScale * 0.90,
-      stiffness: base.stiffness * friction.stiffnessScale * 1.10,
-      damping: base.damping * friction.dampingScale * 0.94
+      mass: base.mass * friction.massScale * 0.88,
+      stiffness: base.stiffness * friction.stiffnessScale * 1.14,
+      damping: base.damping * friction.dampingScale * 0.88
     )
   }
 
