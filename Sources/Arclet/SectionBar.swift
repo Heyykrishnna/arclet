@@ -65,7 +65,10 @@ struct SectionBar: View {
     GlassControlChrome(shape: Capsule(), tint: accent, strength: dragPosition == nil ? 0.26 : 0.34)
       .frame(width: max(0, width - 6), height: 24)
       .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
-      .scaleEffect(x: motion != nil && dragPosition != nil ? 1.04 : 1)
+      .scaleEffect(
+        x: motion != nil && dragPosition != nil ? 1.07 : 1,
+        y: motion != nil && dragPosition != nil ? 0.94 : 1
+      )
       .offset(x: 3 + position * width)
       .allowsHitTesting(false)
       .accessibilityHidden(true)
