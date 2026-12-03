@@ -160,6 +160,10 @@ struct GlassSegments<Selection: Hashable>: View {
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
   @Environment(\.notchReducedMotion) private var reducedMotion
 
+  private var motion: Animation? {
+    reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.pill)
+  }
+
   var body: some View {
     HStack(spacing: 2) {
       ForEach(choices, id: \.self) { value in
