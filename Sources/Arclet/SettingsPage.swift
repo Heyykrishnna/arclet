@@ -99,7 +99,7 @@ struct SettingsPage: View {
       row("Panel size") {
         GlassSegments(
           title: "Panel size", choices: PanelDensity.allCases, selection: $workspace.density
-        ) { $0.rawValue }
+        ) { $0.label }
         .frame(width: 148)
       }
       row("Display") {
