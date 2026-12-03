@@ -30,7 +30,11 @@ cd arclet
 
 For a source ZIP, choose **Code → Download ZIP** on the [repository page](https://github.com/Heyykrishnna/arclet). Extract the archive and open Terminal in the folder that contains `Package.swift` and `scripts/`.
 
-   This compiles the release binary, generates `Arclet.icns`, bundles resources into `dist/Arclet.app`, and verifies the signature.
+```zsh
+./scripts/build-app.zsh
+codesign --verify --strict --verbose=2 dist/Arclet.app
+open dist
+```
 
 3. **Move Arclet to Applications and launch it:**
    ```zsh
