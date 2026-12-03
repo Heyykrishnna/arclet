@@ -59,8 +59,10 @@ struct LiquidSlider: View {
   var readout: SliderReadout?
   var accent = Ink.text
   var height: CGFloat = 28
-  var onEditingChanged: (Bool) -> Void = { _ in }
-  @ViewState private var dragging = false
+  var appliesDuringDrag = false
+  var onPreview: ((Double?) -> Void)?
+  @ViewState private var drag: SliderDrag?
+  @GestureState private var isDragging = false
   @ViewState private var hovering = false
   @FocusState private var focused: Bool
   @Environment(\.notchFeedback) private var feedback
@@ -68,62 +70,25 @@ struct LiquidSlider: View {
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
 
   private var scale: SliderScale { SliderScale(range: range, step: step) }
+  private var displayedValue: Double { drag?.value ?? value }
   private var motion: Animation? {
     reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control)
   }
 
   var body: some View {
-    GeometryReader { proxy in
-      let inset = min(14, proxy.size.width / 2)
-      let span = max(1, proxy.size.width - inset * 2)
-      let fraction = scale.normalized(value)
-      ZStack(alignment: .leading) {
-        Capsule().fill(Ink.text.opacity(0.18)).frame(width: span, height: 5)
-          .offset(x: inset)
-        Capsule()
-          .fill(
-            LinearGradient(
-              colors: [accent.opacity(0.60), accent], startPoint: .leading, endPoint: .trailing)
-          )
-          .frame(width: span * fraction, height: 5)
-          .offset(x: inset)
-        Capsule()
-          .fill(Color.white.opacity(dragging ? 0.38 : 0.60))
-          .overlay {
-            Capsule().strokeBorder(
-              focused ? accent : .white.opacity(0.66), lineWidth: focused ? 2 : 1)
-          }
-          .frame(width: 20, height: 14)
-          .liquidFinish(in: Capsule(), clear: true)
-          .shadow(color: accent.opacity(0.22), radius: 3, x: 0, y: 1)
-          .scaleEffect(dragging ? 1.22 : hovering ? 1.07 : 1)
-          .animation(motion, value: dragging)
-          .animation(motion, value: hovering)
-          .position(x: inset + span * fraction, y: proxy.size.height / 2)
+    HStack(spacing: 4) {
+      if readout == .time {
+        Text(SliderReadout.time.text(for: displayedValue))
+          .frame(width: 44, alignment: .leading)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .contentShape(Rectangle())
-      .gesture(
-        DragGesture(minimumDistance: 0)
-          .onChanged { gesture in
-            if !dragging {
-              dragging = true
-              focused = true
-              onEditingChanged(true)
-            }
-            value = scale.value(at: Double((gesture.location.x - inset) / span))
-          }
-          .onEnded { gesture in
-            value = scale.value(at: Double((gesture.location.x - inset) / span))
-            dragging = false
-            onEditingChanged(false)
-            feedback(.selection)
-          }
-      )
+      sliderTrack
+      if readout == .percentage {
+        Text(SliderReadout.percentage.text(for: displayedValue))
+          .frame(minWidth: 28, alignment: .trailing)
+      }
     }
-    .frame(height: height)
-
-    .onHover { hovering = $0 }
+    .font(.system(size: 10, design: .monospaced))
+    .foregroundStyle(Ink.secondary)
     .focusable()
     .focusEffectDisabled()
     .focused($focused)
