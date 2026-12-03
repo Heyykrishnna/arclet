@@ -34,17 +34,13 @@ struct AgentsPage: View {
       VStack(alignment: .leading, spacing: 7) {
         header(provider, session: session, plan: account?.plan)
         Rectangle().fill(Ink.line).frame(height: 1)
-
-        if reported.isEmpty {
-          windowStatus(provider)
-        } else {
-          rateRows(Array(reported.prefix(2)), tint: tint)
-        }
-
+        AgentContextMeter(session: session, tint: tint)
         ScrollView {
           VStack(alignment: .leading, spacing: 8) {
-            if reported.count > 2 {
-              rateRows(Array(reported.dropFirst(2)), tint: tint)
+            if reported.isEmpty {
+              windowStatus(provider)
+            } else {
+              rateRows(reported, tint: tint)
             }
             if let session {
               sessionMetrics(session)
@@ -116,6 +112,7 @@ struct AgentsPage: View {
           .background(Ink.field, in: Capsule())
       }
     }
+    .frame(height: 27)
   }
 
   @ViewBuilder private func windowStatus(_ provider: AgentProvider) -> some View {
@@ -142,15 +139,6 @@ struct AgentsPage: View {
   }
 
   @ViewBuilder private func sessionMetrics(_ session: AgentSessionUsage) -> some View {
-    if let capacity = session.contextCapacity {
-      let detail =
-        session.contextRemaining.map {
-          "\($0.formatted()) left of \(capacity.formatted())"
-        } ?? "\(capacity.formatted()) tokens"
-      metric("Context", detail)
-    } else if let remaining = session.contextRemainingPercent {
-      metric("Context left", remaining.formatted(.number.precision(.fractionLength(0...1))) + "%")
-    }
     if let usage = session.tokens {
       let total = usage.total.map { "\($0.formatted()) tokens" }
       if let total { metric(usage.label, total) }
@@ -183,16 +171,20 @@ struct AgentsPage: View {
     if let error = controller.claudeError { status(error) }
     switch controller.claudeState {
     case .ready:
-      ActionButton(title: "Connect Claude Code", icon: "link", tint: accent) {
+      ActionButton(
+        title: "Connect Claude Code", icon: "link", tint: accent,
+        pendingTitle: controller.configuringClaude ? "Connecting…" : nil
+      ) {
         Task { await controller.configureClaude(enabled: true) }
       }
-      .disabled(controller.configuringClaude)
       .help("Adds an Arclet status line to your local Claude Code settings.")
     case .connected:
-      ActionButton(title: "Disconnect", icon: "link.badge.minus") {
+      ActionButton(
+        title: "Disconnect", icon: "link.badge.minus", tint: accent,
+        pendingTitle: controller.configuringClaude ? "Disconnecting…" : nil
+      ) {
         Task { await controller.configureClaude(enabled: false) }
       }
-      .disabled(controller.configuringClaude)
       .help("Removes the Arclet status line from your local Claude Code settings.")
     case .custom:
       if let pipeline = controller.bridgePipeline {

@@ -82,6 +82,32 @@ struct AgentSessionUsage: Codable, Equatable, Sendable {
   let windows: [AgentRateWindow]
 }
 
+struct AgentContextUsage: Equatable {
+  let capacity: Int?
+  let remaining: Int?
+  let remainingFraction: Double
+
+  init?(session: AgentSessionUsage?) {
+    guard let session else { return nil }
+    capacity = session.contextCapacity.flatMap { $0 > 0 ? $0 : nil }
+    if let capacity, let remaining = session.contextRemaining, remaining >= 0 {
+      self.remaining = min(remaining, capacity)
+      remainingFraction = Double(min(remaining, capacity)) / Double(capacity)
+    } else if let percent = session.contextRemainingPercent, (0...100).contains(percent) {
+      remaining = nil
+      remainingFraction = percent / 100
+    } else {
+      return nil
+    }
+  }
+
+  var usedFraction: Double { 1 - remainingFraction }
+  var used: Int? {
+    guard let capacity, let remaining else { return nil }
+    return capacity - remaining
+  }
+}
+
 struct CodexAccountUsage: Equatable, Sendable {
   let sampledAt: Date
   let windows: [AgentRateWindow]?
