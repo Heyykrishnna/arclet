@@ -127,6 +127,8 @@ struct FocusPage: View {
     }
   }
 
+  private var motionAllowed: Bool { !reducedMotion && !systemReducedMotion }
+
   private var stopwatchBody: some View {
     let elapsed = workspace.stopwatch.elapsed(at: workspace.date)
     return VStack(spacing: 7) {
@@ -148,17 +150,34 @@ struct FocusPage: View {
       }
       Spacer(minLength: 0)
       HStack(spacing: 7) {
-        ActionButton(
-          title: workspace.stopwatch.running ? "Pause" : "Start",
-          icon: workspace.stopwatch.running ? "pause.fill" : "play.fill",
-          tint: accent
-        ) {
-          workspace.toggleStopwatch()
+        Group {
+          if workspace.stopwatch.running || showingStopFeedback {
+            SlideToConfirm(tint: accent, confirmed: showingStopFeedback) {
+              guard workspace.stopwatch.running else { return }
+              workspace.toggleStopwatch()
+              showingStopFeedback = true
+            }
+          } else {
+            ActionButton(
+              title: elapsed > 0 ? "Resume" : "Start", icon: "play.fill", tint: accent
+            ) { workspace.toggleStopwatch() }
+          }
+        }
+        .frame(width: 126)
+        .task(id: showingStopFeedback) {
+          guard showingStopFeedback else { return }
+          do {
+            try await Task.sleep(for: .milliseconds(650))
+            showingStopFeedback = false
+          } catch {
+            return
+          }
         }
         ActionButton(title: "Lap", icon: "flag") { workspace.lapStopwatch() }
           .disabled(elapsed <= 0)
         ActionButton(title: "Reset", icon: "arrow.counterclockwise") {
           workspace.resetStopwatch()
+          showingStopFeedback = false
         }
         .disabled(elapsed <= 0 && workspace.stopwatch.laps.isEmpty)
       }
