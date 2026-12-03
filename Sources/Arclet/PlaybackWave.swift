@@ -45,6 +45,10 @@ final class PlaybackMeter: Sendable {
     Task { await driver.update(to: process, at: time, meter: self) }
   }
 
+  fileprivate func clear() {
+    storage.withLock { $0 = nil }
+  }
+
   fileprivate func measure(_ input: UnsafePointer<AudioBufferList>) {
     let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
     guard let first = buffers.first, let bytes = first.mData else { return }
@@ -79,6 +83,7 @@ private actor PlaybackTapDriver {
     lastUpdate = time
     if target != next {
       session = nil
+      meter.clear()
       target = next
       retryAfter = 0
     }
