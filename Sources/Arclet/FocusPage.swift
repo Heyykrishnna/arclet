@@ -6,6 +6,7 @@ struct FocusPage: View {
   @ViewState private var mode: FocusToolMode = .timer
   @ViewState private var task = ""
   @ViewState private var scrub: TimerScrub?
+  @ViewState private var showingStopFeedback = false
   @GestureState private var isDragging = false
   @FocusState private var rulerFocused: Bool
   @Environment(\.notchFeedback) private var feedback
@@ -67,9 +68,15 @@ struct FocusPage: View {
   private var countdownBody: some View {
     VStack(spacing: 6) {
       let seconds = scrub?.seconds ?? workspace.timer.seconds(at: workspace.date)
-      VStack(spacing: 5) {
-        DotClock(time: Workspace.clockText(seconds), color: timerInk)
-          .frame(width: 192, height: 40)
+      VStack(spacing: 4) {
+        Text(Workspace.clockText(seconds))
+          .font(.system(size: 34, weight: .semibold, design: .rounded))
+          .monospacedDigit()
+          .foregroundStyle(timerInk)
+          .contentTransition(.numericText(countsDown: true))
+          .animation(scrub == nil && motionAllowed ? .easeOut(duration: 0.18) : nil, value: seconds)
+          .frame(height: 36)
+          .accessibilityHidden(true)
         HStack(spacing: 7) {
           GlyphButton(
             icon: "minus", title: "Subtract 1 minute", color: timerInk, size: 26
@@ -81,7 +88,7 @@ struct FocusPage: View {
           ) { stepTimer(by: 60) }
           .disabled(seconds >= TimerState.adjustmentRange.upperBound || scrub != nil)
         }
-        .frame(maxWidth: 278)
+        .frame(maxWidth: 310)
         if workspace.timer.mode == .focus, workspace.timer.deadline == nil {
           HStack(spacing: 5) {
             ForEach([15, 25, 45], id: \.self) { preset in
@@ -99,7 +106,7 @@ struct FocusPage: View {
                   .padding(.horizontal, 8).padding(.vertical, 3)
                   .background(timerInk.opacity(current ? 0.16 : 0.06), in: Capsule())
               }
-              .buttonStyle(.plain)
+              .buttonStyle(SurfaceButton(restingGlass: false))
             }
           }
         }
