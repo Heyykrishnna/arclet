@@ -187,58 +187,67 @@ struct FocusPage: View {
   }
 
   private func timerRuler(seconds: Int) -> some View {
-    let motion: Animation? =
-      reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control)
-    return TimerRuler(seconds: seconds, color: timerInk, engaged: scrub != nil || rulerFocused)
-      .contentShape(Rectangle())
-      .gesture(
-        DragGesture(minimumDistance: 2)
-          .updating($isDragging) { _, active, _ in active = true }
-          .onChanged { value in
-            var adjustment = scrub ?? TimerScrub(seconds: workspace.timer.seconds(at: Date()))
-            let changed = adjustment.update(translation: value.translation.width)
-            if scrub == nil || changed { scrub = adjustment }
-            if changed { feedback(.timerStep) }
-          }
-          .onEnded { value in
-            guard var adjustment = scrub else { return }
-            if adjustment.update(translation: value.translation.width) { feedback(.timerStep) }
+    let motion: Animation? = motionAllowed ? .smooth(duration: 0.32, extraBounce: 0.04) : nil
+    return TimerRuler(
+      seconds: scrub?.rulerSeconds ?? Double(seconds), color: timerInk,
+      engaged: scrub != nil || rulerFocused
+    )
+    .contentShape(Rectangle())
+    .gesture(
+      DragGesture(minimumDistance: 2)
+        .updating($isDragging) { _, active, _ in active = true }
+        .onChanged { value in
+          var adjustment = scrub ?? TimerScrub(seconds: workspace.timer.seconds(at: Date()))
+          let changed = adjustment.update(translation: -value.translation.width)
+          scrub = adjustment
+          if changed { feedback(.timerStep) }
+        }
+        .onEnded { value in
+          guard var adjustment = scrub else { return }
+          let translation = -value.translation.width
+          let destination =
+            motionAllowed
+            ? TimerAdjustment.releaseTranslation(
+              translation, predicted: -value.predictedEndTranslation.width)
+            : translation
+          if adjustment.update(translation: destination) { feedback(.timerStep) }
+          withAnimation(motion) {
             if adjustment.seconds != adjustment.initialSeconds {
               workspace.adjustTimer(remaining: adjustment.seconds)
             }
             scrub = nil
           }
-      )
-      .onChange(of: isDragging) { _, active in
-        if !active { scrub = nil }
-      }
-      .animation(motion, value: scrub != nil || rulerFocused)
-      .focusable()
-      .focusEffectDisabled()
-      .focused($rulerFocused)
-      .onChange(of: rulerFocused) { _, focused in
-        if focused { requestKeyboard() }
-      }
-      .onKeyPress(.leftArrow) {
-        stepTimer(by: -TimerAdjustment.step)
-        return .handled
-      }
-      .onKeyPress(.rightArrow) {
-        stepTimer(by: TimerAdjustment.step)
-        return .handled
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Time remaining")
-      .accessibilityValue(
-        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds]))
-      )
-      .accessibilityAdjustableAction { direction in
-        switch direction {
-        case .increment: stepTimer(by: TimerAdjustment.step)
-        case .decrement: stepTimer(by: -TimerAdjustment.step)
-        @unknown default: break
         }
+    )
+    .onChange(of: isDragging) { _, active in
+      if !active { scrub = nil }
+    }
+    .focusable()
+    .focusEffectDisabled()
+    .focused($rulerFocused)
+    .onChange(of: rulerFocused) { _, focused in
+      if focused { requestKeyboard() }
+    }
+    .onKeyPress(.leftArrow) {
+      stepTimer(by: -TimerAdjustment.step)
+      return .handled
+    }
+    .onKeyPress(.rightArrow) {
+      stepTimer(by: TimerAdjustment.step)
+      return .handled
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Time remaining")
+    .accessibilityValue(
+      Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds]))
+    )
+    .accessibilityAdjustableAction { direction in
+      switch direction {
+      case .increment: stepTimer(by: TimerAdjustment.step)
+      case .decrement: stepTimer(by: -TimerAdjustment.step)
+      @unknown default: break
       }
+    }
   }
 
   private var taskPanel: some View {
@@ -256,19 +265,17 @@ struct FocusPage: View {
           VStack(spacing: 3) {
             ForEach(workspace.tasks) { item in
               HStack(spacing: 5) {
-                Button {
-                  workspace.toggleTask(item.id)
-                } label: {
-                  HStack(spacing: 7) {
-                    Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
-                      .foregroundStyle(item.done ? accent : Ink.secondary)
-                    Text(item.title).strikethrough(item.done).lineLimit(1)
-                      .foregroundStyle(item.done ? Ink.secondary : Ink.text)
-                    Spacer(minLength: 2)
-                  }.font(.system(size: 12)).frame(height: 24)
-                }.buttonStyle(.plain)
-                  .accessibilityLabel(item.title)
-                  .accessibilityValue(item.done ? "Complete" : "Incomplete")
+                Toggle(
+                  isOn: Binding(
+                    get: { item.done },
+                    set: { workspace.setTaskCompletion(item.id, done: $0) }
+                  )
+                ) {
+                  Text(item.title).strikethrough(item.done).lineLimit(1)
+                    .font(.system(size: 12))
+                    .foregroundStyle(item.done ? Ink.secondary : Ink.text)
+                }
+                .toggleStyle(GlassChecklistStyle(tint: accent))
                 GlyphButton(icon: "xmark", title: "Remove \(item.title)", size: 21) {
                   workspace.removeTask(item.id)
                 }
@@ -289,7 +296,9 @@ struct FocusPage: View {
     let current = workspace.timer.seconds(at: Date())
     let adjusted = TimerAdjustment.seconds(from: current, adding: seconds)
     guard adjusted != current else { return }
-    workspace.adjustTimer(remaining: adjusted)
+    withAnimation(motionAllowed ? .easeOut(duration: 0.18) : nil) {
+      workspace.adjustTimer(remaining: adjusted)
+    }
     feedback(.timerStep)
   }
 
