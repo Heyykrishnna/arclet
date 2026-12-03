@@ -19,7 +19,7 @@ Arclet is a native macOS utility that turns the space around the MacBook camera 
 2. Double-click the app ZIP in Finder to extract **Arclet.app**. Drag the extracted app into **Applications** and open that copy.
 3. For updates, quit Arclet from its menu bar menu before dragging in the new app. Choose **Replace** in Finder, then launch the updated copy. Arclet reads your existing preferences and local data from your user account.
 
-1. **Clone the repository:**
+### Build from Git or a source ZIP
 
    ```zsh
    git clone https://github.com/Heyykrishnna/arclet.git
