@@ -537,8 +537,9 @@ private actor MusicScripts {
     })()
     """
 
-  func metadata(_ player: Player) throws -> Track? {
-    if player.isBrowser { return try browserMetadata(player) }
+  func metadata(_ player: Player, retaining track: Track? = nil) throws -> Track? {
+    try Task.checkCancellation()
+    if player.isBrowser { return try browserMetadata(player, retaining: track) }
     let script = """
       with timeout of 4 seconds
         tell application \(player.scriptTarget)
@@ -576,11 +577,19 @@ private actor MusicScripts {
     )
   }
 
-  private func browserMetadata(_ player: Player) throws -> Track? {
+  private func browserMetadata(_ player: Player, retaining track: Track?) throws -> Track? {
     let audioActive = BrowserAudioProbe.isOutputtingAudio(bundleIdentifier: player.id)
     let tabs = try browserTabs(player)
     guard !tabs.isEmpty else { return nil }
 
+    var retainedTab: BrowserTabCandidate?
+    if let track, let url = track.sourceURL {
+      let matching = tabs.filter { $0.url == url }
+      retainedTab =
+        matching.first {
+          $0.windowIndex == track.tabWindowIndex && $0.tabIndex == track.tabIndex
+        } ?? matching.first
+    }
     let knownTabs = tabs.filter { BrowserMediaSite.isKnownMediaPage(url: $0.url) }
     let prioritized: [BrowserTabCandidate]
     if !knownTabs.isEmpty {
@@ -591,10 +600,18 @@ private actor MusicScripts {
     } else if audioActive {
       let activeTabs = tabs.filter(\.active).sorted { $0.windowIndex < $1.windowIndex }
       prioritized = activeTabs.isEmpty ? Array(tabs.prefix(1)) : activeTabs
+    } else if retainedTab != nil {
+      prioritized = []
     } else {
       return nil
     }
 
+    let candidates =
+      if let retainedTab {
+        [retainedTab]
+          + prioritized.filter {
+            $0.windowIndex != retainedTab.windowIndex || $0.tabIndex != retainedTab.tabIndex
+          }
     var fallbackTrack: Track?
     for candidate in prioritized.prefix(3) {
       let js = try? inspectBrowserTab(
