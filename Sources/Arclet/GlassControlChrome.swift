@@ -96,8 +96,11 @@ private struct ActionDropletStyle: ButtonStyle {
       }
       .foregroundStyle(Ink.text)
       .contentShape(Rectangle())
+      .scaleEffect(motion != nil && hover && !pressed ? 1.025 : 1)
       .opacity(enabled || pending ? 1 : 0.46)
       .animation(motion, value: merged)
+      .animation(motion, value: hover)
+      .onHover { hover = $0 }
     }
   }
 }
