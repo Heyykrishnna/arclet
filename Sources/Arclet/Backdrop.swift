@@ -232,10 +232,10 @@ struct PanelBackdrop: View {
           width: width,
           height: height,
           hardware: hardware,
-          progress: progress,
           isDark: background.systemIsDark,
           reducedTransparency: reducedTransparency
         )
+        .opacity(progress)
       case .black:
         EmptyView()
       case .coast:

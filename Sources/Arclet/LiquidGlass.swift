@@ -341,6 +341,7 @@ final class LiquidGlassMetalHostView: NSView {
   }
 
   override func setFrameSize(_ newSize: NSSize) {
+    guard frame.size != newSize else { return }
     super.setFrameSize(newSize)
     render()
   }
@@ -435,10 +436,11 @@ struct WindowBackdropBlur: NSViewRepresentable {
   }
 
   func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-    nsView.blendingMode = .behindWindow
-    nsView.state = .active
-    nsView.material = material
-    nsView.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+    if nsView.material != material { nsView.material = material }
+    let appearance: NSAppearance.Name = isDark ? .darkAqua : .aqua
+    if nsView.appearance?.name != appearance {
+      nsView.appearance = NSAppearance(named: appearance)
+    }
   }
 }
 
@@ -446,7 +448,6 @@ struct LiquidGlassBackdrop: View {
   let width: CGFloat
   let height: CGFloat
   let hardware: Bool
-  let progress: Double
   let isDark: Bool
   let reducedTransparency: Bool
   @Environment(\.notchWindowGlassEnabled) private var effectsEnabled
@@ -455,19 +456,17 @@ struct LiquidGlassBackdrop: View {
 
   private var parameters: LiquidGlassParameters {
     LiquidGlassParameters(
-      width: width, height: height, hardware: hardware, progress: progress, isDark: isDark,
+      width: width, height: height, hardware: hardware, progress: 1, isDark: isDark,
       finish: finish)
   }
 
   var body: some View {
-    let shell = ShellShape(hardware: hardware, progress: min(1, max(0, progress)))
+    let shell = ShellShape(hardware: hardware, progress: 1)
     ZStack(alignment: .top) {
       if effectsEnabled && !reducedTransparency && !snapshot {
         WindowBackdropBlur(isDark: isDark, finish: finish)
-          .opacity(progress)
       } else {
         fallbackSurface
-          .opacity(progress)
       }
 
       if effectsEnabled && !reducedTransparency && !snapshot
@@ -477,7 +476,6 @@ struct LiquidGlassBackdrop: View {
           .frame(width: width, height: height)
       } else {
         opticalSheenFallback
-          .opacity(progress)
       }
 
       if #available(macOS 26, *), effectsEnabled && !reducedTransparency && !snapshot {
@@ -492,7 +490,6 @@ struct LiquidGlassBackdrop: View {
             ),
             in: shell
           )
-          .opacity(progress)
       }
 
       if hardware {
