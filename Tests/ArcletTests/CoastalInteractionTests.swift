@@ -239,6 +239,20 @@ func timerScrubSignalsOnlyChangedStepsInEitherDirection() {
 }
 
 @Test
+func timerRulerTracksThePointerAndBoundsFlingMomentum() {
+  var scrub = TimerScrub(seconds: 120)
+  let changed = scrub.update(translation: 2)
+  #expect(!changed)
+  #expect(scrub.rulerSeconds == 123.75 && scrub.seconds == 120)
+  let forward = TimerAdjustment.releaseTranslation(8, predicted: 4_000)
+  let backward = TimerAdjustment.releaseTranslation(-8, predicted: -4_000)
+  #expect(forward == 56 && backward == -56)
+  #expect(TimerAdjustment.releaseTranslation(8, predicted: 8) == 8)
+  #expect(TimerAdjustment.seconds(from: 10_790, by: forward) == 10_800)
+  #expect(TimerAdjustment.seconds(from: 15, by: backward) == 1)
+}
+
+@Test
 func playbackMeterRespondsToAudioAndIgnoresInvalidSamples() {
   let silent: [Float] = [0, .nan, 0, .infinity]
   let music: [Float] = [0.3, -0.2, 0.5, -0.2]
@@ -336,4 +350,115 @@ func browserJSMetadataParsesMediaSessionFieldsAndFavicon() throws {
   #expect(candidates.contains(URL(string: "https://www.soundcloud.com/favicon.ico")!))
   #expect(candidates.contains(URL(string: "https://soundcloud.com/favicon.ico")!))
   #expect(candidates.last?.host == "www.google.com")
+}
+
+@Test
+func sectionLensTracksBetweenTabsAndSnapsWithinTheDock() {
+  #expect(SectionTrack.position(at: -20, cellWidth: 80, count: 8) == 0)
+  #expect(SectionTrack.position(at: 120, cellWidth: 80, count: 8) == 1)
+  #expect(SectionTrack.position(at: 170, cellWidth: 80, count: 8) == 1.625)
+  #expect(SectionTrack.position(at: 1_000, cellWidth: 80, count: 8) == 7)
+  #expect(SectionTrack.position(at: .nan, cellWidth: 80, count: 8) == 0)
+  #expect(SectionTrack.position(at: 120, cellWidth: 0, count: 0) == 0)
+}
+
+@Test
+func stopConfirmationRequiresStartingOnTheThumbAndReleasingNearTheEnd() {
+  let width: CGFloat = 26
+  let travel: CGFloat = 96
+  #expect(SlideConfirmation.progress(-20, travel: travel) == 0)
+  #expect(SlideConfirmation.progress(48, travel: travel) == 0.5)
+  #expect(SlideConfirmation.progress(140, travel: travel) == 1)
+  #expect(SlideConfirmation.progress(.infinity, travel: travel) == 0)
+  #expect(
+    !SlideConfirmation.shouldConfirm(start: 8, thumbWidth: width, translation: 0, travel: travel))
+  #expect(
+    !SlideConfirmation.shouldConfirm(start: 8, thumbWidth: width, translation: 86, travel: travel))
+  #expect(
+    !SlideConfirmation.shouldConfirm(start: 35, thumbWidth: width, translation: 96, travel: travel))
+  #expect(
+    !SlideConfirmation.shouldConfirm(start: -1, thumbWidth: width, translation: 96, travel: travel))
+  #expect(!SlideConfirmation.shouldConfirm(start: 8, thumbWidth: width, translation: 96, travel: 0))
+  #expect(
+    SlideConfirmation.shouldConfirm(start: 8, thumbWidth: width, translation: 87, travel: travel))
+}
+
+@Test @MainActor
+func glassControlsRenderConfirmedPendingAndCheckedStates() throws {
+  for scheme in [ColorScheme.light, .dark] {
+    let view = VStack(spacing: 12) {
+      SectionBar(selected: .focus, accent: .cyan, select: { _ in })
+      HStack(spacing: 10) {
+        ActionButton(title: "Connect", icon: "link", tint: .cyan, action: {})
+        ActionButton(
+          title: "Connect", icon: "link", tint: .cyan, pendingTitle: "Connecting…", action: {})
+        ActionButton(title: "Reset", icon: "arrow.counterclockwise", action: {})
+        SlideToConfirm(tint: .cyan, confirmed: false, confirm: {}).frame(width: 126)
+        SlideToConfirm(tint: .cyan, confirmed: true, confirm: {}).frame(width: 126)
+      }
+      VStack(spacing: 4) {
+        Toggle("Check audio sources", isOn: .constant(false))
+        Toggle("Set up focus timer", isOn: .constant(true))
+      }
+      .toggleStyle(GlassChecklistStyle(tint: .cyan))
+    }
+    .foregroundStyle(Ink.text)
+    .padding(16)
+    .frame(width: 650)
+    .background(Ink.popover)
+    .environment(\.colorScheme, scheme)
+    .environment(\.notchWindowGlassEnabled, false)
+    .environment(\.notchSnapshot, true)
+    let renderer = ImageRenderer(content: view)
+    renderer.scale = 2
+    let image = try #require(renderer.cgImage)
+    #expect(image.width == 1_300)
+    #expect(image.height == 332)
+
+    if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+      let png = try #require(
+        NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+      try png.write(
+        to: URL(fileURLWithPath: directory).appendingPathComponent("controls-\(scheme).png"))
+    }
+  }
+}
+
+@Test @MainActor
+func settingChecklistCompletionIsIdempotentAndIgnoresARemovedTask() throws {
+  let suite = "arclet-checklist-\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  workspace.addTask("Check glass controls")
+  let item = try #require(workspace.tasks.first)
+  workspace.setTaskCompletion(item.id, done: true)
+  workspace.setTaskCompletion(item.id, done: true)
+  #expect(workspace.tasks.first?.done == true)
+  workspace.setTaskCompletion(item.id, done: false)
+  #expect(workspace.tasks.first?.done == false)
+  workspace.removeTask(item.id)
+  workspace.setTaskCompletion(item.id, done: true)
+  #expect(workspace.tasks.isEmpty)
+}
+
+@Test
+func sliderPreviewsStayContinuousAndOnlyPublishAtThePreviewCadence() {
+  let scale = SliderScale(range: 0...1, step: 0.02)
+  #expect(scale.continuousValue(at: 0.517) == 0.517)
+  #expect(scale.value(at: 0.517) == 0.52)
+  var drag = SliderDrag(value: 0)
+  var previews: [Double] = []
+  let start = Date(timeIntervalSinceReferenceDate: 50)
+  for tick in 0...120 {
+    drag.value = scale.continuousValue(at: Double(tick) / 120)
+    if drag.takePreview(at: start.addingTimeInterval(Double(tick) / 120)) {
+      previews.append(drag.value)
+    }
+  }
+  #expect(previews.count <= 16)
+  #expect(previews.count > 10)
+  #expect(previews.first == 0)
+  #expect(drag.value == 1)
+  #expect(scale.quantized(drag.value) == 1)
 }
