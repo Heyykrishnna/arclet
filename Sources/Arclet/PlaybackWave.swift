@@ -208,37 +208,58 @@ private final class PlaybackTap {
   }
 }
 
-struct CompactPlaybackWave: View {
+enum PlaybackWaveMotion {
+  static func phase(for track: Track, at date: Date) -> TimeInterval {
+    track.playing ? date.timeIntervalSinceReferenceDate : 0
+  }
+
+  static func height(for bar: Int, phase: TimeInterval, levels: PlaybackLevels?, animated: Bool)
+    -> Double
+  {
+    let index = Double(bar)
+    let motion = animated ? (sin(phase * (5.2 + index * 0.36) - index * 1.35) + 1) / 2 : 0.36
+    let strength = levels.map { max(0.18, $0.loudness * 0.75 + $0.peak * 0.25) } ?? 0.67
+    let taper = 1 - abs(index - 2) * 0.10
+    return (0.15 + strength * (0.28 + motion * 0.57)) * taper
+  }
+}
+
+struct PlaybackWave: View {
   let track: Track
   let theme: AlbumTheme?
   let fallback: Color
   let meter: PlaybackMeter
   let reactive: Bool
-  let paused: Bool
+  var paused = false
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
   @Environment(\.notchReducedMotion) private var reducedMotion
 
   var body: some View {
-    TimelineView(
-      .animation(minimumInterval: 1.0 / 30, paused: paused || reducedMotion || systemReducedMotion)
-    ) { context in
-      let elapsed = track.elapsed(at: context.date)
-      let levels = reactive ? meter.levels : nil
-      let tint = theme?.primary.color ?? fallback
-      let end = theme?.secondary.color ?? fallback
-      HStack(spacing: 1.8) {
-        ForEach(0..<5) { index in
-          let offset = Double(index)
-          let phase = sin(elapsed * (5.2 + offset * 0.36) - offset * 1.35)
-          let motion = reducedMotion || systemReducedMotion ? 0.42 : (phase + 1) / 2
-          let strength = levels.map { $0.loudness * 0.75 + $0.peak * 0.25 } ?? 0.40
-          Capsule().fill(LinearGradient(colors: [end, tint], startPoint: .top, endPoint: .bottom))
-            .frame(width: 1.7, height: 2.5 + 11 * strength * (0.32 + motion * 0.68))
+    let animated = track.playing && !paused && !reducedMotion && !systemReducedMotion
+    let colors = [theme?.secondary.color ?? fallback, theme?.primary.color ?? fallback]
+    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animated)) { context in
+      let phase = PlaybackWaveMotion.phase(for: track, at: context.date)
+      let levels = animated && reactive ? meter.levels : nil
+      Canvas { graphics, size in
+        let width = size.width / 9
+        var bars = Path()
+        for index in 0..<5 {
+          let height =
+            size.height
+            * PlaybackWaveMotion.height(
+              for: index, phase: phase, levels: levels, animated: animated)
+          let x = size.width / 5 * (Double(index) + 0.5) - width / 2
+          bars.addRoundedRect(
+            in: CGRect(x: x, y: (size.height - height) / 2, width: width, height: height),
+            cornerSize: CGSize(width: width / 2, height: width / 2))
         }
+        graphics.fill(
+          bars,
+          with: .linearGradient(
+            Gradient(colors: colors), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
       }
-      .frame(width: 22, height: 16)
-      .shadow(color: tint.opacity(0.43), radius: 3)
     }
+    .allowsHitTesting(false)
     .accessibilityHidden(true)
   }
 }
