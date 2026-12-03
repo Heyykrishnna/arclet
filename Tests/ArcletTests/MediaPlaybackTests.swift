@@ -202,3 +202,106 @@ func rejectedResumeRestoresTheReportedPauseAndPosition() async throws {
   try await waitForPlayback { controller.canSkipTracks }
   #expect(controller.track?.playing == false)
   #expect(controller.track?.position == 52.25)
+  #expect(controller.message == "Apple Music did not resume playback.")
+}
+
+@Test
+func pausedBrowserMediaIsRetainedOnlyForTheControlledSource() throws {
+  let url = try #require(URL(string: "https://video.example/one"))
+  let browserSample = try #require(
+    BrowserJSMetadata.parse(
+      ["A video", "", "", "0", "32.75", "80", "", "", "1"].joined(separator: "\u{1f}")))
+  #expect(
+    BrowserMediaSite.buildTrack(
+      rawTitle: "A video", url: url, player: .chrome, jsMetadata: browserSample,
+      audioActive: false, windowIndex: 1, tabIndex: 2) == nil)
+  let retained = try #require(
+    BrowserMediaSite.buildTrack(
+      rawTitle: "A video", url: url, player: .chrome, jsMetadata: browserSample,
+      audioActive: false, windowIndex: 1, tabIndex: 2, retainPaused: true))
+  #expect(!retained.playing)
+  #expect(retained.position == 32.75)
+}
+
+@MainActor
+private func waitForPlayback(_ condition: @MainActor () async -> Bool) async throws {
+  let deadline = ContinuousClock.now + .seconds(5)
+  while !(await condition()) {
+    guard ContinuousClock.now < deadline else {
+      Issue.record("Timed out waiting for the playback command")
+      return
+    }
+    try await Task.sleep(for: .milliseconds(5))
+  }
+}
+
+private actor PlaybackCommandProbe {
+  private(set) var commands: [MediaAction] = []
+  private var firstReply: CheckedContinuation<Void, Never>?
+
+  func send(_ action: MediaAction) async -> PlaybackSample? {
+    commands.append(action)
+    if commands.count == 1 {
+      await withCheckedContinuation { firstReply = $0 }
+    }
+    guard case .setPlaying(let playing) = action else { return nil }
+    return PlaybackSample(playing: playing, position: 50.5, date: Date())
+  }
+
+  func releaseFirstCommand() {
+    firstReply?.resume()
+    firstReply = nil
+  }
+}
+
+private actor SourceSwitchProbe {
+  let chrome: Track
+  private(set) var reads: [Player] = []
+  private var firstChrome: CheckedContinuation<Void, Never>?
+
+  init(chrome: Track) { self.chrome = chrome }
+
+  func read(_ player: Player) async -> Track? {
+    reads.append(player)
+    if reads == [.chrome] {
+      await withCheckedContinuation { firstChrome = $0 }
+    }
+    return player == .chrome ? chrome : nil
+  }
+
+  func releaseChrome() {
+    firstChrome?.resume()
+    firstChrome = nil
+  }
+}
+
+@Test
+func playbackWaveMovesWithoutAPlaybackClockAndHoldsWhenPaused() {
+  let now = Date(timeIntervalSinceReferenceDate: 10_000)
+  let later = now.addingTimeInterval(0.12)
+  let browser = Track(
+    title: "Browser", artist: "", album: "", player: .chrome, playing: true,
+    position: 0, duration: 0, artworkReference: "", sampledAt: now, playbackRate: nil)
+  #expect(browser.elapsed(at: now) == browser.elapsed(at: later))
+  #expect(
+    PlaybackWaveMotion.phase(for: browser, at: now)
+      != PlaybackWaveMotion.phase(for: browser, at: later))
+
+  let paused = browser.settingPlayback(false, at: now)
+  #expect(
+    PlaybackWaveMotion.phase(for: paused, at: now)
+      == PlaybackWaveMotion.phase(for: paused, at: later))
+}
+
+@Test
+func waveformBarsChangeWithTimeAndLevelsButRestWithMotionDisabled() {
+  let first = PlaybackWaveMotion.height(for: 2, phase: 0, levels: nil, animated: true)
+  let next = PlaybackWaveMotion.height(for: 2, phase: 0.12, levels: nil, animated: true)
+  let loud = PlaybackWaveMotion.height(
+    for: 2, phase: 0.12, levels: PlaybackLevels(loudness: 1, peak: 1, sampledAt: 0),
+    animated: true)
+  let resting = PlaybackWaveMotion.height(for: 2, phase: 0, levels: nil, animated: false)
+  #expect(first != next)
+  #expect(loud > next)
+  #expect(resting == PlaybackWaveMotion.height(for: 2, phase: 100, levels: nil, animated: false))
+}
