@@ -612,24 +612,54 @@ private actor MusicScripts {
           + prioritized.filter {
             $0.windowIndex != retainedTab.windowIndex || $0.tabIndex != retainedTab.tabIndex
           }
+      } else {
+        prioritized
+      }
     var fallbackTrack: Track?
-    for candidate in prioritized.prefix(3) {
-      let js = try? inspectBrowserTab(
-        player, windowIndex: candidate.windowIndex, tabIndex: candidate.tabIndex)
-      let track = BrowserMediaSite.buildTrack(
+    var inspectionFailure: (any Error)?
+    for candidate in candidates.prefix(3) {
+      let retaining =
+        candidate.windowIndex == retainedTab?.windowIndex
+        && candidate.tabIndex == retainedTab?.tabIndex
+      let js: BrowserJSMetadata?
+      let needsBrowserSetup: Bool
+      do {
+        js = try BrowserJSMetadata.parse(
+          executeBrowserJavaScript(Self.inspectJS, player: player, tab: candidate))
+        needsBrowserSetup = false
+      } catch let failure as ScriptFailure where failure.javascriptDisabled {
+        js = nil
+        needsBrowserSetup = true
+      } catch let failure as ScriptFailure where failure.permissionDenied {
+        throw failure
+      } catch {
+        inspectionFailure = error
+        continue
+      }
+      if needsBrowserSetup, retaining, var blockedTrack = track {
+        blockedTrack.tabWindowIndex = candidate.windowIndex
+        blockedTrack.tabIndex = candidate.tabIndex
+        blockedTrack.playbackRate = nil
+        blockedTrack.needsBrowserSetup = true
+        return blockedTrack
+      }
+      var track = BrowserMediaSite.buildTrack(
         rawTitle: candidate.title,
         url: candidate.url,
         player: player,
         jsMetadata: js,
         audioActive: audioActive && (candidate.active || knownTabs.count == 1),
         windowIndex: candidate.windowIndex,
-        tabIndex: candidate.tabIndex
+        tabIndex: candidate.tabIndex,
+        retainPaused: retaining
       )
+      track?.needsBrowserSetup = needsBrowserSetup
       if let track {
-        if track.playing { return track }
+        if retaining || track.playing { return track }
         if fallbackTrack == nil { fallbackTrack = track }
       }
     }
+    if fallbackTrack == nil, let inspectionFailure { throw inspectionFailure }
     return fallbackTrack
   }
 
@@ -734,34 +764,61 @@ private actor MusicScripts {
     }
   }
 
-  private func inspectBrowserTab(_ player: Player, windowIndex: Int, tabIndex: Int) throws
-    -> BrowserJSMetadata?
+  private func executeBrowserJavaScript(_ js: String, player: Player, tab: BrowserTabCandidate)
+    throws -> String
   {
     let command =
       player == .safari
-      ? "do JavaScript (item 3 of argv) in tab (item 2 of argv as integer) of window (item 1 of argv as integer)"
-      : "execute tab (item 2 of argv as integer) of window (item 1 of argv as integer) javascript (item 3 of argv)"
+      ? "do JavaScript (item 3 of argv) in targetTab"
+      : "execute targetTab javascript (item 3 of argv)"
     let script = """
       on run argv
-        with timeout of 2 seconds
+        with timeout of 3 seconds
           tell application \(player.scriptTarget)
             try
-              return \(command) as text
-            on error
-              return ""
+              set targetTab to tab (item 2 of argv as integer) of window (item 1 of argv as integer)
+              set actualURL to (URL of targetTab) as text
+            on error number -1728
+              return "stale"
             end try
+            considering case
+              if actualURL is not (item 4 of argv) then return "stale"
+            end considering
+            return \(command) as text
           end tell
         end timeout
       end run
       """
     let output = try run(
-      script, arguments: [String(windowIndex), String(tabIndex), Self.inspectJS])
-    return BrowserJSMetadata.parse(output)
+      script,
+      arguments: [String(tab.windowIndex), String(tab.tabIndex), js, tab.url.absoluteString])
+    if output == "stale" { throw ScriptFailure(permissionDenied: false, sourceChanged: true) }
+    return output
   }
 
-  func perform(_ action: MediaAction, on track: Track) throws {
-    guard track.player.isBrowser else {
-      _ = try run(
+  private func performNative(_ action: MediaAction, player: Player) throws -> PlaybackSample? {
+    let body: String
+    if case .setPlaying(let playing) = action {
+      body = """
+        set reportedState to player state
+        if (reportedState is playing) is not \(playing) then
+          \(action.script)
+          set reportedState to player state
+          if (reportedState is playing) is not \(playing) then
+            delay 0.08
+            set reportedState to player state
+          end if
+        end if
+        set stateText to "paused"
+        if reportedState is playing then set stateText to "playing"
+        if reportedState is stopped then set stateText to "stopped"
+        set positionText to ""
+        try
+          set positionText to player position as text
+        on error number -1728
+          set positionText to ""
+        end try
+        return stateText & (character id 31) & positionText
         """
         with timeout of 4 seconds
           tell application \(track.player.scriptTarget) to \(action.script)
