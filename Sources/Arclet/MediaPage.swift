@@ -149,14 +149,12 @@ struct MediaPage: View {
             tint: media.albumTheme?.primary.color ?? accent,
             size: workspace.density == .standard ? 52 : 66)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SurfaceButton(restingGlass: false))
         .help("Focus \(track.player.rawValue)")
         VStack(alignment: .leading, spacing: 3) {
           Text(track.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
-          Text(track.artist.isEmpty ? track.player.rawValue : track.artist)
-            .font(.system(size: 11)).foregroundStyle(Ink.secondary).lineLimit(1)
-          if track.player.isBrowser {
-            HStack(spacing: 5) {
+          HStack(spacing: 5) {
+            if track.player.isBrowser {
               if let favicon = media.favicon {
                 Image(nsImage: favicon)
                   .resizable()
@@ -167,28 +165,30 @@ struct MediaPage: View {
               } else {
                 Image(systemName: track.player.icon).font(.system(size: 9))
               }
-              Text(
-                track.siteName.map { "\($0) · \(track.player.rawValue)" } ?? track.player.rawValue
-              )
-              .font(.system(size: 10, weight: .medium))
-              .lineLimit(1)
             }
-            .foregroundStyle(Ink.secondary)
+            Text(track.artist.isEmpty ? track.siteName ?? track.player.rawValue : track.artist)
+              .font(.system(size: 11)).lineLimit(1)
           }
+          .foregroundStyle(Ink.secondary)
         }
         Spacer(minLength: 2)
         VStack(alignment: .trailing, spacing: 3) {
           PlaybackButtons(media: media, tint: accent)
-          if track.duration > 0 && track.playbackRate != nil {
-            HStack(spacing: 3) {
-              GlyphButton(icon: "gobackward.10", title: "Back 10 seconds", size: 22) {
-                media.action(.seek(max(0, track.elapsed(at: Date()) - 10)))
+          Group {
+            if track.duration > 0 && track.playbackRate != nil {
+              HStack(spacing: 3) {
+                GlyphButton(icon: "gobackward.10", title: "Back 10 seconds", size: 22) {
+                  media.action(.seek(max(0, track.elapsed(at: Date()) - 10)))
+                }
+                GlyphButton(icon: "goforward.10", title: "Forward 10 seconds", size: 22) {
+                  media.action(.seek(min(track.duration, track.elapsed(at: Date()) + 10)))
+                }
               }
-              GlyphButton(icon: "goforward.10", title: "Forward 10 seconds", size: 22) {
-                media.action(.seek(min(track.duration, track.elapsed(at: Date()) + 10)))
-              }
+            } else {
+              Color.clear.frame(width: 47).accessibilityHidden(true)
             }
           }
+          .frame(height: 22)
         }
       }
       if track.duration > 0 && track.playbackRate != nil {
@@ -200,11 +200,9 @@ struct MediaPage: View {
   }
 
   private func seekBar(_ track: Track) -> some View {
-    TimelineView(.animation(minimumInterval: 0.1, paused: !track.playing || seeking)) { context in
-      let elapsed = min(track.duration, scrub ?? track.elapsed(at: context.date))
-      HStack(spacing: 3) {
-        Text(Workspace.clockText(Int(elapsed)))
-          .frame(width: 44, alignment: .leading)
+    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !track.playing || scrub != nil)) {
+      context in
+      HStack(spacing: 4) {
         LiquidSlider(
           title: "Playback position",
           value: Binding(
