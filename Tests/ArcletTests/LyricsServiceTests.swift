@@ -30,6 +30,13 @@ func enhancedLyricsKeepWordTimingAcrossRepeatedCuesAndSeeks() throws {
     """)
   #expect(lines.map(\.text) == ["Under the lights", "Under the lights", "Next line"])
   let repeated = try #require(lines.dropFirst().first)
+  #expect(repeated.segments.map(\.text) == ["Under ", "the ", "lights"])
+  let wordTime = try #require(repeated.segments[1].time)
+  #expect(abs(wordTime - 9.45) < Lyrics.timeTolerance)
+
+  #expect(Lyrics.activeIndex(in: lines, at: repeated.time) == 1)
+  #expect(Lyrics.activeIndex(in: lines, at: repeated.time - 0.01) == 0)
+}
 
 @Test
 func exactLyricsLookupEncodesMetadataAndSynchronizesTheCorrectLines() async throws {
