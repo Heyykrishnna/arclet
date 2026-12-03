@@ -9,6 +9,13 @@ func lyricsKeepLiteralTimestampsAndGroupSimultaneousLines() {
     """
     [OFFSET:+250]
     [00:03.10]First voice [00:52]
+    [00:03.10]Second voice
+    [00:04.50]Next line
+    """)
+
+  #expect(lines.map(\.text) == ["First voice [00:52]\nSecond voice", "Next line"])
+  #expect(Lyrics.activeIndex(in: lines, at: 3.34) == nil)
+  #expect(Lyrics.activeIndex(in: lines, at: 3.35) == 0)
 
 @Test
 func exactLyricsLookupEncodesMetadataAndSynchronizesTheCorrectLines() async throws {
