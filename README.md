@@ -57,30 +57,9 @@ The build script compiles the release executable, generates the icon, bundles re
 
 Use `ditto` to preserve the app bundle's structure. For public distribution, sign with Developer ID and notarize the app before making the final ZIP. [Apple's distribution guidance](https://support.apple.com/en-us/102445)
 
-### Option 3: Create or Extract a Shareable `Arclet.app.zip`
-
-- **Package `dist/Arclet.app` into a distributable `.zip`** (always use `ditto` rather than plain `zip` on macOS so symlinks, permissions, and code signatures stay intact):
-  ```zsh
-  ditto -c -k --keepParent dist/Arclet.app dist/Arclet-1.8.0.zip
-  ```
-- **Extract a prebuilt `Arclet-1.8.0.zip`:**
-  - Double-click the `.zip` in **Finder** (or run `ditto -x -k Arclet-1.8.0.zip .`), then drag **Arclet.app** into **Applications**.
-- **Export a clean Git source archive only:**
-  ```zsh
-  git archive --format=zip --prefix=arclet/ -o arclet-source.zip HEAD
-  ```
-
-### First Launch & Gatekeeper
-
-Local builds use an ad-hoc signature (`codesign --force --sign -`). If macOS Gatekeeper blocks launch:
-
-1. Open **System Settings → Privacy & Security → Open Anyway** once for Arclet (or right-click **Arclet.app → Open**).
-2. If transferring a prebuilt `.zip` from another Mac triggers a quarantine prompt, you can inspect and clear quarantine only if you built or trust the archive:
-   ```zsh
-   xattr -dr com.apple.quarantine /Applications/Arclet.app
-   ```
-
-A Developer ID signature and Apple notarization are required for standard public distribution.
+```zsh
+ditto -c -k --keepParent dist/Arclet.app dist/Arclet-app.zip
+```
 
 ---
 
