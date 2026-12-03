@@ -37,6 +37,17 @@ struct SliderDrag: Equatable {
     previewDate = date
     return true
   }
+
+  static func rubberBandFraction(_ raw: Double) -> Double {
+    guard raw.isFinite else { return 0 }
+    if raw < 0 {
+      return -0.028 * (1 - exp(raw * 10))
+    }
+    if raw > 1 {
+      return 1 + 0.028 * (1 - exp(-(raw - 1) * 10))
+    }
+    return raw
+  }
 }
 
 enum SliderReadout: Equatable {
@@ -62,6 +73,9 @@ struct LiquidSlider: View {
   var appliesDuringDrag = false
   var onPreview: ((Double?) -> Void)?
   @ViewState private var drag: SliderDrag?
+  @ViewState private var dragFraction: Double?
+  @ViewState private var settled: (value: Double, until: Date)?
+  @ViewState private var glideDrag = false
   @GestureState private var isDragging = false
   @ViewState private var hovering = false
   @FocusState private var focused: Bool
@@ -70,16 +84,35 @@ struct LiquidSlider: View {
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
 
   private var scale: SliderScale { SliderScale(range: range, step: step) }
-  private var displayedValue: Double { drag?.value ?? value }
-  private var motion: Animation? {
-    reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control)
+  private var motionEnabled: Bool { !reducedMotion && !systemReducedMotion }
+
+  private var activeSettledValue: Double? {
+    guard let settled, Date() < settled.until else { return nil }
+    return settled.value
+  }
+
+  private var displayedValue: Double { drag?.value ?? activeSettledValue ?? value }
+
+  private var visualFraction: Double {
+    if let dragFraction {
+      return dragFraction
+    }
+    return scale.normalized(activeSettledValue ?? value)
+  }
+
+  private var hoverMotion: Animation? {
+    motionEnabled ? .spring(duration: 0.20, bounce: 0.14) : nil
+  }
+
+  private var settleMotion: Animation? {
+    motionEnabled ? .spring(duration: 0.24, bounce: 0.12) : nil
   }
 
   var body: some View {
-    HStack(spacing: 4) {
+    HStack(spacing: 5) {
       if readout == .time {
         Text(SliderReadout.time.text(for: displayedValue))
-          .frame(width: 44, alignment: .leading)
+          .frame(width: 40, alignment: .leading)
       }
       sliderTrack
       if readout == .percentage {
@@ -100,6 +133,13 @@ struct LiquidSlider: View {
       adjust(1)
       return .handled
     }
+    .onChange(of: value) { _, newValue in
+      guard drag == nil, let settled else { return }
+      let tolerance = max(step ?? 0.5, (range.upperBound - range.lowerBound) * 0.008)
+      if abs(newValue - settled.value) <= tolerance || Date() >= settled.until {
+        self.settled = nil
+      }
+    }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(title)
     .accessibilityValue(
@@ -117,37 +157,73 @@ struct LiquidSlider: View {
 
   private var sliderTrack: some View {
     GeometryReader { proxy in
-      let inset = min(14, proxy.size.width / 2)
+      let inset = min(11.0, proxy.size.width / 2)
       let span = max(1, proxy.size.width - inset * 2)
-      let fraction = scale.normalized(displayedValue)
+      let rawFraction = visualFraction
+      let fillFraction = min(1.032, max(0, rawFraction))
+      let thumbEngaged = drag != nil || hovering
+      let centerY = proxy.size.height / 2
+
       ZStack(alignment: .leading) {
-        Capsule().fill(Ink.text.opacity(0.18)).frame(width: span, height: 5)
-          .offset(x: inset)
-        Capsule().fill(accent.opacity(0.85)).frame(width: span, height: 5)
-          .scaleEffect(x: fraction, anchor: .leading)
-          .offset(x: inset)
-        GlassControlChrome(shape: Capsule(), tint: accent, strength: drag != nil ? 0.30 : 0.19)
+        Capsule()
+          .fill(Ink.text.opacity(hovering || drag != nil ? 0.22 : 0.16))
+          .frame(width: span, height: drag != nil ? 5.5 : 4.5)
+          .position(x: inset + span / 2, y: centerY)
+        Capsule()
+          .fill(accent.opacity(drag != nil ? 0.96 : 0.85))
+          .frame(width: max(4, span * fillFraction), height: drag != nil ? 5.5 : 4.5)
+          .position(x: inset + max(4, span * fillFraction) / 2, y: centerY)
+        Capsule()
+          .fill(Ink.popover.opacity(0.92))
           .overlay {
-            Capsule().strokeBorder(focused ? accent : .white.opacity(0.52), lineWidth: 1)
-              .allowsHitTesting(false)
+            Capsule()
+              .strokeBorder(
+                focused
+                  ? accent
+                  : Color.white.opacity(drag != nil ? 0.82 : hovering ? 0.65 : 0.48),
+                lineWidth: focused ? 1.3 : 1)
           }
-          .frame(width: 20, height: 14)
-          .background(Ink.popover.opacity(0.82), in: Capsule())
-          .scaleEffect(motion != nil && drag != nil ? 1.12 : 1)
-          .animation(motion, value: drag != nil)
-          .position(x: inset + span * fraction, y: proxy.size.height / 2)
+          .shadow(
+            color: Color.black.opacity(drag != nil ? 0.30 : 0.20),
+            radius: drag != nil ? 5 : 2.5, x: 0, y: drag != nil ? 2 : 1
+          )
+          .frame(width: 17, height: 11)
+          .scaleEffect(motionEnabled ? (drag != nil ? 1.18 : hovering ? 1.08 : 1) : 1)
+          .position(x: inset + span * rawFraction, y: centerY)
+          .animation(hoverMotion, value: thumbEngaged)
+          .animation(glideDrag ? settleMotion : nil, value: rawFraction)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .contentShape(Rectangle())
+      .onHover { hovering = $0 }
       .gesture(
         DragGesture(minimumDistance: 0)
           .updating($isDragging) { _, active, _ in active = true }
           .onChanged { event in
-            let draft = scale.continuousValue(at: (event.location.x - inset) / span)
+            let raw = (event.location.x - inset) / span
+            let banded = SliderDrag.rubberBandFraction(raw)
+            let draft = scale.continuousValue(at: raw)
+            let isTap = event.translation == .zero
+            if isTap, motionEnabled {
+              glideDrag = true
+              withAnimation(settleMotion) {
+                dragFraction = banded
+              }
+            } else {
+              glideDrag = false
+              dragFraction = banded
+            }
             updateDrag(to: draft, at: event.time)
           }
           .onEnded { event in
-            let destination = scale.value(at: (event.location.x - inset) / span)
+            glideDrag = true
+            let raw = (event.location.x - inset) / span
+            let destination = scale.value(at: raw)
+            let targetFraction = scale.normalized(destination)
+            withAnimation(settleMotion) {
+              dragFraction = targetFraction
+              settled = (destination, Date().addingTimeInterval(0.45))
+            }
             if destination != value { value = destination }
             clearDrag()
             feedback(.selection)
@@ -161,7 +237,10 @@ struct LiquidSlider: View {
   }
 
   private func updateDrag(to draft: Double, at date: Date) {
-    if drag == nil { focused = true }
+    if drag == nil {
+      focused = true
+      settled = nil
+    }
     var next = drag ?? SliderDrag(value: draft)
     next.value = draft
     let shouldPreview = (onPreview != nil || appliesDuringDrag) && next.takePreview(at: date)
@@ -175,8 +254,9 @@ struct LiquidSlider: View {
   }
 
   private func clearDrag() {
-    guard drag != nil else { return }
+    guard drag != nil || dragFraction != nil else { return }
     drag = nil
+    dragFraction = nil
     onPreview?(nil)
   }
 
@@ -184,6 +264,7 @@ struct LiquidSlider: View {
     let amount = increment ?? step ?? (range.upperBound - range.lowerBound) / 20
     let updated = scale.quantized(value + direction * amount)
     guard updated != value else { return }
+    settled = (updated, Date().addingTimeInterval(0.25))
     value = updated
     feedback(.selection)
   }
