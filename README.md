@@ -40,11 +40,18 @@ The build script compiles the release executable, generates the icon, bundles re
 
 ### Installation troubleshooting
 
-1. **Download the repository ZIP:**
-   - Open `https://github.com/Heyykrishnna/arclet`, click **Code → Download ZIP**, or run:
-     ```zsh
-     curl -L https://github.com/Heyykrishnna/arclet/archive/refs/heads/main.zip -o arclet-main.zip
-     ```
+| Symptom | What to do |
+| --- | --- |
+| The ZIP only contains files such as `Package.swift`, `Sources/`, and `scripts/`. | Build the source using the steps above. A prebuilt archive extracts to **Arclet.app**. |
+| The download is incomplete, or Archive Utility cannot expand it. | Download the asset again from the release page. For a prebuilt ZIP, run `ditto -x -k ~/Downloads/Arclet-VERSION.zip .` from the folder where you want to extract it, substituting the downloaded filename. |
+| Terminal reports `invalid active developer path`, or `swift` is missing. | Run `xcode-select --install` and finish the installer. Check `xcode-select -p` and `swift --version`. If you use full Xcode, select it in **Xcode → Settings → Locations → Command Line Tools**. [Apple's command-line tools guide](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools) |
+| The build cannot find `glassEffect` or `GlassEffectContainer`. | Run `xcrun --sdk macosx --show-sdk-version` to check the active SDK. Select tools with the macOS 26 SDK or later. If your Mac can run Arclet but cannot run those tools, use a prebuilt app or build on a Mac with a compatible toolchain. |
+| `./scripts/build-app.zsh` reports `Permission denied` after extracting the source. | From the project root, run `zsh scripts/build-app.zsh`. If the shell reports that the script is missing, open the extracted repository folder first. |
+| Finder asks for administrator credentials to copy to **Applications**. | Use an **Applications** folder inside your home folder (`~/Applications`). The Claude Code integration expects `/Applications/Arclet.app`. |
+| macOS cannot verify a local or trusted build. | Attempt to open Arclet once, then go to **System Settings → Privacy & Security → Open Anyway**. Local builds are signed ad hoc by default. [Apple's Gatekeeper instructions](https://support.apple.com/en-us/102445) |
+| macOS says Arclet is damaged, or `codesign --verify` reports a failure. | Download the archive again or rebuild from a clean source copy. Verify the extracted app's signature before attempting another launch. |
+| Arclet launched but no window appeared. | Arclet opens as a menu bar utility. Click its menu bar icon or press **⇧⌥Space**. On an external display, look for the virtual notch at the top edge. |
+| Media controls or the calendar are unavailable after installation. | In **System Settings → Privacy & Security**, check **Automation** for your player or browser and **Calendars** for Agenda. Browser scrubbing and lyrics timing also require the browser's **Allow JavaScript from Apple Events** setting when provided. |
 
 2. **Extract the downloaded archive:**
    - Double-click `arclet-main.zip` in **Finder**, or extract via Terminal:
