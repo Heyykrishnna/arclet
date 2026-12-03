@@ -57,7 +57,7 @@ struct DotClock: View {
 
 enum TimerAdjustment {
   static let step = 15
-  private static let pointsPerStep: CGFloat = 4
+  static let pointsPerStep: CGFloat = 8
 
   static func seconds(from start: Int, by points: CGFloat) -> Int {
     guard points.isFinite else { return start }
@@ -71,18 +71,32 @@ enum TimerAdjustment {
     let range = TimerState.adjustmentRange
     return min(range.upperBound, max(range.lowerBound, start + offset))
   }
+
+  static func releaseTranslation(_ translation: CGFloat, predicted: CGFloat) -> CGFloat {
+    guard translation.isFinite, predicted.isFinite else { return translation }
+    let maximumGlide = pointsPerStep * 6
+    let lead = (predicted - translation) * 0.32
+    return translation + min(maximumGlide, max(-maximumGlide, lead))
+  }
 }
 
 struct TimerScrub {
   let initialSeconds: Int
   private(set) var seconds: Int
+  private(set) var rulerSeconds: Double
 
   init(seconds: Int) {
     initialSeconds = seconds
     self.seconds = seconds
+    rulerSeconds = Double(seconds)
   }
 
   mutating func update(translation: CGFloat) -> Bool {
+    guard translation.isFinite else { return false }
+    let rawSeconds =
+      Double(initialSeconds)
+      + Double(translation / TimerAdjustment.pointsPerStep) * Double(TimerAdjustment.step)
+    rulerSeconds = min(Double(TimerState.adjustmentRange.upperBound), max(0, rawSeconds))
     let next = TimerAdjustment.seconds(from: initialSeconds, by: translation)
     guard next != seconds else { return false }
     seconds = next
@@ -90,8 +104,8 @@ struct TimerScrub {
   }
 }
 
-struct TimerRuler: View {
-  let seconds: Int
+struct TimerRuler: View, Animatable {
+  var seconds: Double
   let color: Color
   let engaged: Bool
   @ViewState private var hovered = false
