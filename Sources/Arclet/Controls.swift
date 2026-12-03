@@ -170,7 +170,9 @@ struct GlassSegments<Selection: Hashable>: View {
         let selected = value == selection
         Button {
           guard !selected else { return }
-          selection = value
+          withAnimation(motion) {
+            selection = value
+          }
           feedback(.selection)
         } label: {
           Text(label(value)).font(.system(size: 10, weight: selected ? .semibold : .medium))
@@ -178,6 +180,14 @@ struct GlassSegments<Selection: Hashable>: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity)
             .frame(height: 21)
+            .background {
+              if selected {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                  .fill(Ink.text.opacity(0.11))
+                  .overlay {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                      .strokeBorder(Ink.line.opacity(0.85), lineWidth: 0.75)
+                  }
             .contentShape(Rectangle())
         }
         .buttonStyle(SurfaceButton(selected: selected, radius: 5, restingGlass: false))
