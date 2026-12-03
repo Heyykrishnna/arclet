@@ -498,6 +498,13 @@ func mediaRendersLongTimestampedLyricsInBothDensities() async throws {
   }
   guard case .synced(let lines, .player) = lyrics.state else {
     Issue.record("Expected timestamped Apple Music lyrics for the media panel")
+    return
+  }
+  #expect(Lyrics.activeIndex(in: lines, at: track.position) == 1)
+
+  let layout = PanelLayout()
+  let geometry = NotchGeometry(
+    screen: CGRect(x: 0, y: 0, width: 1_510, height: 982), left: nil, right: nil, safeTop: 0)
 private func temporaryFolder() throws -> URL {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
     "arclet-test-\(UUID())")
