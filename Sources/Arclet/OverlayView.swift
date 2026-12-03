@@ -211,6 +211,8 @@ struct OverlayView: View {
         let all = WorkspaceTab.allCases
         let oldIndex = all.firstIndex(of: previous) ?? 0
         let newIndex = all.firstIndex(of: current) ?? 0
+        tabDirection = newIndex >= oldIndex ? 1 : -1
+      }
       footer
         .frame(height: PanelLayout.footerHeight)
     }
@@ -224,7 +226,9 @@ struct OverlayView: View {
           .font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.text)
           .padding(.horizontal, 12).padding(.vertical, 7)
           .background(Ink.popover, in: Capsule())
+          .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
           .padding(.bottom, 60)
+          .transition(
           .allowsHitTesting(false)
           .accessibilityAddTraits(.updatesFrequently)
       }
