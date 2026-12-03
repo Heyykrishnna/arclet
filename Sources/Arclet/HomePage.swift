@@ -34,13 +34,16 @@ struct HomePage: View {
             badge: media.artwork != nil ? media.favicon : nil,
             tint: artColor, size: 92)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SurfaceButton(restingGlass: false))
         .help(media.track.map { "Open \($0.player.rawValue)" } ?? "Open media")
         VStack(alignment: .leading, spacing: 4) {
           HStack(alignment: .top) {
-            Text(media.track?.title ?? "Nothing playing")
-              .font(.system(size: 22, weight: .bold)).tracking(-0.45)
-              .lineLimit(1).minimumScaleFactor(0.72)
+            Text(
+              media.track?.title
+                ?? (media.isSwitchingSource ? "Switching player…" : "Nothing playing")
+            )
+            .font(.system(size: 22, weight: .bold)).tracking(-0.45)
+            .lineLimit(1).minimumScaleFactor(0.72)
             Spacer(minLength: 0)
             GlyphButton(icon: "arrow.up.right", title: "Open media", size: 23) {
               workspace.select(.media)
@@ -88,7 +91,9 @@ struct HomePage: View {
   }
 
   private var playerSubtitle: String {
-    guard let track = media.track else { return "Apple Music, Spotify, or Chrome" }
+    guard let track = media.track else {
+      return media.chosenPlayer?.rawValue ?? "Apple Music, Spotify, or Chrome"
+    }
     if !track.artist.isEmpty {
       if track.player.isBrowser, let site = track.siteName,
         track.artist.caseInsensitiveCompare(site) != .orderedSame
@@ -112,7 +117,7 @@ struct HomePage: View {
           DotClock(time: workspace.timerText, color: accent)
             .frame(width: 90, height: 20)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SurfaceButton(restingGlass: false))
         .accessibilityLabel("Open focus timer")
         .accessibilityValue(workspace.timerText)
         Spacer()
@@ -162,7 +167,7 @@ struct HomePage: View {
           .frame(maxHeight: .infinity)
           .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SurfaceButton(restingGlass: false))
         if let join = nextEvent?.join {
           ActionButton(title: "Join", icon: "video", tint: accent) {
             NSWorkspace.shared.open(join)

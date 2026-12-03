@@ -116,7 +116,7 @@ struct ShelfPage: View {
           Spacer(minLength: 1)
         }
         .frame(height: 30).contentShape(Rectangle())
-      }.buttonStyle(.plain).disabled(!exists)
+      }.buttonStyle(SurfaceButton(restingGlass: false)).disabled(!exists)
         .onDrag {
           guard let provider = NSItemProvider(contentsOf: url) else {
             return NSItemProvider(object: url as NSURL)

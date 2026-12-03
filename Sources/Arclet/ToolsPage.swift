@@ -209,7 +209,7 @@ struct ToolsPage: View {
                         selected ? accent : Ink.line, lineWidth: selected ? 1.5 : 1)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SurfaceButton(restingGlass: false))
                 .accessibilityLabel(item.hex)
                 .help("Copy \(item.hex)")
               }
@@ -241,7 +241,7 @@ struct ToolsPage: View {
       .padding(.horizontal, 6).padding(.vertical, 3)
       .background(Ink.field, in: RoundedRectangle(cornerRadius: 6))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(SurfaceButton(restingGlass: false))
   }
 
   private var shortcuts: some View {

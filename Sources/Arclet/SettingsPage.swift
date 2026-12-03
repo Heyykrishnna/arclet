@@ -84,7 +84,7 @@ struct SettingsPage: View {
                   Circle().strokeBorder(choice == workspace.accent ? color : .clear)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SurfaceButton(restingGlass: false))
             .accessibilityLabel(choice.rawValue)
             .accessibilityAddTraits(choice == workspace.accent ? .isSelected : [])
           }
@@ -125,7 +125,7 @@ struct SettingsPage: View {
         row("Horizontal alignment") {
           LiquidSlider(
             title: "Horizontal alignment", value: $workspace.horizontalOffset,
-            range: -80...80, step: 1, accent: accent
+            range: -80...80, step: 1, accent: accent, appliesDuringDrag: true
           )
           .frame(width: 106)
           GlyphButton(

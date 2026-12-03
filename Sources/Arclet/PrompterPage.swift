@@ -120,7 +120,7 @@ struct PrompterPage: View {
               workspace.pinned ? Color.white.opacity(0.28) : Ink.line)
           }
       }
-      .buttonStyle(.plain)
+      .buttonStyle(SurfaceButton(restingGlass: false))
       .accessibilityLabel(workspace.pinned ? "Unlock panel" : "Lock panel open")
       .help(workspace.pinned ? "Unlock panel" : "Keep panel open while reading")
     }
@@ -189,7 +189,7 @@ struct PrompterPage: View {
           }
           .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SurfaceButton(restingGlass: false))
         .accessibilityAddTraits(selected ? .isSelected : [])
       }
     }
@@ -302,7 +302,7 @@ struct PrompterPage: View {
         }
         .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(SurfaceButton(restingGlass: false))
   }
 
   private var bottomBar: some View {
@@ -379,7 +379,7 @@ struct PrompterPage: View {
           Capsule().strokeBorder(active ? Color.white.opacity(0.35) : Ink.line)
         }
       }
-      .buttonStyle(.plain)
+      .buttonStyle(SurfaceButton(restingGlass: false))
       .disabled(speech.loading || tokens.isEmpty)
     } else {
       Button {
@@ -399,7 +399,7 @@ struct PrompterPage: View {
         .background(running ? accent : Color.white.opacity(0.11), in: Capsule())
         .overlay { Capsule().strokeBorder(running ? accent.opacity(0.5) : Ink.line) }
       }
-      .buttonStyle(.plain)
+      .buttonStyle(SurfaceButton(restingGlass: false))
       .disabled(tokens.isEmpty)
     }
   }
@@ -413,7 +413,7 @@ struct PrompterPage: View {
         Image(systemName: "minus").font(.system(size: 9, weight: .bold))
           .frame(width: 18, height: 22).contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(SurfaceButton(restingGlass: false))
       .disabled(workspace.prompterFontStep <= 1)
       .accessibilityLabel("Decrease text size")
 
@@ -428,7 +428,7 @@ struct PrompterPage: View {
         Image(systemName: "plus").font(.system(size: 9, weight: .bold))
           .frame(width: 18, height: 22).contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(SurfaceButton(restingGlass: false))
       .disabled(workspace.prompterFontStep >= 3)
       .accessibilityLabel("Increase text size")
     }
