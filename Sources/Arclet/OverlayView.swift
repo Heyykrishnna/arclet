@@ -185,9 +185,11 @@ struct OverlayView: View {
           .id(workspace.tab)
           .transition(.opacity)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .frame(height: layout.contentHeight)
+      .clipped()
       .animation(pageAnimation, value: workspace.tab)
       footer
+        .frame(height: PanelLayout.footerHeight)
     }
     .padding(.horizontal, 24)
     .padding(.top, layout.contentInset)
