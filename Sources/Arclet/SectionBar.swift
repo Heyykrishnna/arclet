@@ -35,44 +35,90 @@ struct SectionBar: View {
           .animation(dragPosition == nil ? motion : nil, value: position)
         HStack(spacing: 0) {
           ForEach(sections) { tab in
-            Button {
-              activate(tab)
-            } label: {
-              HStack(spacing: 5) {
-                Image(systemName: tab.icon).font(.system(size: 12, weight: .medium))
-                if tab != .settings {
-                  Text(tab.rawValue).font(.system(size: 11, weight: .medium)).lineLimit(1)
-                }
-              }
-              .foregroundStyle(tab == selected ? accent : Ink.secondary)
-              .scaleEffect(tab == selected && motion != nil ? 1.03 : 1)
-              .animation(motion, value: selected)
-              .frame(maxWidth: .infinity, maxHeight: .infinity)
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(SurfaceButton(accent: accent, radius: 12))
-            .accessibilityLabel(tab.rawValue)
-            .accessibilityAddTraits(tab == selected ? .isSelected : [])
-            .help(tab.rawValue)
+            tabButton(tab, highlighted: highlighted, showTitle: width >= 65)
           }
         }
       }
-      .contentShape(Rectangle())
+      .contentShape(Capsule())
       .simultaneousGesture(
         DragGesture(minimumDistance: 8)
-          .onChanged { gesture in
-            guard width > 0 else { return }
-            dragPosition = min(
-              CGFloat(sections.count - 1), max(0, gesture.location.x / width - 0.5))
+          .updating($dragging) { _, active, _ in active = true }
+          .onChanged { value in
+            dragPosition = SectionTrack.position(
+              at: value.location.x, cellWidth: width, count: sections.count)
           }
-          .onEnded { _ in
-            guard let position = dragPosition else { return }
-            activate(sections[Int(position.rounded())])
+          .onEnded { value in
+            let destination = SectionTrack.position(
+              at: value.location.x, cellWidth: width, count: sections.count)
+            activate(sections[Int(destination.rounded())])
             dragPosition = nil
           }
       )
+      .onChange(of: dragging) { _, active in
+        if !active { dragPosition = nil }
+      }
     }
     .frame(height: 30)
+  }
+
+  private func lens(width: CGFloat, position: CGFloat) -> some View {
+    GlassControlChrome(shape: Capsule(), tint: accent, strength: dragPosition == nil ? 0.26 : 0.34)
+      .frame(width: max(0, width - 6), height: 24)
+      .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
+      .scaleEffect(x: motion != nil && dragPosition != nil ? 1.04 : 1)
+      .offset(x: 3 + position * width)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+
+  private func tabButton(_ tab: WorkspaceTab, highlighted: WorkspaceTab, showTitle: Bool)
+    -> some View
+  {
+    Button {
+      activate(tab)
+    } label: {
+      HStack(spacing: 4) {
+        Image(systemName: tab.icon).font(.system(size: 11, weight: .semibold))
+        if showTitle {
+          Text(tab.rawValue).font(.system(size: 10, weight: .medium)).lineLimit(1)
+        }
+      }
+      .foregroundStyle(tab == highlighted ? Ink.text : Ink.secondary)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .contentShape(Rectangle())
+      .overlay(alignment: .bottom) {
+        if focusedTab == tab {
+          Capsule()
+            .fill(Ink.text.opacity(0.88))
+            .frame(width: 10, height: 2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+      }
+    }
+    .buttonStyle(SurfaceButton(accent: accent, radius: 13, restingGlass: false))
+    .focusable()
+    .focusEffectDisabled()
+    .focused($focusedTab, equals: tab)
+    .onKeyPress(.leftArrow) { move(from: tab, by: -1) }
+    .onKeyPress(.rightArrow) { move(from: tab, by: 1) }
+    .onKeyPress(.return) {
+      activate(tab)
+      return .handled
+    }
+    .accessibilityLabel(tab.rawValue)
+    .accessibilityAddTraits(tab == selected ? .isSelected : [])
+    .help(tab.rawValue)
+  }
+
+  private func move(from tab: WorkspaceTab, by step: Int) -> KeyPress.Result {
+    guard let index = sections.firstIndex(of: tab), sections.indices.contains(index + step) else {
+      return .handled
+    }
+    let destination = sections[index + step]
+    focusedTab = destination
+    activate(destination)
+    return .handled
   }
 
   private func activate(_ tab: WorkspaceTab) {
