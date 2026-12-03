@@ -505,6 +505,20 @@ func mediaRendersLongTimestampedLyricsInBothDensities() async throws {
   let layout = PanelLayout()
   let geometry = NotchGeometry(
     screen: CGRect(x: 0, y: 0, width: 1_510, height: 982), left: nil, right: nil, safeTop: 0)
+  for density in PanelDensity.allCases {
+    workspace.density = density
+    layout.update(geometry, density: density)
+    let content = OverlayView(
+      workspace: workspace, layout: layout, chipAction: {}, close: {}, pin: {}
+    )
+    .environment(\.notchWindowGlassEnabled, false)
+    .frame(width: layout.width, height: layout.height)
+    let view = NSHostingView(rootView: content)
+    let frame = CGRect(x: 0, y: 0, width: layout.width, height: layout.height)
+    let window = NSWindow(
+      contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.contentView = view
+    await Task.yield()
 private func temporaryFolder() throws -> URL {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
     "arclet-test-\(UUID())")
