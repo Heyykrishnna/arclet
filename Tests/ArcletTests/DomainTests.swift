@@ -360,7 +360,7 @@ func workspacePersistsNotesTasksAndShelfWithoutMovingOriginalFiles() throws {
   original.addTask("   ")
   original.addTask("  Send revisions   ")
   let task = try #require(original.tasks.first)
-  original.toggleTask(task.id)
+  original.setTaskCompletion(task.id, done: true)
 
   let dir = try temporaryFolder()
   defer { try? FileManager.default.removeItem(at: dir) }

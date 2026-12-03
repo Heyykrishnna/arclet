@@ -240,3 +240,18 @@ func onlyOneInstanceCanOwnTheNotchAtATime() throws {
   let replacement = NotchInstanceLock(url: url)
   #expect(replacement != nil)
 }
+
+@Test
+func balancedCollapseAndDockSettlePromptlyWithoutVisibleOvershoot() {
+  let close = MotionProfile.balanced.closeSpring()
+  let dock = NotchMotion.pill
+  let closeProgress = close.value(target: 1.0, initialVelocity: 0, time: 0.27)
+  let dockProgress = dock.value(target: 1.0, initialVelocity: 0, time: 0.18)
+  #expect(closeProgress >= 0.975)
+  #expect(dockProgress >= 0.97)
+  for frame in 1...24 {
+    let seconds = Double(frame) / 60
+    #expect(close.value(target: 1.0, initialVelocity: 0, time: seconds) <= 1.01)
+    #expect(dock.value(target: 1.0, initialVelocity: 0, time: seconds) <= 1.01)
+  }
+}

@@ -1,7 +1,67 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import Arclet
+
+@Test
+func contextMeterUsesContextMeasurementsInsteadOfSessionTotals() throws {
+  let date = Date(timeIntervalSince1970: 100)
+  let usage = AgentSessionUsage(
+    model: "Model", modelID: nil, effort: nil, sampledAt: date,
+    tokens: AgentTokenUsage(label: "Session tokens", input: 90_000, output: 20_000),
+    contextCapacity: 200_000, contextRemaining: 150_000, contextRemainingPercent: 65,
+    windows: [])
+  let context = try #require(AgentContextUsage(session: usage))
+  #expect(context.remaining == 150_000 && context.used == 50_000)
+  #expect(context.remainingFraction == 0.75 && context.usedFraction == 0.25)
+
+  let percentOnly = AgentSessionUsage(
+    model: "Model", modelID: nil, effort: nil, sampledAt: date, tokens: nil,
+    contextCapacity: 200_000, contextRemaining: nil, contextRemainingPercent: 12.5, windows: [])
+  let partial = try #require(AgentContextUsage(session: percentOnly))
+  #expect(partial.remainingFraction == 0.125)
+  #expect(partial.used == nil && partial.remaining == nil)
+
+  let missing = AgentSessionUsage(
+    model: "Model", modelID: nil, effort: nil, sampledAt: date, tokens: usage.tokens,
+    contextCapacity: 200_000, contextRemaining: nil, contextRemainingPercent: nil, windows: [])
+  #expect(AgentContextUsage(session: missing) == nil)
+}
+
+@Test @MainActor
+func contextMeterRendersDifferentDisplaysAtBothPanelDensities() throws {
+  let suite = "arclet-context-render-\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let fixture = AgentSessionUsage(
+    model: "Model", modelID: nil, effort: nil, sampledAt: .distantPast, tokens: nil,
+    contextCapacity: 200_000, contextRemaining: 120_000, contextRemainingPercent: nil, windows: [])
+
+  for density in PanelDensity.allCases {
+    var images: [Data] = []
+    for style in ["bar", "dots"] {
+      defaults.set(style, forKey: "agentContextDisplay")
+      let view = AgentContextMeter(session: fixture, tint: .blue)
+        .frame(width: (density.width - 57) / 2 - 22)
+        .padding(11)
+        .background(.white)
+        .environment(\.colorScheme, .light)
+        .defaultAppStorage(defaults)
+      let image = try #require(ImageRenderer(content: view).cgImage)
+      let data = try #require(
+        NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+      images.append(data)
+      if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+        let url = URL(fileURLWithPath: directory).appendingPathComponent(
+          "\(density.rawValue)-Context-\(style).png")
+        try data.write(to: url)
+      }
+    }
+    #expect(images.first != images.last)
+  }
+}
 
 @Test
 func codexUsageReadsTheLatestModelTokensAndWindowsFromLocalEvents() throws {
