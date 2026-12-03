@@ -75,6 +75,7 @@ struct Track: Equatable, Sendable {
   var tabWindowIndex: Int? = nil
   var tabIndex: Int? = nil
   var playbackRate: Double? = 1
+  var needsBrowserSetup = false
 
   var signature: String {
     var parts = [player.id, artist, title, album]
@@ -84,12 +85,21 @@ struct Track: Equatable, Sendable {
 
   func seeking(to requested: Double, at date: Date) -> Track {
     let seconds = requested.isFinite ? max(0, requested) : position
-    return Track(
+    return sampled(playing: playing, position: seconds, at: date)
+  }
+
+  func settingPlayback(_ playing: Bool, at date: Date = Date()) -> Track {
+    sampled(playing: playing, position: elapsed(at: date), at: date)
+  }
+
+  func sampled(playing: Bool, position: Double, at date: Date) -> Track {
+    Track(
       title: title, artist: artist, album: album, player: player, playing: playing,
-      position: duration > 0 ? min(duration, seconds) : seconds,
+      position: duration > 0 ? min(duration, position) : position,
       duration: duration, artworkReference: artworkReference, sampledAt: date,
       sourceURL: sourceURL, faviconURL: faviconURL, siteName: siteName,
-      tabWindowIndex: tabWindowIndex, tabIndex: tabIndex, playbackRate: playbackRate)
+      tabWindowIndex: tabWindowIndex, tabIndex: tabIndex, playbackRate: playbackRate,
+      needsBrowserSetup: needsBrowserSetup)
   }
 
   func elapsed(at date: Date) -> Double {
@@ -99,23 +109,56 @@ struct Track: Equatable, Sendable {
   }
 }
 
-enum MediaAction: Sendable {
-  case previous, toggle, next
+enum MediaAction: Equatable, Sendable {
+  case previous, next
+  case setPlaying(Bool)
   case seek(Double)
 
   var script: String {
     switch self {
     case .previous: "previous track"
-    case .toggle: "playpause"
+    case .setPlaying(let playing): playing ? "play" : "pause"
     case .next: "next track"
     case .seek(let time): "set player position to \(max(0, time.isFinite ? time : 0))"
     }
   }
 }
 
-private struct ScriptFailure: Error, Sendable {
+struct PlaybackSample: Sendable {
+  let playing: Bool
+  let position: Double?
+  let date: Date
+
+  static func parse(_ raw: String, at date: Date = Date()) -> Self? {
+    let fields = raw.components(separatedBy: "\u{1f}")
+    guard fields.count == 2, ["playing", "paused", "stopped"].contains(fields[0]) else {
+      return nil
+    }
+    let position = Double(fields[1].replacingOccurrences(of: ",", with: "."))
+      .flatMap { $0.isFinite ? max(0, $0) : nil }
+    return Self(playing: fields[0] == "playing", position: position, date: date)
+  }
+}
+
+struct ScriptFailure: Error, Sendable {
   var permissionDenied: Bool
   var javascriptDisabled = false
+  var sourceChanged = false
+  var mediaUnavailable = false
+
+  static func fromDiagnostic(_ message: String) -> Self {
+    let diagnostic = message.trimmingCharacters(in: .whitespacesAndNewlines)
+    let denied = diagnostic.hasSuffix("(-1743)")
+    return Self(
+      permissionDenied: denied,
+      javascriptDisabled: !denied
+        && (diagnostic.localizedCaseInsensitiveContains(
+          "Executing JavaScript through AppleScript is turned off")
+          || diagnostic.localizedCaseInsensitiveContains("To use 'do JavaScript', you must enable")
+          || diagnostic.localizedCaseInsensitiveContains(
+            "enable 'Allow JavaScript from Apple Events'")),
+      sourceChanged: diagnostic.hasSuffix("(-1728)"))
+  }
 }
 
 struct BrowserJSMetadata: Equatable, Sendable {
@@ -304,12 +347,15 @@ enum BrowserMediaSite {
     audioActive: Bool,
     windowIndex: Int?,
     tabIndex: Int?,
-    now: Date = Date()
+    now: Date = Date(),
+    retainPaused: Bool = false
   ) -> Track? {
     guard isSupportedWebURL(url) else { return nil }
     let knownMedia = isKnownMediaPage(url: url)
     let playing = jsMetadata?.playing ?? audioActive
-    guard playing || knownMedia else { return nil }
+    guard playing || knownMedia || retainPaused && jsMetadata?.playbackRate != nil else {
+      return nil
+    }
 
     let site = siteName(for: url)
     let cleaned = cleanTitle(jsMetadata?.title ?? rawTitle, url: url)
