@@ -102,7 +102,8 @@ struct GlassMenu: View {
         shape.strokeBorder(Ink.line.opacity(presented ? 1 : 0.76))
       }
       .animation(
-        reducedMotion || systemReducedMotion ? nil : .easeOut(duration: 0.14), value: presented)
+        reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control),
+        value: presented)
     }
     .buttonStyle(SurfaceButton(selected: presented, radius: 7, restingGlass: false))
     .accessibilityLabel(title)
@@ -154,7 +155,10 @@ struct GlassSegments<Selection: Hashable>: View {
   let choices: [Selection]
   @Binding var selection: Selection
   let label: (Selection) -> String
+  @Namespace private var segmentSpace
   @Environment(\.notchFeedback) private var feedback
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
 
   var body: some View {
     HStack(spacing: 2) {
