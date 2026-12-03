@@ -23,6 +23,13 @@ func lyricsKeepLiteralTimestampsAndGroupSimultaneousLines() {
 @Test
 func enhancedLyricsKeepWordTimingAcrossRepeatedCuesAndSeeks() throws {
   let lines = Lyrics.parse(
+    """
+    [offset:-100]
+    [00:02.00][00:09.00]<00:02.00>Under <00:02.55>the <00:02.80>lights<00:03.40>
+    [00:12]Next line
+    """)
+  #expect(lines.map(\.text) == ["Under the lights", "Under the lights", "Next line"])
+  let repeated = try #require(lines.dropFirst().first)
 
 @Test
 func exactLyricsLookupEncodesMetadataAndSynchronizesTheCorrectLines() async throws {
