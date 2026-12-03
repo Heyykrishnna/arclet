@@ -461,4 +461,9 @@ func sliderPreviewsStayContinuousAndOnlyPublishAtThePreviewCadence() {
   #expect(previews.first == 0)
   #expect(drag.value == 1)
   #expect(scale.quantized(drag.value) == 1)
+
+  #expect(SliderDrag.rubberBandFraction(0.5) == 0.5)
+  #expect(SliderDrag.rubberBandFraction(-0.4) < 0 && SliderDrag.rubberBandFraction(-0.4) > -0.029)
+  #expect(SliderDrag.rubberBandFraction(1.4) > 1 && SliderDrag.rubberBandFraction(1.4) < 1.029)
+  #expect(SliderDrag.rubberBandFraction(.nan) == 0)
 }
