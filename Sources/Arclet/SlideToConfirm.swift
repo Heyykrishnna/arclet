@@ -62,3 +62,67 @@ struct SlideToConfirm: View {
           .onChanged { value in
             guard !confirmed, value.startLocation.x >= 0, value.startLocation.x <= diameter + inset
             else {
+              return
+            }
+            let next = SlideConfirmation.progress(value.translation.width, travel: travel)
+            if progress < SlideConfirmation.threshold && next >= SlideConfirmation.threshold {
+              feedback(.selection)
+            }
+            progress = next
+          }
+          .onEnded { value in
+            if SlideConfirmation.shouldConfirm(
+              start: value.startLocation.x, thumbWidth: diameter + inset,
+              translation: value.translation.width, travel: travel)
+            {
+              commit()
+            }
+            reset()
+          }
+      )
+      .onChange(of: dragging) { _, active in
+        if !active { reset() }
+      }
+    }
+    .frame(height: 28)
+    .focusable(!confirmed)
+    .focused($focused)
+    .onChange(of: focused) { _, active in
+      if active { requestKeyboard() }
+    }
+    .onKeyPress(.return) {
+      commit()
+      return .handled
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(confirmed ? "Stopwatch stopped" : "Stop stopwatch")
+    .accessibilityHint(confirmed ? "" : "Slide right or press Return to confirm.")
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { commit() }
+    .help(confirmed ? "Stopwatch stopped" : "Slide to stop the stopwatch, or press Return.")
+  }
+
+  private var thumb: some View {
+    Image(systemName: confirmed ? "checkmark" : "chevron.right")
+      .font(.system(size: 10, weight: .bold))
+      .foregroundStyle(Ink.text)
+      .frame(width: diameter, height: diameter)
+      .background {
+        GlassControlChrome(
+          shape: Circle(), tint: tint,
+          strength: progress >= SlideConfirmation.threshold || confirmed ? 0.28 : 0.11)
+      }
+      .liquidFinish(in: Circle(), tint: tint.opacity(0.24), clear: true)
+      .scaleEffect(x: dragging && progress > 0 && motion != nil ? 1.09 : 1)
+  }
+
+  private func commit() {
+    guard !confirmed else { return }
+    feedback(.control)
+    withAnimation(motion) { confirm() }
+  }
+
+  private func reset() {
+    withAnimation(motion) { progress = 0 }
+  }
+}
