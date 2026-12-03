@@ -120,7 +120,7 @@ struct OverlayView: View {
             }
             .minimumScaleFactor(0.68)
           } else if workspace.showLive, let track = workspace.media.track, track.playing {
-            CompactPlaybackWave(
+            PlaybackWave(
               track: track, theme: workspace.media.albumTheme, fallback: workspace.accent.color,
               meter: workspace.media.meter, reactive: workspace.reactiveWave,
               paused: workspace.expanded)
@@ -136,7 +136,7 @@ struct OverlayView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .contentShape(ShellShape(hardware: layout.hardware, progress: 0))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(SurfaceButton(restingGlass: false))
     .environment(\.colorScheme, .dark)
     .accessibilityLabel("Open Arclet")
     .gesture(
@@ -283,7 +283,7 @@ struct OverlayView: View {
           .background(accent.opacity(0.12), in: Capsule())
           .foregroundStyle(accent)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SurfaceButton(restingGlass: false))
         .accessibilityLabel("Active timer \(workspace.timerText)")
       }
       Text(workspace.day, format: .dateTime.weekday(.wide).day().month(.abbreviated))
@@ -382,7 +382,6 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
         panel
           .frame(width: layout.width, height: layout.height)
           .scaleEffect(motionEnabled ? phase.contentScale : 1, anchor: .top)
-          .blur(radius: motionEnabled ? phase.contentBlur : 0)
           .opacity(phase.panelOpacity)
           .offset(y: motionEnabled ? phase.contentOffset : 0)
           .allowsHitTesting(expanded)
