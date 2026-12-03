@@ -242,7 +242,7 @@ struct SurfaceButton: ButtonStyle {
         .scaleEffect(motionAllowed ? (pressed ? 0.93 : hover && enabled ? 1.03 : 1) : 1)
         .opacity(enabled ? 1 : 0.46)
         .animation(motionAllowed ? .spring(NotchMotion.control) : nil, value: pressed)
-        .animation(motionAllowed ? .easeOut(duration: 0.10) : nil, value: hover)
+        .animation(motionAllowed ? .spring(NotchMotion.micro) : nil, value: hover)
         .onHover { hover = $0 }
     }
   }
@@ -314,6 +314,7 @@ struct PlayerArt: View {
     }
     .shadow(color: size >= 40 ? tint.opacity(0.36) : .clear, radius: 13, x: 0, y: 5)
     .shadow(color: size >= 40 ? .black.opacity(0.34) : .clear, radius: 6, x: 0, y: 4)
+    .animation(.spring(NotchMotion.page), value: artwork)
     .accessibilityHidden(true)
   }
 }
