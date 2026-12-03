@@ -820,22 +820,46 @@ private actor MusicScripts {
         end try
         return stateText & (character id 31) & positionText
         """
-        with timeout of 4 seconds
-          tell application \(track.player.scriptTarget) to \(action.script)
-        end timeout
-        """)
-      return
+    } else {
+      body = action.script
     }
+    let output = try run(
+      """
+      with timeout of 4 seconds
+        tell application \(player.scriptTarget)
+          \(body)
+        end tell
+      end timeout
+      """)
+    guard case .setPlaying = action else { return nil }
+    return try playbackSample(from: output)
+  }
 
-    guard let wIdx = track.tabWindowIndex, let tIdx = track.tabIndex else {
-      throw ScriptFailure(permissionDenied: false, javascriptDisabled: true)
+  func perform(_ action: MediaAction, on track: Track) throws -> PlaybackSample? {
+    try Task.checkCancellation()
+    guard track.player.isBrowser else { return try performNative(action, player: track.player) }
+
+    guard let wIdx = track.tabWindowIndex, let tIdx = track.tabIndex, let url = track.sourceURL
+    else {
+      throw ScriptFailure(permissionDenied: false, sourceChanged: true)
     }
 
     let js: String
     switch action {
-    case .toggle:
-      js =
-        "(() => { \(Self.mediaElementJS) if (!a) return 'none'; if (a.paused) { a.play(); } else { a.pause(); } return 'ok'; })()"
+    case .setPlaying(let playing):
+      js = """
+        (() => {
+          \(Self.mediaElementJS)
+          if (!a) return 'none';
+          if (\(playing)) {
+            if (a.paused || a.ended) a.play()?.catch(() => false);
+          } else if (!a.paused) {
+            a.pause();
+          }
+          const state = !a.paused && !a.ended ? 'playing' : 'paused';
+          return [state, a.currentTime].join(String.fromCharCode(31));
+        })()
+        """
     case .seek(let seconds):
       let target = max(0, seconds.isFinite ? seconds : 0)
       js =
@@ -848,29 +872,28 @@ private actor MusicScripts {
         "(() => { const a = document.querySelector('video, audio'); if (a && a.currentTime > 4) { a.currentTime = 0; return 'ok'; } const btn = document.querySelector('.ytp-prev-button, [aria-label*=\"Previous\" i], button[data-testid=\"control-button-skip-back\"]'); if (btn) { btn.click(); return 'ok'; } if (a) { a.currentTime = 0; return 'ok'; } return 'none'; })()"
     }
 
-    let command =
-      track.player == .safari
-      ? "do JavaScript (item 3 of argv) in tab (item 2 of argv as integer) of window (item 1 of argv as integer)"
-      : "execute tab (item 2 of argv as integer) of window (item 1 of argv as integer) javascript (item 3 of argv)"
-    let script = """
-      on run argv
-        with timeout of 3 seconds
-          tell application \(track.player.scriptTarget)
-            return \(command) as text
-          end tell
-        end timeout
-      end run
-      """
+    let tab = BrowserTabCandidate(
+      windowIndex: wIdx, tabIndex: tIdx, active: false, url: url, title: track.title)
+    let output: String
     do {
-      let res = try run(script, arguments: [String(wIdx), String(tIdx), js])
-      if res == "none" {
-        throw ScriptFailure(permissionDenied: false, javascriptDisabled: false)
-      }
-    } catch let failure as ScriptFailure {
-      throw failure
-    } catch {
-      throw ScriptFailure(permissionDenied: false, javascriptDisabled: true)
+      output = try executeBrowserJavaScript(js, player: track.player, tab: tab)
+    } catch let failure as ScriptFailure where failure.sourceChanged {
+      let matchingTabs = try browserTabs(track.player).filter { $0.url == url }
+      guard matchingTabs.count == 1, let movedTab = matchingTabs.first,
+        movedTab.windowIndex != wIdx || movedTab.tabIndex != tIdx
+      else { throw failure }
+      output = try executeBrowserJavaScript(js, player: track.player, tab: movedTab)
     }
+    if output == "none" { throw ScriptFailure(permissionDenied: false, mediaUnavailable: true) }
+    guard case .setPlaying = action else { return nil }
+    return try playbackSample(from: output)
+  }
+
+  private func playbackSample(from output: String) throws -> PlaybackSample {
+    guard let sample = PlaybackSample.parse(output) else {
+      throw ScriptFailure(permissionDenied: false)
+    }
+    return sample
   }
 
   func focusTab(for track: Track) throws {
@@ -970,12 +993,7 @@ private actor MusicScripts {
     let errors = stderr.fileHandleForReading.readDataToEndOfFile()
     pid.waitUntilExit()
     guard pid.terminationStatus == 0 else {
-      let message = String(decoding: errors, as: UTF8.self)
-      let jsDisabled =
-        message.localizedCaseInsensitiveContains("JavaScript")
-        || message.localizedCaseInsensitiveContains("Apple Events")
-      throw ScriptFailure(
-        permissionDenied: message.contains("-1743"), javascriptDisabled: jsDisabled)
+      throw ScriptFailure.fromDiagnostic(String(decoding: errors, as: UTF8.self))
     }
     var value = String(decoding: output, as: UTF8.self)
     if value.last == "\n" { value.removeLast() }
@@ -987,16 +1005,23 @@ private actor MusicScripts {
 @Observable
 final class MediaController {
   private let scripts = MusicScripts()
+  private let readSource: @Sendable (Player, Track?) async throws -> Track?
+  private let runningSources: @MainActor () -> [Player]
+  private let sendCommand: @Sendable (MediaAction, Track) async throws -> PlaybackSample?
   private let defaults: UserDefaults
   private var connected: Set<String>
   private var denied: Set<String> = []
   private var lastTrackSignature: String?
   private var artworkTask: Task<Void, Never>?
   private var refreshTask: Task<Void, Never>?
-  private var actionPending = false
-  private var performingSeek = false
+  private var commandTask: Task<Void, Never>?
+  private var activeCommand: MediaAction?
+  private var queuedPlayback: Bool?
   private var queuedSeek: Double?
   private var playbackRevision = 0
+  private var retainedTrack: Track?
+  private var recentBrowserTracks: [Player: Track] = [:]
+  private var launchingPlayer: Player?
   private var faviconCache: [String: (image: NSImage, data: Data)] = [:]
 
   var track: Track?
@@ -1005,9 +1030,20 @@ final class MediaController {
   private(set) var albumTheme: AlbumTheme?
   let meter = PlaybackMeter()
   let lyricController: LyricsController
-  var message: String?
+  private var statusMessage: String?
+  private var playbackError: String?
+  var browserSetupPlayer: Player? {
+    guard let track, track.player.isBrowser, track.needsBrowserSetup else { return nil }
+    return track.player
+  }
+  var message: String? {
+    if let player = browserSetupPlayer { return browserSetupMessage(player) }
+    return playbackError ?? statusMessage
+  }
+  var canSkipTracks: Bool { activeCommand == nil && track != nil && browserSetupPlayer == nil }
   var runningPlayers: [Player] = []
-  var chosenPlayer: Player?
+  private(set) var chosenPlayer: Player?
+  private(set) var isSwitchingSource = false
   var autoDetectBrowsers = true {
     didSet {
       defaults.set(autoDetectBrowsers, forKey: "autoDetectBrowsers")
@@ -1017,8 +1053,16 @@ final class MediaController {
   var hasConnection: Bool { !connected.isEmpty }
   var shouldPoll: Bool { !connected.isEmpty || autoDetectBrowsers }
 
-  init(defaults: UserDefaults = .standard) {
+  init(
+    defaults: UserDefaults = .standard,
+    runningSources: (@MainActor () -> [Player])? = nil,
+    readSource: (@Sendable (Player, Track?) async throws -> Track?)? = nil,
+    sendCommand: (@Sendable (MediaAction, Track) async throws -> PlaybackSample?)? = nil
+  ) {
     self.defaults = defaults
+    self.runningSources =
+      runningSources ?? {
+        let ids = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
     lyricController = LyricsController(defaults: defaults)
     connected = Set(defaults.stringArray(forKey: "connectedPlayers") ?? [])
     autoDetectBrowsers = defaults.object(forKey: "autoDetectBrowsers") as? Bool ?? true
