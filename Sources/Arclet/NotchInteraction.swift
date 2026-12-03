@@ -62,7 +62,7 @@ enum MotionProfile: String, CaseIterable, Identifiable {
     case .quick: Spring(mass: 1, stiffness: 525, damping: 45)
     case .balanced: Spring(mass: 1, stiffness: 425, damping: 41)
     case .gentle: Spring(mass: 1, stiffness: 295, damping: 34)
-    case .fluid: Spring(mass: 1.08, stiffness: 315, damping: 31)
+    case .fluid: Spring(mass: 1.08, stiffness: 340, damping: 25)
     }
   }
 
