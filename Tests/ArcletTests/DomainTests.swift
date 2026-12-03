@@ -484,6 +484,20 @@ func mediaRendersLongTimestampedLyricsInBothDensities() async throws {
   workspace.tab = .media
   workspace.media.track = track
   lyrics.setAutomatic(false)
+  lyrics.select(track) {
+    """
+    [00:40.00]Where all the side streets meet
+    [00:48.00]<00:48.00>Somewhere <00:50.00>between <00:51.00>the city lights and the morning rain
+    [00:58.00]Every open window has a story
+    [01:04.00]Along the edge of the sky
+    """
+  }
+  let deadline = ContinuousClock.now + .seconds(2)
+  while lyrics.state == .loading, ContinuousClock.now < deadline {
+    try await Task.sleep(for: .milliseconds(5))
+  }
+  guard case .synced(let lines, .player) = lyrics.state else {
+    Issue.record("Expected timestamped Apple Music lyrics for the media panel")
 private func temporaryFolder() throws -> URL {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
     "arclet-test-\(UUID())")
