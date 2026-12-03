@@ -1098,26 +1098,58 @@ final class MediaController {
   }
 
   func useAutomaticSource() {
-    chosenPlayer = player
-    message = nil
-    if !NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == player.id })
-    {
-      open(player)
-    }
+    guard chosenPlayer != nil else { return }
+    selectSource(nil)
     refresh()
   }
 
-  func open(_ player: Player) {
+  private func selectSource(_ player: Player?) {
+    chosenPlayer = player
+    launchingPlayer = nil
+    playbackRevision += 1
+    refreshTask?.cancel()
+    refreshTask = nil
+    retainedTrack = nil
+    playbackError = nil
+    statusMessage = nil
+    isSwitchingSource = player != nil && player != track?.player
+    if isSwitchingSource {
+      commandTask?.cancel()
+      commandTask = nil
+      activeCommand = nil
+      queuedPlayback = nil
+      queuedSeek = nil
+      update(nil)
+    }
+  }
+
+  func open(_ player: Player) { launch(player, activating: true) }
+
+  private func launch(_ player: Player, activating: Bool) {
     guard let location = NSWorkspace.shared.urlForApplication(withBundleIdentifier: player.id)
     else {
-      message = "\(player.rawValue) is not installed."
+      statusMessage = "\(player.rawValue) is not installed."
+      if !activating {
+        launchingPlayer = nil
+        isSwitchingSource = false
+      }
       return
     }
-    NSWorkspace.shared.openApplication(at: location, configuration: .init()) {
+    let revision = playbackRevision
+    let configuration = NSWorkspace.OpenConfiguration()
+    configuration.activates = activating
+    NSWorkspace.shared.openApplication(at: location, configuration: configuration) {
       [weak self] _, error in
       let failed = error != nil
       Task { @MainActor in
-        if failed { self?.message = "Could not open \(player.rawValue)." } else { self?.refresh() }
+        guard let self, activating || self.playbackRevision == revision else { return }
+        if !activating { self.launchingPlayer = nil }
+        if failed {
+          self.statusMessage = "Could not open \(player.rawValue)."
+          if !activating { self.isSwitchingSource = false }
+        } else {
+          self.refresh()
+        }
       }
     }
   }
@@ -1139,54 +1171,66 @@ final class MediaController {
   }
 
   func refresh() {
-    guard refreshTask == nil, !actionPending else { return }
-    let runningIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-    let running = Player.allCases.filter { runningIDs.contains($0.id) }
+    guard refreshTask == nil, activeCommand == nil, launchingPlayer == nil else { return }
+    let running = runningSources()
     if runningPlayers != running { runningPlayers = running }
-    let sources = running.filter { isConnected($0) && !denied.contains($0.id) }
+    let chosen = chosenPlayer
+    let sources = running.filter {
+      (chosen == nil || $0 == chosen) && isConnected($0) && !denied.contains($0.id)
+    }
     guard !sources.isEmpty else {
+      isSwitchingSource = false
       update(nil)
       return
     }
 
     let revision = playbackRevision
+    let retained = retainedTrack
     refreshTask = Task { [weak self] in
       guard let self else { return }
       defer {
-        refreshTask = nil
-        if revision != playbackRevision, !actionPending { refresh() }
+        if !Task.isCancelled {
+          refreshTask = nil
+          if revision != playbackRevision, activeCommand == nil { refresh() }
+        }
       }
       var tracks: [Track] = []
       for player in sources {
+        guard !Task.isCancelled, revision == playbackRevision else { return }
         do {
-          if let track = try await scripts.metadata(player) { tracks.append(track) }
+          let previous = retained?.player == player ? retained : nil
+          let hint = previous ?? (chosen == player ? recentBrowserTracks[player] : nil)
+          if let track = try await readSource(player, hint) {
+            tracks.append(track)
+          }
         } catch {
+          guard !Task.isCancelled, revision == playbackRevision else { return }
           if let failure = error as? ScriptFailure, failure.permissionDenied {
             denied.insert(player.id)
-            if !player.isBrowser || chosenPlayer == player {
-              message =
+            if !player.isBrowser || chosen == player {
+              statusMessage =
                 "Allow \(player.rawValue) in System Settings → Privacy & Security → Automation."
             }
-          } else if chosenPlayer == player {
-            message = "Arclet could not read \(player.rawValue) playback."
+          } else if chosen == player {
+            statusMessage = "Arclet could not read \(player.rawValue) playback."
           }
         }
       }
-      guard revision == playbackRevision else { return }
-      let selected =
-        tracks.first { $0.player == chosenPlayer && $0.playing }
-        ?? tracks.first { !$0.player.isBrowser && $0.playing }
-        ?? tracks.first(where: \.playing)
-        ?? tracks.first { $0.player == chosenPlayer }
-        ?? tracks.first { !$0.player.isBrowser }
-        ?? tracks.first
-      if let selected, denied.isEmpty {
-        message = nil
-        update(selected)
-      } else {
-        update(selected)
-      }
+      guard !Task.isCancelled, revision == playbackRevision else { return }
+      let selected = Self.preferredTrack(in: tracks, chosen: chosen, retaining: retained)
+      if selected != nil, chosen != nil || denied.isEmpty { statusMessage = nil }
+      isSwitchingSource = false
+      update(selected)
     }
+  }
+
+  static func preferredTrack(in tracks: [Track], chosen: Player?, retaining: Track?) -> Track? {
+    if let chosen { return tracks.first { $0.player == chosen } }
+    return tracks.first { $0.signature == retaining?.signature }
+      ?? tracks.first { !$0.player.isBrowser && $0.playing }
+      ?? tracks.first(where: \.playing)
+      ?? tracks.first { !$0.player.isBrowser }
+      ?? tracks.first
   }
 
   func action(_ action: MediaAction) {
