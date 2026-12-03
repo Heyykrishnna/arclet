@@ -176,9 +176,10 @@ struct OverlayView: View {
   }
 
   private var expanded: some View {
-    VStack(spacing: 8) {
+    VStack(spacing: PanelLayout.sectionSpacing) {
       headerWithFileDrop
-      ZStack {
+        .frame(height: PanelLayout.headerHeight)
+      ZStack(alignment: .topLeading) {
         page(workspace.tab)
           .id(workspace.tab)
           .transition(.opacity)
