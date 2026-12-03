@@ -477,6 +477,13 @@ func mediaRendersLongTimestampedLyricsInBothDensities() async throws {
   defer { defaults.removePersistentDomain(forName: suite) }
   let workspace = Workspace(defaults: defaults)
   let track = Track(
+    title: "Windows in the Rain", artist: "Studio A", album: "Sessions", player: .music,
+    playing: false, position: 52, duration: 185, artworkReference: "", sampledAt: Date())
+  let lyrics = workspace.media.lyricController
+  workspace.expanded = true
+  workspace.tab = .media
+  workspace.media.track = track
+  lyrics.setAutomatic(false)
 private func temporaryFolder() throws -> URL {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
     "arclet-test-\(UUID())")
