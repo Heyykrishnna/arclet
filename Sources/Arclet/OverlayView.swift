@@ -207,6 +207,10 @@ struct OverlayView: View {
       .frame(height: layout.contentHeight)
       .clipped()
       .animation(pageAnimation, value: workspace.tab)
+      .onChange(of: workspace.tab) { previous, current in
+        let all = WorkspaceTab.allCases
+        let oldIndex = all.firstIndex(of: previous) ?? 0
+        let newIndex = all.firstIndex(of: current) ?? 0
       footer
         .frame(height: PanelLayout.footerHeight)
     }
