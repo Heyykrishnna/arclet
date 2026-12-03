@@ -147,6 +147,7 @@ func upcomingCalendarEventStarts60SecondCountdownAndClearsOnStart() throws {
       in: [allDay, meeting], at: meeting.start.addingTimeInterval(-60)))
   #expect(atSixty.event == meeting)
   #expect(atSixty.secondsRemaining == 60)
+  #expect(atSixty.compactLabel == "60s")
 
   let atSubSecond = try #require(
     AgendaController.upcomingCountdown(
