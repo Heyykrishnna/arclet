@@ -83,13 +83,21 @@ ditto -c -k --keepParent dist/Arclet.app dist/Arclet-app.zip
 ## What it includes
 
 - **Home** shows live playback, the focus timer, the next Calendar event with one-click meeting join, battery status (plus animated charger connect/disconnect HUD pills with live battery percentage), and quick links to Shelf, Notes, Prompter, Mirror, and Clipboard. The playback card adapts its accent and shadow glow to the current album art or website favicon.
-- **Media** controls Apple Music, Spotify, and browser media from Google Chrome, Safari, Arc, Brave, and Microsoft Edge with site favicons, tab switching, and 10-second skips. Switch macOS audio output devices, adjust volume or mute with a compact notch HUD, and view word/line-synced lyrics from LRCLIB, Apple Music local lyrics, or custom `.lrc` imports. Drag the glass scrubber or focus it and step in 5-second increments with arrow keys.
-- **Agenda** reads macOS Calendar (with permission), lets you browse any day, and provides one-click **Join** links for Google Meet, Zoom, Microsoft Teams, Webex, and Whereby. When a timed event begins within **60 seconds**, the right side of the compact notch automatically displays a live **60s countdown**.
+- **Media** controls Apple Music, Spotify, and browser media from Google Chrome, Safari, Arc, Brave, and Microsoft Edge with site favicons, tab switching, and 10-second skips. Switch macOS audio output devices, adjust volume or mute with a compact notch HUD, and view lyrics from LRCLIB, Apple Music, or custom `.lrc` imports. Drag the scrubber to preview the lyrics at a new time, or focus it and use the arrow keys to seek in five-second steps.
+- **Agenda** reads macOS Calendar (with permission), lets you browse any day, and provides one-click **Join** links for Google Meet, Zoom, Microsoft Teams, Webex, and Whereby. When a timed event begins within **60 seconds**, the right side of the compact notch automatically displays a live countdown such as **52s**.
 - **Focus** combines a dot-matrix timer on an amber glass card, an interactive scrub ruler (15-second steps + trackpad haptics), +/- 1-minute controls, configurable Focus / Short Break / Long Break presets, automatic break chaining, a built-in stopwatch with lap recording, and a persistent to-do checklist.
 - **Shelf** opens automatically when dragging files toward the notch. Drop into **Store** for Quick Look previews, sizes, clipboard copy, Finder reveal, AirDrop share, and drag-out; or drop into **Convert** to convert images (`PNG`, `JPEG`, `HEIC`, `PDF`), video (`MP4`, `M4A`), audio (`M4A`), plain text (`PDF`), or selectable PDFs (`TXT`) without modifying originals.
 - **Tools** includes persistent Notes, a Camera Mirror, an interactive **Teleprompter** with multi-script storage, auto-scroll, and live on-device voice word-tracking with audio-level visualizer, a searchable/pinnable Clipboard History with hex color swatches and links, a native Eyedropper (`HEX`, `RGB`, `HSL`, `SwiftUI`), and an Apple Shortcuts runner.
 - **Agents** displays live local usage for **Codex** and **Claude Code**, including current model, context tokens, plan rate-limit windows, and reset countdowns (`⌘8`).
-- **Settings** organizes **Appearance** (Liquid Glass / Black / Coast / Solid color / Photo, Accent, Glass finish `Frosted` / `Smoked`, Panel size `Standard` `740 × 310` / `Spacious` `852 × 345`, Display, Horizontal alignment), **Behavior** (Quick / Balanced / Gentle / Fluid motion profiles, Crisp / Balanced / Viscous spring friction, Reduce motion, Trackpad haptics, Remember section, Launch at login), **Media** (Compact activity, Calendar 60s countdown, Browser media detection, Audio-reactive waveform, Automatic lyrics), and **Focus** durations.
+- **Settings** organizes **Appearance** (Liquid Glass / Black / Coast / Solid color / Photo, Accent, Glass finish `Frosted` / `Smoked`, Panel size `Compact` `740 × 326` / `Spacious` `852 × 386`, Display, Horizontal alignment), **Behavior** (Quick / Balanced / Gentle / Fluid motion profiles, Crisp / Balanced / Viscous spring friction, Reduce motion, Trackpad haptics, Remember section, Launch at login), **Media** (Compact activity, Calendar 60s countdown, Browser media detection, Audio-reactive waveform, Automatic lyrics), and **Focus** durations.
+
+---
+
+## Follow lyrics in Media
+
+- Open **Media** (`⌘2`). Arclet centers and highlights the current lyric. Enhanced `.lrc` files also highlight words with their own timestamps.
+- Click a timestamped line to jump to it. Toggle **Follow playback** to browse other verses, then use it again to return to the current line. Scrolling also pauses follow on macOS 15 and later.
+- Use **Find lyrics now** to retry a lookup, or **Import LRC lyrics** to load your own file. Plain lyrics remain selectable, and Arclet displays readable lyrics when a browser does not provide a playback clock.
 
 ---
 
