@@ -130,3 +130,69 @@ struct ActionButton: View {
         }
         .foregroundStyle(Ink.text)
         .padding(.horizontal, 11)
+        .frame(height: 28)
+        .liquidFinish(in: Capsule(), tint: tint?.opacity(0.24))
+        .contentShape(Capsule())
+      }
+      .buttonStyle(SurfaceButton(accent: tint ?? Ink.text, radius: 14, restingGlass: false))
+      .disabled(pendingTitle != nil)
+    }
+  }
+
+  private func perform() {
+    feedback(.control)
+    action()
+  }
+}
+
+struct GlassChecklistStyle: ToggleStyle {
+  let tint: Color
+  @Environment(\.notchFeedback) private var feedback
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
+
+  func makeBody(configuration: Configuration) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
+    Button {
+      toggle(configuration)
+    } label: {
+      HStack(spacing: 7) {
+        ZStack {
+          GlassControlChrome(shape: shape, tint: tint, strength: configuration.isOn ? 0.38 : 0.04)
+          Image(systemName: "checkmark")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(Ink.text)
+            .opacity(configuration.isOn ? 1 : 0)
+            .scaleEffect(configuration.isOn || reducedMotion || systemReducedMotion ? 1 : 0.62)
+        }
+        .frame(width: 17, height: 17)
+        .liquidFinish(in: shape, tint: tint.opacity(configuration.isOn ? 0.32 : 0.05), clear: true)
+        .animation(
+          reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control),
+          value: configuration.isOn
+        )
+        .accessibilityHidden(true)
+        configuration.label
+        Spacer(minLength: 2)
+      }
+      .padding(.horizontal, 3)
+      .frame(height: 24)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(SurfaceButton(accent: tint, restingGlass: false))
+    .focusable()
+    .onKeyPress(.return) {
+      toggle(configuration)
+      return .handled
+    }
+    .accessibilityRepresentation {
+      Toggle(isOn: configuration.$isOn) { configuration.label }
+        .toggleStyle(.checkbox)
+    }
+  }
+
+  private func toggle(_ configuration: Configuration) {
+    configuration.isOn.toggle()
+    feedback(.selection)
+  }
+}
