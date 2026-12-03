@@ -143,6 +143,9 @@ struct OverlayView: View {
     .buttonStyle(SurfaceButton(restingGlass: false))
     .environment(\.colorScheme, .dark)
     .scaleEffect(motionEnabled && chipHover && !workspace.expanded ? 1.035 : 1)
+    .animation(motionEnabled ? .spring(NotchMotion.micro) : nil, value: chipHover)
+    .animation(motionEnabled ? .spring(NotchMotion.pill) : nil, value: compactWidth)
+    .onHover { chipHover = $0 }
     .accessibilityLabel("Open Arclet")
     .gesture(
       DragGesture(minimumDistance: 6, coordinateSpace: .global)
@@ -188,7 +191,18 @@ struct OverlayView: View {
         page(workspace.tab)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .id(workspace.tab)
-          .transition(.opacity)
+          .transition(
+            motionEnabled
+              ? .asymmetric(
+                insertion: .move(edge: tabDirection >= 0 ? .trailing : .leading)
+                  .combined(with: .scale(scale: 0.972))
+                  .combined(with: .opacity),
+                removal: .move(edge: tabDirection >= 0 ? .leading : .trailing)
+                  .combined(with: .scale(scale: 0.972))
+                  .combined(with: .opacity)
+              )
+              : .opacity
+          )
       }
       .frame(height: layout.contentHeight)
       .clipped()
