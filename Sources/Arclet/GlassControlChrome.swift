@@ -64,3 +64,69 @@ private struct ActionDropletStyle: ButtonStyle {
       HStack(spacing: 3) {
         configuration.label
           .padding(.horizontal, 10)
+          .frame(height: 28)
+          .background {
+            GlassControlChrome(shape: Capsule(), tint: tint, strength: pressed ? 0.24 : 0.13)
+          }
+          .liquidFinish(in: Capsule(), tint: tint.opacity(0.24))
+          .scaleEffect(x: motion != nil && pressed ? 1.025 : 1, y: 1, anchor: .trailing)
+        Group {
+          if pending {
+            ProgressView().controlSize(.mini)
+          } else {
+            Image(systemName: icon).font(.system(size: 10, weight: .semibold))
+          }
+        }
+        .frame(width: 23, height: 23)
+        .background {
+          GlassControlChrome(shape: Capsule(), tint: tint, strength: pressed ? 0.24 : 0.13)
+        }
+        .liquidFinish(in: Capsule(), tint: tint.opacity(0.20), clear: true)
+        .scaleEffect(x: motion != nil && merged ? 1.17 : 1, y: motion != nil && pressed ? 0.91 : 1)
+        .offset(x: motion != nil && merged ? -5 : 0)
+        .accessibilityHidden(true)
+      }
+      .background(alignment: .trailing) {
+        Capsule()
+          .fill(tint.opacity(0.32))
+          .frame(width: 26, height: 13)
+          .padding(.trailing, 12)
+          .opacity(merged ? 1 : 0)
+      }
+      .foregroundStyle(Ink.text)
+      .contentShape(Rectangle())
+      .opacity(enabled || pending ? 1 : 0.46)
+      .animation(motion, value: merged)
+    }
+  }
+}
+
+struct ActionButton: View {
+  let title: String
+  var icon: String? = nil
+  var tint: Color? = nil
+  var pendingTitle: String? = nil
+  let action: () -> Void
+  @Environment(\.notchFeedback) private var feedback
+
+  var body: some View {
+    if let icon, let tint {
+      Button(action: perform) {
+        ZStack {
+          Text(title).hidden().accessibilityHidden(true)
+          Text(pendingTitle ?? title)
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .lineLimit(1)
+      }
+      .buttonStyle(ActionDropletStyle(icon: icon, tint: tint, pending: pendingTitle != nil))
+      .disabled(pendingTitle != nil)
+      .accessibilityLabel(pendingTitle ?? title)
+    } else {
+      Button(action: perform) {
+        HStack(spacing: 6) {
+          if let icon { Image(systemName: icon).font(.system(size: 11, weight: .semibold)) }
+          Text(pendingTitle ?? title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+        }
+        .foregroundStyle(Ink.text)
+        .padding(.horizontal, 11)
