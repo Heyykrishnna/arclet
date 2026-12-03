@@ -1235,49 +1235,133 @@ final class MediaController {
 
   func action(_ action: MediaAction) {
     guard let current = track else { return }
-    let command: MediaAction
-    if case .seek(let position) = action {
-      if actionPending && !performingSeek { return }
+    var command = action
+    switch action {
+    case .setPlaying(let playing):
+      retainedTrack = current
+      if !current.needsBrowserSetup { track = current.settingPlayback(playing) }
+      if activeCommand != nil {
+        queuedPlayback = playing
+        return
+      }
+    case .seek(let position):
+      if activeCommand == .previous || activeCommand == .next { return }
       let updated = current.seeking(to: position, at: Date())
       track = updated
-      if actionPending {
+      if activeCommand != nil {
         queuedSeek = updated.position
         return
       }
       command = .seek(updated.position)
-      performingSeek = true
-    } else {
-      guard !actionPending else { return }
-      command = action
+    case .previous, .next:
+      guard activeCommand == nil else { return }
     }
 
     playbackRevision += 1
-    actionPending = true
-    Task { [weak self] in
+    let revision = playbackRevision
+    activeCommand = command
+    playbackError = nil
+    commandTask = Task { [weak self] in
       guard let self else { return }
-      defer {
-        actionPending = false
-        performingSeek = false
-        queuedSeek = nil
-        refresh()
-      }
-      var next: MediaAction? = command
-      while let currentCommand = next {
+      var confirmed = current
+      var failure: String?
+      var needsRefresh = false
+      while !Task.isCancelled, let sent = activeCommand {
+        failure = nil
+        let started = Date()
         do {
-          try await scripts.perform(currentCommand, on: current)
-        } catch let failure as ScriptFailure where failure.javascriptDisabled {
-          message =
-            "Enable Allow JavaScript from Apple Events in \(current.player.rawValue) to control playback."
+          let sample = try await sendCommand(sent, current)
+          guard !Task.isCancelled else { return }
+          switch sent {
+          case .setPlaying(let playing):
+            if let sample {
+              if confirmed.needsBrowserSetup || confirmed.playbackRate == nil {
+                needsRefresh = true
+              }
+              confirmed = confirmed.sampled(
+                playing: sample.playing,
+                position: sample.position ?? confirmed.elapsed(at: started), at: sample.date)
+              confirmed.needsBrowserSetup = false
+              if sample.playing != playing {
+                failure =
+                  "\(current.player.rawValue) did not \(playing ? "resume" : "pause") playback."
+              }
+            } else {
+              confirmed = confirmed.settingPlayback(playing)
+            }
+          case .seek(let seconds):
+            confirmed = confirmed.seeking(to: seconds, at: Date())
+            needsRefresh = true
+          case .previous, .next:
+            needsRefresh = true
+          }
         } catch {
-          message = "The playback command could not be sent to \(current.player.rawValue)."
+          guard !Task.isCancelled else { return }
+          failure = commandError(error, player: current.player)
+          if current.player.isBrowser, (error as? ScriptFailure)?.javascriptDisabled == true {
+            confirmed.needsBrowserSetup = true
+          }
+          needsRefresh = true
         }
-        next = queuedSeek.map(MediaAction.seek)
-        queuedSeek = nil
+        activeCommand = nextCommand(playing: confirmed.playing)
       }
+      guard !Task.isCancelled else { return }
+      commandTask = nil
+      if track?.signature == current.signature { track = confirmed }
+      if retainedTrack?.signature == current.signature {
+        retainedTrack = confirmed.playing ? nil : confirmed
+      }
+      if revision == playbackRevision { playbackError = failure }
+      if needsRefresh || revision != playbackRevision { refresh() }
+    }
+  }
+
+  private func nextCommand(playing: Bool) -> MediaAction? {
+    if let queuedPlayback {
+      self.queuedPlayback = nil
+      if queuedPlayback != playing { return .setPlaying(queuedPlayback) }
+    }
+    guard let queuedSeek else { return nil }
+    self.queuedSeek = nil
+    return .seek(queuedSeek)
+  }
+
+  private func commandError(_ error: Error, player: Player) -> String {
+    if let failure = error as? ScriptFailure {
+      if failure.permissionDenied {
+        return "Allow \(player.rawValue) in System Settings → Privacy & Security → Automation."
+      }
+      if player.isBrowser {
+        if failure.sourceChanged { return "The browser tab changed. Try the control again." }
+        if failure.mediaUnavailable { return "Arclet could not find audio or video in this tab." }
+        if failure.javascriptDisabled { return browserSetupMessage(player) }
+      }
+    }
+    return "The playback command could not be sent to \(player.rawValue)."
+  }
+
+  private func browserSetupMessage(_ player: Player) -> String {
+    switch player {
+    case .chrome:
+      "In Chrome, choose View → Developer → Allow JavaScript from Apple Events."
+    case .safari:
+      "In Safari, choose Develop → Allow JavaScript from Apple Events."
+    default:
+      "In \(player.rawValue), enable Allow JavaScript from Apple Events in the developer menu."
     }
   }
 
   private func update(_ newTrack: Track?) {
+    if let newTrack, newTrack.player.isBrowser { recentBrowserTracks[newTrack.player] = newTrack }
+    if retainedTrack?.signature != newTrack?.signature || newTrack?.playing == true {
+      retainedTrack = nil
+    }
+    if let track, let newTrack,
+      track.signature != newTrack.signature
+        || track.needsBrowserSetup && !newTrack.needsBrowserSetup
+    {
+      playbackError = nil
+    }
     track = newTrack
     let key = newTrack?.signature
     guard key != lastTrackSignature else { return }
