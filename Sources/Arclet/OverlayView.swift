@@ -18,6 +18,8 @@ struct OverlayView: View {
   @ViewState private var pullingOpen = false
   @ViewState private var pullingClosed = false
   @ViewState private var grabberHover = false
+  @ViewState private var chipHover = false
+  @ViewState private var tabDirection = 1
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
 
   private var accent: Color { workspace.accent.color(for: workspace.background.appearance) }
@@ -25,7 +27,7 @@ struct OverlayView: View {
 
   private var pageAnimation: Animation? {
     workspace.animateTabChange && motionEnabled
-      ? .easeInOut(duration: workspace.motionProfile.fadeDuration) : nil
+      ? .spring(NotchMotion.page) : nil
   }
 
   private var compactWidth: CGFloat {
@@ -140,6 +142,7 @@ struct OverlayView: View {
     }
     .buttonStyle(SurfaceButton(restingGlass: false))
     .environment(\.colorScheme, .dark)
+    .scaleEffect(motionEnabled && chipHover && !workspace.expanded ? 1.035 : 1)
     .accessibilityLabel("Open Arclet")
     .gesture(
       DragGesture(minimumDistance: 6, coordinateSpace: .global)
