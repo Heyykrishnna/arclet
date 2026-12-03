@@ -65,8 +65,10 @@ struct MediaLyricsCard: View {
       if let track = media.track, track.playbackRate != nil {
         SyncedLyricsView(
           lines: lines, track: track, scrub: scrub, accent: accent,
-          follow: $follow
-        ) { media.action(.seek($0)) }
+          meter: media.meter, reactiveWave: workspace.reactiveWave, follow: $follow
+        ) {
+          if media.track?.signature == track.signature { media.action(.seek($0)) }
+        }
         .id(track.signature)
       } else {
         lyricText(lines.map(\.text).joined(separator: "\n"))
@@ -129,6 +131,8 @@ struct SyncedLyricsView: View {
   let track: Track
   let scrub: Double?
   let accent: Color
+  let meter: PlaybackMeter
+  let reactiveWave: Bool
   @Binding var follow: Bool
   let seek: (Double) -> Void
   @ViewState private var scrollIndex: Int?
@@ -138,13 +142,15 @@ struct SyncedLyricsView: View {
   @Environment(\.notchFeedback) private var feedback
 
   init(
-    lines: [LyricLine], track: Track, scrub: Double?, accent: Color, follow: Binding<Bool>,
-    seek: @escaping (Double) -> Void
+    lines: [LyricLine], track: Track, scrub: Double?, accent: Color, meter: PlaybackMeter,
+    reactiveWave: Bool, follow: Binding<Bool>, seek: @escaping (Double) -> Void
   ) {
     self.lines = lines
     self.track = track
     self.scrub = scrub
     self.accent = accent
+    self.meter = meter
+    self.reactiveWave = reactiveWave
     self.seek = seek
     _follow = follow
     let initialTime = scrub ?? track.elapsed(at: Date())
@@ -219,12 +225,18 @@ struct SyncedLyricsView: View {
       feedback(.selection)
     } label: {
       HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Image(systemName: "waveform")
-          .font(.system(size: 10, weight: .semibold))
-          .foregroundStyle(accent)
-          .frame(width: 14)
-          .opacity(active ? 1 : 0)
-          .accessibilityHidden(true)
+        Group {
+          if active {
+            PlaybackWave(
+              track: track, theme: nil, fallback: accent, meter: meter,
+              reactive: reactiveWave, paused: scrub != nil)
+          } else {
+            Color.clear
+          }
+        }
+        .frame(width: 14, height: 12)
+        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.bottom] - 1 }
+        .accessibilityHidden(true)
         lyricLabel(line, active: active, elapsed: elapsed)
           .font(.system(size: 15, weight: .semibold))
           .lineSpacing(3)
@@ -239,7 +251,7 @@ struct SyncedLyricsView: View {
       )
       .contentShape(Rectangle())
     }
-    .buttonStyle(SurfaceButton(accent: accent, radius: 8))
+    .buttonStyle(SurfaceButton(accent: accent, radius: 8, restingGlass: false))
     .accessibilityLabel(line.text)
     .accessibilityAddTraits(active ? .isSelected : [])
     .accessibilityHint("Seek to this lyric")
