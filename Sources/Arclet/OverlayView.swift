@@ -181,6 +181,7 @@ struct OverlayView: View {
         .frame(height: PanelLayout.headerHeight)
       ZStack(alignment: .topLeading) {
         page(workspace.tab)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .id(workspace.tab)
           .transition(.opacity)
       }
