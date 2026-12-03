@@ -326,6 +326,11 @@ func browserJSMetadataParsesMediaSessionFieldsAndFavicon() throws {
     BrowserMediaSite.buildTrack(
       rawTitle: "Midnight City", url: pageURL, player: .safari,
       jsMetadata: faster, audioActive: true, windowIndex: 1, tabIndex: 1, now: start))
+  #expect(track.elapsed(at: start.addingTimeInterval(2)) == 45.5)
+  let seek = track.seeking(to: 8, at: start)
+  #expect(seek.elapsed(at: start.addingTimeInterval(2)) == 11)
+  #expect(BrowserJSMetadata.parse(payload + "\u{1f}")?.playbackRate == nil)
+
   let candidates = FaviconResolver.candidates(for: pageURL, explicit: parsed.faviconURL)
   #expect(candidates.first == parsed.faviconURL)
   #expect(candidates.contains(URL(string: "https://www.soundcloud.com/favicon.ico")!))
