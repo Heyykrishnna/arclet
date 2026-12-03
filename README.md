@@ -55,12 +55,7 @@ The build script compiles the release executable, generates the icon, bundles re
 
 ### Package a build for sharing
 
-3. **Build and install into Applications:**
-   ```zsh
-   ./scripts/build-app.zsh
-   ditto dist/Arclet.app /Applications/Arclet.app
-   open -a /Applications/Arclet.app
-   ```
+Use `ditto` to preserve the app bundle's structure. For public distribution, sign with Developer ID and notarize the app before making the final ZIP. [Apple's distribution guidance](https://support.apple.com/en-us/102445)
 
 ### Option 3: Create or Extract a Shareable `Arclet.app.zip`
 
