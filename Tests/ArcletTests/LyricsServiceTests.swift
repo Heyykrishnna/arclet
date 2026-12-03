@@ -16,6 +16,13 @@ func lyricsKeepLiteralTimestampsAndGroupSimultaneousLines() {
   #expect(lines.map(\.text) == ["First voice [00:52]\nSecond voice", "Next line"])
   #expect(Lyrics.activeIndex(in: lines, at: 3.34) == nil)
   #expect(Lyrics.activeIndex(in: lines, at: 3.35) == 0)
+  #expect(Lyrics.activeIndex(in: lines, at: 4.75) == 1)
+  #expect(Lyrics.parse("\u{feff}[00:02]First line").first?.time == 2)
+}
+
+@Test
+func enhancedLyricsKeepWordTimingAcrossRepeatedCuesAndSeeks() throws {
+  let lines = Lyrics.parse(
 
 @Test
 func exactLyricsLookupEncodesMetadataAndSynchronizesTheCorrectLines() async throws {
