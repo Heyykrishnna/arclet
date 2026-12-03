@@ -19,7 +19,7 @@ struct MediaPage: View {
                 track: track, theme: media.albumTheme, fallback: accent,
                 meter: media.meter, reactive: workspace.reactiveWave
               )
-              .frame(width: 20, height: 15)
+              .frame(width: 14, height: 10)
             }
             Spacer(minLength: 3)
             if let message = media.message { playbackHelp(message) }
@@ -64,7 +64,7 @@ struct MediaPage: View {
       .contentShape(Rectangle())
     }
     .foregroundStyle(Ink.secondary)
-    .buttonStyle(SurfaceButton())
+    .buttonStyle(SurfaceButton(restingGlass: false))
     .help(message)
     .popover(isPresented: $showingPlaybackHelp, arrowEdge: .top) {
       VStack(alignment: .leading, spacing: 10) {
@@ -138,8 +138,9 @@ struct MediaPage: View {
   }
 
   private func playing(_ track: Track) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
-      HStack(spacing: 8) {
+    let seekable = track.duration > 0 && track.playbackRate != nil
+    return VStack(alignment: .leading, spacing: 5) {
+      HStack(spacing: 10) {
         Button {
           media.focusSource()
         } label: {
@@ -147,12 +148,14 @@ struct MediaPage: View {
             artwork: media.artwork ?? media.favicon,
             badge: media.artwork != nil ? media.favicon : nil,
             tint: media.albumTheme?.primary.color ?? accent,
-            size: workspace.density == .standard ? 52 : 66)
+            size: workspace.density == .standard ? 48 : 62)
         }
         .buttonStyle(SurfaceButton(restingGlass: false))
         .help("Focus \(track.player.rawValue)")
-        VStack(alignment: .leading, spacing: 3) {
-          Text(track.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(track.title)
+            .font(.system(size: workspace.density == .standard ? 15 : 16, weight: .semibold))
+            .lineLimit(1)
           HStack(spacing: 5) {
             if track.player.isBrowser {
               if let favicon = media.favicon {
@@ -171,30 +174,28 @@ struct MediaPage: View {
           }
           .foregroundStyle(Ink.secondary)
         }
-        Spacer(minLength: 2)
-        VStack(alignment: .trailing, spacing: 3) {
-          PlaybackButtons(media: media, tint: accent)
-          Group {
-            if track.duration > 0 && track.playbackRate != nil {
-              HStack(spacing: 3) {
-                GlyphButton(icon: "gobackward.10", title: "Back 10 seconds", size: 22) {
-                  media.action(.seek(max(0, track.elapsed(at: Date()) - 10)))
-                }
-                GlyphButton(icon: "goforward.10", title: "Forward 10 seconds", size: 22) {
-                  media.action(.seek(min(track.duration, track.elapsed(at: Date()) + 10)))
-                }
-              }
-            } else {
-              Color.clear.frame(width: 47).accessibilityHidden(true)
-            }
-          }
-          .frame(height: 22)
-        }
+        Spacer(minLength: 0)
       }
-      if track.duration > 0 && track.playbackRate != nil {
+      HStack(spacing: 6) {
+        Spacer(minLength: 0)
+        if seekable {
+          GlyphButton(icon: "gobackward.10", title: "Back 10 seconds", size: 23) {
+            media.action(.seek(max(0, track.elapsed(at: Date()) - 10)))
+          }
+        }
+        PlaybackButtons(media: media, tint: accent)
+        if seekable {
+          GlyphButton(icon: "goforward.10", title: "Forward 10 seconds", size: 23) {
+            media.action(.seek(min(track.duration, track.elapsed(at: Date()) + 10)))
+          }
+        }
+        Spacer(minLength: 0)
+      }
+      .frame(height: 28)
+      if seekable {
         seekBar(track)
       } else {
-        Color.clear.frame(height: 23).accessibilityHidden(true)
+        Color.clear.frame(height: 22).accessibilityHidden(true)
       }
     }
   }
@@ -310,7 +311,8 @@ struct MediaPage: View {
             value: Binding(
               get: { workspace.audio.muted ? 0 : workspace.audio.volume },
               set: { workspace.audio.setVolume($0) }),
-            range: 0...1, step: 0.02, readout: .percentage, accent: accent, height: 23
+            range: 0...1, step: 0.02, readout: .percentage, accent: accent, height: 22,
+            appliesDuringDrag: true
           )
           .id(workspace.audio.selected)
         }
