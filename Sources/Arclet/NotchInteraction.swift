@@ -3,9 +3,10 @@ import Darwin
 import SwiftUI
 
 enum NotchMotion {
-  static let control = Spring(mass: 0.62, stiffness: 510, damping: 34)
-  static let micro = Spring(mass: 0.58, stiffness: 540, damping: 34)
-  static let pill = Spring(mass: 0.65, stiffness: 530, damping: 35)
+  static let control = Spring(mass: 0.56, stiffness: 500, damping: 29)
+  static let micro = Spring(mass: 0.50, stiffness: 520, damping: 27)
+  static let pill = Spring(mass: 0.62, stiffness: 530, damping: 33)
+  static let page = Spring(mass: 0.68, stiffness: 420, damping: 28)
 }
 
 enum MotionFriction: String, CaseIterable, Identifiable {
