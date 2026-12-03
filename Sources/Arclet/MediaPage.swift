@@ -206,21 +206,13 @@ struct MediaPage: View {
         LiquidSlider(
           title: "Playback position",
           value: Binding(
-            get: { elapsed },
-            set: { value in
-              if seeking {
-                scrub = value
-              } else {
-                media.action(.seek(value))
-              }
-            }), range: 0...track.duration, increment: 5,
-          valueLabel: Workspace.clockText(Int(elapsed)), accent: accent, height: 23,
-          onEditingChanged: { active in
-            seeking = active
-            if !active, let scrub {
-              media.action(.seek(scrub))
-              self.scrub = nil
-            }
+            get: { track.elapsed(at: context.date) },
+            set: { destination in
+              if media.track?.signature == track.signature { media.action(.seek(destination)) }
+            }),
+          range: 0...track.duration, increment: 5, readout: .time, accent: accent, height: 23,
+          onPreview: { position in
+            if media.track?.signature == track.signature, scrub != position { scrub = position }
           }
         )
         .id(track.signature)
@@ -230,6 +222,32 @@ struct MediaPage: View {
       .font(.system(size: 10, design: .monospaced))
       .foregroundStyle(Ink.secondary)
     }
+  }
+
+  private func selectedSource(_ player: Player) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 7) {
+        if media.isSwitchingSource {
+          ProgressView().controlSize(.small).accessibilityHidden(true)
+        } else {
+          Image(systemName: player.icon).font(.system(size: 14))
+        }
+        Text(
+          media.isSwitchingSource
+            ? "Connecting to \(player.rawValue)…" : "Nothing playing in \(player.rawValue)"
+        )
+        .font(.system(size: 15, weight: .semibold))
+        .lineLimit(2)
+      }
+      if !media.isSwitchingSource {
+        Text(media.message ?? "Start playback in this player to control it here.")
+          .font(.system(size: 11)).foregroundStyle(Ink.secondary).lineLimit(2)
+        ActionButton(title: "Open \(player.rawValue)", icon: "arrow.up.right", tint: accent) {
+          media.open(player)
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private var connect: some View {
@@ -292,13 +310,9 @@ struct MediaPage: View {
             value: Binding(
               get: { workspace.audio.muted ? 0 : workspace.audio.volume },
               set: { workspace.audio.setVolume($0) }),
-            range: 0...1, step: 0.02,
-            valueLabel: "\(Int((workspace.audio.muted ? 0 : workspace.audio.volume) * 100))%",
-            accent: accent, height: 23
+            range: 0...1, step: 0.02, readout: .percentage, accent: accent, height: 23
           )
-          Text("\(Int((workspace.audio.muted ? 0 : workspace.audio.volume) * 100))%")
-            .font(.system(size: 9, design: .monospaced)).foregroundStyle(Ink.secondary)
-            .frame(minWidth: 28, alignment: .trailing)
+          .id(workspace.audio.selected)
         }
       } else {
         Text(
