@@ -52,6 +52,7 @@ private struct ActionDropletStyle: ButtonStyle {
     let icon: String
     let tint: Color
     let pending: Bool
+    @ViewState private var hover = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
     @Environment(\.notchReducedMotion) private var reducedMotion
@@ -82,8 +83,8 @@ private struct ActionDropletStyle: ButtonStyle {
           GlassControlChrome(shape: Capsule(), tint: tint, strength: pressed ? 0.24 : 0.13)
         }
         .liquidFinish(in: Capsule(), tint: tint.opacity(0.20), clear: true)
-        .scaleEffect(x: motion != nil && merged ? 1.17 : 1, y: motion != nil && pressed ? 0.91 : 1)
-        .offset(x: motion != nil && merged ? -5 : 0)
+        .scaleEffect(x: motion != nil && merged ? 1.19 : 1, y: motion != nil && pressed ? 0.90 : 1)
+        .offset(x: motion != nil && merged ? -5 : hover && !merged && motion != nil ? 1.5 : 0)
         .accessibilityHidden(true)
       }
       .background(alignment: .trailing) {
@@ -91,7 +92,7 @@ private struct ActionDropletStyle: ButtonStyle {
           .fill(tint.opacity(0.32))
           .frame(width: 26, height: 13)
           .padding(.trailing, 12)
-          .opacity(merged ? 1 : 0)
+          .opacity(merged ? 1 : hover ? 0.35 : 0)
       }
       .foregroundStyle(Ink.text)
       .contentShape(Rectangle())
