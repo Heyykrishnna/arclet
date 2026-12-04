@@ -255,10 +255,10 @@ struct FocusPage: View {
   }
 
   private func timerRuler(seconds: Int) -> some View {
-    let motion: Animation? = motionAllowed ? .smooth(duration: 0.32, extraBounce: 0.04) : nil
+    let motion: Animation? = motionAllowed ? .smooth(duration: 0.30, extraBounce: 0.04) : nil
     return TimerRuler(
       seconds: scrub?.rulerSeconds ?? Double(seconds), color: timerInk,
-      engaged: scrub != nil || rulerFocused
+      engaged: scrub != nil || rulerFocused || scrollScrubbing
     )
     .contentShape(Rectangle())
     .gesture(
@@ -288,7 +288,7 @@ struct FocusPage: View {
         }
     )
     .onChange(of: isDragging) { _, active in
-      if !active { scrub = nil }
+      if !active && !scrollScrubbing { scrub = nil }
     }
     .focusable()
     .focusEffectDisabled()
@@ -318,6 +318,10 @@ struct FocusPage: View {
     }
   }
 
+  private func handleScrollWheel(_ event: ScrollGestureEvent) {
+    let settle: Animation? = motionAllowed ? .smooth(duration: 0.24, extraBounce: 0.04) : nil
+    switch event {
+    case .began(let dx, let dy, let precise):
   private var taskPanel: some View {
     VStack(alignment: .leading, spacing: 8) {
       if !workspace.tasks.isEmpty {
