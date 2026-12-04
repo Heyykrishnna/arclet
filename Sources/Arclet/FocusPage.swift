@@ -175,10 +175,6 @@ struct FocusPage: View {
           .font(.system(size: 10, weight: .medium, design: .monospaced))
       }
       .foregroundStyle(timerInk.opacity(0.76))
-    } else {
-      Text("\(workspace.timer.mode.rawValue) · Swipe ruler to adjust")
-        .font(.system(size: 10, weight: .medium))
-        .foregroundStyle(timerInk.opacity(0.58))
     }
   }
 
@@ -206,10 +202,6 @@ struct FocusPage: View {
                   .background(timerInk.opacity(0.09), in: Capsule())
               }
             }
-          } else {
-            Text(workspace.stopwatch.running ? "Tracking elapsed time" : "Ready")
-              .font(.system(size: 10, weight: .medium))
-              .foregroundStyle(timerInk.opacity(0.58))
           }
         }
         .frame(height: 24)
