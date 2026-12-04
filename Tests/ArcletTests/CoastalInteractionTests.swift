@@ -260,6 +260,13 @@ func timerRulerTracksThePointerAndBoundsFlingMomentum() {
   #expect(wheelScrub.seconds == 150)
 
   let dyTranslation = session.advance(deltaX: 0, deltaY: -20, precise: true)
+  #expect(dyTranslation < dxTranslation)
+  let nanAdvance = session.advance(deltaX: .nan, deltaY: 5, precise: true)
+  #expect(nanAdvance == dyTranslation)
+  session.reset()
+  #expect(session.translation == 0)
+  let discreteAdvance = session.advance(deltaX: -1, deltaY: 0, precise: false)
+  #expect(discreteAdvance == 8)
 }
 
 @Test
