@@ -84,29 +84,17 @@ struct FocusPage: View {
   private var countdownBody: some View {
     let seconds = scrub?.seconds ?? workspace.timer.seconds(at: workspace.date)
     return VStack(spacing: 8) {
-      VStack(spacing: 7) {
-        VStack(spacing: 5) {
-          Text(Workspace.clockText(seconds))
-            .font(.system(size: 36, weight: .semibold, design: .rounded))
-            .monospacedDigit()
-            .foregroundStyle(timerInk)
-            .contentTransition(.numericText(countsDown: true))
-            .animation(
-              scrub == nil && motionAllowed ? .spring(NotchMotion.micro) : nil, value: seconds
-            )
-            .frame(height: 38)
-            .accessibilityHidden(true)
-          Capsule()
-            .fill(timerInk.opacity(0.14))
-            .frame(width: 120, height: 3)
-            .overlay(alignment: .leading) {
-              Capsule()
-                .fill(timerInk.opacity(workspace.timer.deadline != nil ? 0.85 : 0.45))
-                .frame(width: max(4, 120 * CGFloat(progress)), height: 3)
-            }
-            .animation(
-              scrub == nil && motionAllowed ? .spring(NotchMotion.control) : nil, value: progress)
-        }
+      VStack(spacing: 10) {
+        Text(Workspace.clockText(seconds))
+          .font(.system(size: 36, weight: .semibold, design: .rounded))
+          .monospacedDigit()
+          .foregroundStyle(timerInk)
+          .contentTransition(.numericText(countsDown: true))
+          .animation(
+            scrub == nil && motionAllowed ? .spring(NotchMotion.micro) : nil, value: seconds
+          )
+          .frame(height: 38)
+          .accessibilityHidden(true)
         HStack(spacing: 6) {
           GlyphButton(
             icon: "minus", title: "Subtract 1 minute", color: timerInk, size: 25
@@ -158,7 +146,7 @@ struct FocusPage: View {
               workspace.setMinutes(preset, mode: .focus)
               workspace.setTimerMode(.focus)
             }
-            feedback(.selection)
+            feedback(.snap)
           } label: {
             Text("\(preset)m")
               .font(.system(size: 10, weight: current ? .semibold : .medium, design: .monospaced))
@@ -259,9 +247,15 @@ struct FocusPage: View {
         .updating($isDragging) { _, active, _ in active = true }
         .onChanged { value in
           var adjustment = scrub ?? TimerScrub(seconds: workspace.timer.seconds(at: Date()))
+          let previous = adjustment.seconds
           let changed = adjustment.update(translation: -value.translation.width)
           scrub = adjustment
-          if changed { feedback(.timerStep) }
+          if changed {
+            let bound = TimerState.adjustmentRange
+            let hitEdge =
+              adjustment.seconds == bound.lowerBound || adjustment.seconds == bound.upperBound
+            feedback(hitEdge && adjustment.seconds != previous ? .boundary : .timerStep)
+          }
         }
         .onEnded { value in
           guard var adjustment = scrub else { return }
@@ -422,6 +416,7 @@ struct FocusPage: View {
   private func addTask() {
     workspace.addTask(task)
     task = ""
+    feedback(.success)
   }
 }
 
