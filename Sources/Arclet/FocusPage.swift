@@ -55,6 +55,9 @@ struct FocusPage: View {
         }
       }
       .frame(height: 25)
+      .onChange(of: mode) {
+        feedback(.control)
+      }
       ZStack {
         if mode == .timer {
           countdownBody
@@ -80,8 +83,6 @@ struct FocusPage: View {
 
   private var countdownBody: some View {
     let seconds = scrub?.seconds ?? workspace.timer.seconds(at: workspace.date)
-    let total = max(1, workspace.timer.total)
-    let progress = min(1, max(0, Double(seconds) / Double(total)))
     return VStack(spacing: 8) {
       VStack(spacing: 7) {
         VStack(spacing: 5) {
