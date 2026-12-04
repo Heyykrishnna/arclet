@@ -354,12 +354,32 @@ struct FocusPage: View {
       var session = TimerScrollSession()
       let translation = session.advance(deltaX: dx, deltaY: dy, precise: precise)
       let current = workspace.timer.seconds(at: Date())
+      var adjustment = TimerScrub(seconds: current)
+      guard adjustment.update(translation: translation), adjustment.seconds != current else {
+        return
+      }
+      withAnimation(motionAllowed ? .spring(NotchMotion.micro) : nil) {
+        workspace.adjustTimer(remaining: adjustment.seconds)
+      }
+      feedback(.timerStep)
+    }
+  }
+
   private var taskPanel: some View {
     VStack(alignment: .leading, spacing: 8) {
-      if !workspace.tasks.isEmpty {
-        Text("\(workspace.tasks.filter(\.done).count)/\(workspace.tasks.count) done")
-          .font(.system(size: 10, design: .monospaced)).foregroundStyle(Ink.secondary)
-          .frame(maxWidth: .infinity, alignment: .trailing)
+      if !workspace.tasks.isEmpty || workspace.completedFocusSessions > 0 {
+        HStack(spacing: 6) {
+          if workspace.completedFocusSessions > 0 {
+            Text("\(workspace.completedFocusSessions) sessions")
+              .font(.system(size: 10, weight: .medium, design: .monospaced))
+              .foregroundStyle(Ink.secondary)
+          }
+          Spacer()
+          if !workspace.tasks.isEmpty {
+            Text("\(workspace.tasks.filter(\.done).count)/\(workspace.tasks.count) done")
+              .font(.system(size: 10, design: .monospaced)).foregroundStyle(Ink.secondary)
+          }
+        }
       }
       if workspace.tasks.isEmpty {
         EmptyPane(
@@ -400,7 +420,7 @@ struct FocusPage: View {
     let current = workspace.timer.seconds(at: Date())
     let adjusted = TimerAdjustment.seconds(from: current, adding: seconds)
     guard adjusted != current else { return }
-    withAnimation(motionAllowed ? .easeOut(duration: 0.18) : nil) {
+    withAnimation(motionAllowed ? .spring(NotchMotion.micro) : nil) {
       workspace.adjustTimer(remaining: adjusted)
     }
     feedback(.timerStep)
