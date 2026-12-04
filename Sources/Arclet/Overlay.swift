@@ -157,6 +157,14 @@ final class OverlayController {
   func start() {
     updateDisplay()
     workspace.refresh()
+    workspace.audio.onOutputChanged = { [weak self] output in
+      guard let self, workspace.showsCompact(.bluetooth) else { return }
+      showCompactNotice(.audioRoute(output))
+    }
+    workspace.onSoundChanged = { [weak self] in
+      guard let self, workspace.showsCompact(.volume) else { return }
+      showCompactNotice(.sound(workspace.audio.volume, muted: workspace.audio.muted))
+    }
     workspace.audio.start()
     batteryMonitor = BatteryMonitor { [weak self] status, transition in
       self?.handlePowerChange(status: status, transition: transition)
@@ -185,6 +193,7 @@ final class OverlayController {
       } else {
         lastUpcomingEventID = nil
       }
+      updateAccessories()
       updateWave()
     }
     refreshTimer = repeating(3) { [weak self] in
