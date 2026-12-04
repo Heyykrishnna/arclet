@@ -87,3 +87,93 @@ struct AppAudioMixerPanel: View {
     .background(Ink.field, in: RoundedRectangle(cornerRadius: 10))
   }
 
+  private func status(_ text: String) -> some View {
+    Text(text).font(.system(size: 11)).foregroundStyle(Ink.secondary)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+struct MixerAppRow: View {
+  let row: AppAudioRow
+  let level: AppAudioLevel
+  let accent: Color
+  let setVolume: @MainActor @Sendable (Double) -> Void
+  let toggleMute: () -> Void
+  let reset: () -> Void
+  let retry: () -> Void
+  @ViewState private var icon: NSImage?
+
+  private var issue: AppAudioIssue? {
+    if case .issue(let value) = row.status { return value }
+    return nil
+  }
+
+  private var muted: Bool { issue == nil && (level.muted || level.percent == 0) }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(spacing: 7) {
+        Group {
+          if let icon {
+            Image(nsImage: icon).resizable().aspectRatio(contentMode: .fit)
+          } else {
+            Image(systemName: "app.fill").font(.system(size: 12))
+          }
+        }
+        .frame(width: 15, height: 15)
+        .accessibilityHidden(true)
+        Text(row.app.name).font(.system(size: 11, weight: .medium))
+          .lineLimit(1)
+          .frame(width: 81, alignment: .leading)
+          .help(row.app.name)
+        LiquidSlider(
+          title: "\(row.app.name) volume",
+          value: Binding(
+            get: { issue != nil ? 1 : level.muted ? 0 : Double(level.percent) / 100 },
+            set: setVolume),
+          range: 0...1, step: 0.01, increment: 0.05, readout: .percentage, accent: accent,
+          height: 25, appliesDuringDrag: true
+        )
+        .disabled(issue != nil)
+        if let issue {
+          GlyphButton(
+            icon: level.isDefault ? "exclamationmark.circle" : "arrow.clockwise",
+            title: level.isDefault ? "Volume unavailable" : "Retry \(row.app.name) audio",
+            size: 21, action: retry
+          ).disabled(level.isDefault)
+            .help(issue.localizedDescription)
+        } else {
+          GlyphButton(
+            icon: muted ? "speaker.slash.fill" : "speaker.wave.2",
+            title: muted ? "Unmute \(row.app.name)" : "Mute \(row.app.name)",
+            color: muted ? accent : Ink.secondary,
+            size: 21, action: toggleMute)
+        }
+      }
+      .frame(minHeight: 29)
+      if row.status == .waiting || row.status == .checking || issue != nil {
+        HStack {
+          Text(
+            issue?.localizedDescription
+              ?? (row.status == .waiting ? "Waiting for audio" : "Connecting audio…")
+          )
+          .font(.system(size: 9))
+          .foregroundStyle(Ink.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 2)
+          if !level.isDefault {
+            Button("Reset", action: reset)
+              .font(.system(size: 9, weight: .medium))
+              .buttonStyle(SurfaceButton(accent: accent, restingGlass: false))
+          }
+        }
+        .padding(.bottom, 4)
+      }
+    }
+    .padding(.horizontal, 7)
+    .background(Ink.field.opacity(0.74), in: RoundedRectangle(cornerRadius: 10))
+    .task(id: row.app.bundlePath) {
+      icon = NSWorkspace.shared.icon(forFile: row.app.bundlePath)
+    }
+  }
+}
