@@ -79,50 +79,47 @@ struct FocusPage: View {
   }
 
   private var countdownBody: some View {
-    VStack(spacing: 6) {
-      let seconds = scrub?.seconds ?? workspace.timer.seconds(at: workspace.date)
-      VStack(spacing: 4) {
-        Text(Workspace.clockText(seconds))
-          .font(.system(size: 34, weight: .semibold, design: .rounded))
-          .monospacedDigit()
-          .foregroundStyle(timerInk)
-          .contentTransition(.numericText(countsDown: true))
-          .animation(scrub == nil && motionAllowed ? .easeOut(duration: 0.18) : nil, value: seconds)
-          .frame(height: 36)
-          .accessibilityHidden(true)
-        HStack(spacing: 7) {
+    let seconds = scrub?.seconds ?? workspace.timer.seconds(at: workspace.date)
+    let total = max(1, workspace.timer.total)
+    let progress = min(1, max(0, Double(seconds) / Double(total)))
+    return VStack(spacing: 8) {
+      VStack(spacing: 7) {
+        VStack(spacing: 5) {
+          Text(Workspace.clockText(seconds))
+            .font(.system(size: 36, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(timerInk)
+            .contentTransition(.numericText(countsDown: true))
+            .animation(
+              scrub == nil && motionAllowed ? .spring(NotchMotion.micro) : nil, value: seconds
+            )
+            .frame(height: 38)
+            .accessibilityHidden(true)
+          Capsule()
+            .fill(timerInk.opacity(0.14))
+            .frame(width: 120, height: 3)
+            .overlay(alignment: .leading) {
+              Capsule()
+                .fill(timerInk.opacity(workspace.timer.deadline != nil ? 0.85 : 0.45))
+                .frame(width: max(4, 120 * CGFloat(progress)), height: 3)
+            }
+            .animation(
+              scrub == nil && motionAllowed ? .spring(NotchMotion.control) : nil, value: progress)
+        }
+        HStack(spacing: 6) {
           GlyphButton(
-            icon: "minus", title: "Subtract 1 minute", color: timerInk, size: 26
+            icon: "minus", title: "Subtract 1 minute", color: timerInk, size: 25
           ) { stepTimer(by: -60) }
           .disabled(seconds <= TimerState.adjustmentRange.lowerBound || scrub != nil)
           timerRuler(seconds: seconds)
           GlyphButton(
-            icon: "plus", title: "Add 1 minute", color: timerInk, size: 26
+            icon: "plus", title: "Add 1 minute", color: timerInk, size: 25
           ) { stepTimer(by: 60) }
           .disabled(seconds >= TimerState.adjustmentRange.upperBound || scrub != nil)
         }
-        .frame(maxWidth: 310)
-        if workspace.timer.mode == .focus, workspace.timer.deadline == nil {
-          HStack(spacing: 5) {
-            ForEach([15, 25, 45], id: \.self) { preset in
-              let current = workspace.minutes(for: .focus) == preset
-              Button {
-                workspace.setMinutes(preset, mode: .focus)
-                workspace.setTimerMode(.focus)
-                feedback(.selection)
-              } label: {
-                Text("\(preset)m")
-                  .font(
-                    .system(size: 10, weight: current ? .semibold : .medium, design: .monospaced)
-                  )
-                  .foregroundStyle(current ? timerInk : timerInk.opacity(0.68))
-                  .padding(.horizontal, 8).padding(.vertical, 3)
-                  .background(timerInk.opacity(current ? 0.16 : 0.06), in: Capsule())
-              }
-              .buttonStyle(SurfaceButton(restingGlass: false))
-            }
-          }
-        }
+        .frame(maxWidth: 304)
+        presetSlot(seconds: seconds)
+          .frame(height: 24)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       HStack(spacing: 7) {
