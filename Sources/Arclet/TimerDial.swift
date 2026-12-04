@@ -294,6 +294,9 @@ struct TimerGlass: View {
     .shadow(
       color: light
         ? Color(red: 0.24, green: 0.15, blue: 0.06).opacity(0.10)
+        : Color.black.opacity(0.28),
+      radius: 10, x: 0, y: 5
+    )
     .accessibilityHidden(true)
   }
 }
