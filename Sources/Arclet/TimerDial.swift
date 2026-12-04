@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct DotClock: View {
@@ -173,6 +174,26 @@ struct TimerRuler: View, Animatable {
   }
 }
 
+struct TimerScrollSession {
+  private(set) var translation: CGFloat = 0
+
+  mutating func reset() {
+    translation = 0
+  }
+
+  mutating func advance(deltaX: CGFloat, deltaY: CGFloat, precise: Bool) -> CGFloat {
+    guard deltaX.isFinite, deltaY.isFinite else { return translation }
+    let primary = abs(deltaX) >= abs(deltaY) * 0.6 ? -deltaX : deltaY
+    let scale: CGFloat = precise ? 1.15 : 8.0
+    translation += primary * scale
+    return translation
+  }
+}
+
+enum ScrollGestureEvent {
+  case began(deltaX: CGFloat, deltaY: CGFloat, precise: Bool)
+  case changed(deltaX: CGFloat, deltaY: CGFloat, precise: Bool)
+  case ended
 struct TimerGlass: View {
   @Environment(\.colorScheme) private var scheme
 
