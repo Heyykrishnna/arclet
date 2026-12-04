@@ -9,14 +9,17 @@ import SwiftUI
 final class PanelLayout {
   static let headerHeight: CGFloat = 26
   static let footerHeight: CGFloat = 37
-  static let sectionSpacing: CGFloat = 8
   static let bottomInset: CGFloat = 12
+  static let noticeHeight: CGFloat = 36
 
   var width: CGFloat = PanelDensity.standard.width
   var height: CGFloat = PanelDensity.standard.height
   var compactWidth: CGFloat = 150
   var cutoutWidth: CGFloat = 80
   var compactHeight: CGFloat = 30
+  var minimumCompactHeight: CGFloat = 30
+  var horizontalPadding: CGFloat = 24
+  var sectionSpacing: CGFloat = 8
   var contentInset: CGFloat = 29
   var hardware = false
 
@@ -24,21 +27,34 @@ final class PanelLayout {
     max(
       0,
       height - contentInset - Self.headerHeight - Self.footerHeight
-        - 2 * Self.sectionSpacing - Self.bottomInset)
+        - 2 * sectionSpacing - Self.bottomInset)
   }
 
-  func update(_ geometry: NotchGeometry, density: PanelDensity) {
-    let width = min(density.width, geometry.screen.width - 12)
-    let height = min(density.height, geometry.screen.height - geometry.topInset)
-    let compactWidth = min((geometry.cutoutWidth ?? 74) + 82, width)
+  func compactSize(showsPower: Bool, showsNotice: Bool = false) -> CGSize {
+    let width = max(compactWidth + (showsPower ? 68 : 0), showsNotice ? 306 : 0)
+    return CGSize(
+      width: min(self.width, width),
+      height: min(height, compactHeight + (showsNotice ? Self.noticeHeight : 0)))
+  }
+
+  func update(
+    _ geometry: NotchGeometry, density: PanelDensity,
+    dimensions: PanelDimensions = PanelDimensions()
+  ) {
+    let requested = dimensions.expandedSize(for: density)
+    let width = min(requested.width, max(1, geometry.screen.width - 12))
+    let height = min(requested.height, max(1, geometry.screen.height - geometry.topInset))
+    let compactWidth = min((geometry.cutoutWidth ?? 74) + 2 * dimensions[.compactSideRoom], width)
     let cutoutWidth = geometry.cutoutWidth ?? 52
-    let compactHeight = geometry.compactHeight
+    let compactHeight = min(height, geometry.compactHeight + dimensions[.compactExtension])
     let contentInset = geometry.cutoutWidth == nil ? 12 : geometry.compactHeight + 3
+    let padding = min(dimensions[.padding], width / 4)
     if self.width != width { self.width = width }
     if self.height != height { self.height = height }
     if self.compactWidth != compactWidth { self.compactWidth = compactWidth }
     if self.cutoutWidth != cutoutWidth { self.cutoutWidth = cutoutWidth }
     if self.compactHeight != compactHeight { self.compactHeight = compactHeight }
+    if minimumCompactHeight != geometry.compactHeight {
     if self.contentInset != contentInset { self.contentInset = contentInset }
     if hardware != (geometry.cutoutWidth != nil) { hardware = geometry.cutoutWidth != nil }
   }
