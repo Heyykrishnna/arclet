@@ -189,8 +189,8 @@ final class AgendaController {
     return UpcomingEventCountdown(event: candidate, secondsRemaining: seconds)
   }
 
-  func upcomingCountdown(at date: Date) -> UpcomingEventCountdown? {
-    Self.upcomingCountdown(in: todayEvents, at: date)
+  func upcomingCountdown(at date: Date, window: TimeInterval = 60) -> UpcomingEventCountdown? {
+    Self.upcomingCountdown(in: todayEvents, at: date, window: window)
   }
 
   func refresh() {
@@ -233,6 +233,15 @@ final class AgendaController {
 struct AudioOutput: Identifiable, Equatable {
   let id: AudioDeviceID
   let name: String
+  var isBluetooth = false
+
+  var icon: String {
+    let deviceName = name.lowercased()
+    if deviceName.contains("airpods max") { return "airpods.max" }
+    if deviceName.contains("airpods pro") { return "airpodspro" }
+    if deviceName.contains("airpods") { return "airpods" }
+    return isBluetooth ? "headphones" : "speaker.wave.2"
+  }
 }
 
 @MainActor
@@ -250,6 +259,9 @@ final class AudioOutputs {
   var volumeControlSupported = false
   var message: String?
   var onVolumeChanged: (@MainActor () -> Void)?
+  var onOutputChanged: (@MainActor (AudioOutput) -> Void)?
+
+  var selectedOutput: AudioOutput? { devices.first { $0.id == selected } }
 
   func start() {
     guard observers.isEmpty else { return }
@@ -275,6 +287,7 @@ final class AudioOutputs {
   }
 
   func refresh() {
+    let previousOutput = selectedOutput
     var property = address(kAudioHardwarePropertyDevices)
     var size: UInt32 = 0
     guard AudioObjectGetPropertyDataSize(system, &property, 0, nil, &size) == noErr,
@@ -302,7 +315,16 @@ final class AudioOutputs {
       guard AudioObjectGetPropertyData(id, &nameAddress, 0, nil, &nameSize, &name) == noErr,
         let name
       else { return nil }
-      return AudioOutput(id: id, name: name.takeRetainedValue() as String)
+      var transportAddress = address(kAudioDevicePropertyTransportType)
+      var transport: UInt32 = 0
+      var transportSize = UInt32(MemoryLayout<UInt32>.size)
+      let transportRead = AudioObjectGetPropertyData(
+        id, &transportAddress, 0, nil, &transportSize, &transport)
+      let isBluetooth =
+        transportRead == noErr
+        && (transport == kAudioDeviceTransportTypeBluetooth
+          || transport == kAudioDeviceTransportTypeBluetoothLE)
+      return AudioOutput(id: id, name: name.takeRetainedValue() as String, isBluetooth: isBluetooth)
     }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     if devices != nextDevices { devices = nextDevices }
 
@@ -317,6 +339,11 @@ final class AudioOutputs {
       observeDevice(device)
     }
     refreshVolume(notify: false)
+    if let previousOutput, let output = selectedOutput, previousOutput.id != output.id,
+      previousOutput.isBluetooth || output.isBluetooth
+    {
+      onOutputChanged?(output)
+    }
   }
 
   func select(_ output: AudioOutput) {
