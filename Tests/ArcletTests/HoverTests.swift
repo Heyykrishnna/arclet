@@ -223,7 +223,16 @@ func timerDetentsUseLevelFeedbackAndCoalesceRapidUpdates() {
   haptics.send(.timerStep, enabled: true, at: 20.06)
   haptics.send(.control, enabled: true, at: 20.061)
   #expect(NotchFeedback.timerStep.pattern == .levelChange)
-  #expect(delivered == [.timerStep, .timerStep])
+  #expect(NotchFeedback.sliderStep.pattern == .levelChange)
+  #expect(NotchFeedback.boundary.pattern == .alignment)
+  #expect(NotchFeedback.snap.pattern == .alignment)
+  #expect(NotchFeedback.success.pattern == .alignment)
+  haptics.send(.sliderStep, enabled: true, at: 20.12)
+  haptics.send(.sliderStep, enabled: true, at: 20.14)
+  haptics.send(.sliderStep, enabled: true, at: 20.16)
+  haptics.send(.boundary, enabled: true, at: 20.22)
+  haptics.send(.success, enabled: true, at: 20.30)
+  #expect(delivered == [.timerStep, .timerStep, .sliderStep, .sliderStep, .boundary, .success])
 }
 
 @Test
