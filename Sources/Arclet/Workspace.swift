@@ -169,6 +169,8 @@ final class Workspace {
     speed = max(60, min(250, defaults.object(forKey: "speed") as? Double ?? 125))
     accent = defaults.string(forKey: "accent").flatMap(Accent.init(rawValue:)) ?? .silver
     customAccent = defaults.string(forKey: "customAccent").flatMap(BackdropRGB.init(hex:))
+    panelCustomization =
+      Self.load(PanelCustomization.self, "panelCustomization", defaults) ?? PanelCustomization()
     density = defaults.string(forKey: "density").flatMap(PanelDensity.init(rawValue:)) ?? .standard
     surface = defaults.string(forKey: "glassFinish").flatMap(Surface.init(rawValue:)) ?? .frosted
     trigger = defaults.string(forKey: "trigger").flatMap(Trigger.init(rawValue:)) ?? .hover
@@ -208,6 +210,7 @@ final class Workspace {
 
   private func showVolumeHUD() {
     volumeHUDVisible = true
+    onSoundChanged?()
     volumeHUDTask?.cancel()
     volumeHUDTask = Task { [weak self] in
       try? await Task.sleep(for: .seconds(1.6))
@@ -220,6 +223,23 @@ final class Workspace {
     showEventCountdown ? agenda.upcomingCountdown(at: date) : nil
   }
 
+  func showsCompact(_ item: CompactItem) -> Bool {
+    showLive && panelCustomization.compactItems.contains(item)
+  }
+
+  var compactPower: PowerHUDState? { showsCompact(.power) ? powerHUD : nil }
+
+  var compactIndicator: CompactIndicator? {
+    guard showLive else { return nil }
+    if let power = compactPower { return .power(power) }
+    if let event = upcomingEventCountdown { return .calendar(event) }
+    if showsCompact(.volume), volumeHUDVisible, audio.volumeControlSupported { return .volume }
+    if showsCompact(.timer), timer.deadline != nil { return .timer }
+    if showsCompact(.stopwatch), stopwatch.running { return .stopwatch }
+    if showsCompact(.playback), let track = media.track, track.playing { return .playback(track) }
+    return nil
+  }
+
   func tick(at now: Date = Date()) {
     let currentDay = Calendar.current.startOfDay(for: now)
     if day != currentDay {
@@ -228,7 +248,8 @@ final class Workspace {
     }
     let hasEventCountdown =
       showEventCountdown
-      && (agenda.upcomingCountdown(at: now) != nil || agenda.upcomingCountdown(at: date) != nil)
+      && (agenda.upcomingCountdown(at: now) != nil || agenda.upcomingCountdown(at: date) != nil
+        || compactNotice?.isCalendar == true)
     if timer.deadline != nil || hasEventCountdown || stopwatch.running
       || expanded && (media.track?.playing == true || now.timeIntervalSince(date) >= 60)
     {
