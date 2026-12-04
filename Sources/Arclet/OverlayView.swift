@@ -237,6 +237,7 @@ struct OverlayView: View {
           .accessibilityAddTraits(.updatesFrequently)
       }
     }
+    .animation(motionEnabled ? .spring(NotchMotion.micro) : nil, value: workspace.notification)
     .overlay(alignment: .bottom) {
       Capsule()
         .fill(Ink.secondary.opacity(grabberHover || pullingClosed ? 0.52 : 0.24))
@@ -405,14 +406,17 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
 
   var body: some View {
     let phase = NotchPhase(progress: progress)
+    let overshoot = motionEnabled ? max(0, progress - 1) : 0
     let shell = ShellShape(hardware: layout.hardware, progress: min(1, phase.progress))
     let width = phase.width(from: compactWidth, to: layout.width)
-    let height = phase.height(from: layout.compactHeight, to: layout.height)
+    let height = phase.height(from: layout.compactHeight, to: layout.height) + overshoot * 16
     ZStack(alignment: .top) {
       if expanded || phase.progress > 0 {
         panel
           .frame(width: layout.width, height: layout.height)
-          .scaleEffect(motionEnabled ? phase.contentScale : 1, anchor: .top)
+          .scaleEffect(
+            motionEnabled ? phase.contentScale + overshoot * 0.024 : 1, anchor: .top
+          )
           .opacity(phase.panelOpacity)
           .offset(y: motionEnabled ? phase.contentOffset : 0)
           .allowsHitTesting(expanded)
