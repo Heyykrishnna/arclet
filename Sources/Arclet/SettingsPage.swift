@@ -274,11 +274,7 @@ struct SettingsPage: View {
   private func row<Content: View>(_ label: String, @ViewBuilder content: @escaping () -> Content)
     -> some View
   {
-    HStack(spacing: 5) {
-      Text(label).font(.system(size: 12)).lineLimit(1)
-      Spacer(minLength: 2)
-      content()
-    }.frame(minHeight: 28)
+    SettingsRow(label, content: content)
   }
 
   private func toggle(_ label: String, value: Binding<Bool>) -> some View {
@@ -302,6 +298,7 @@ struct SettingsPage: View {
 
 private enum SettingsSection: String, CaseIterable, Identifiable {
   case appearance = "Appearance"
+  case layout = "Layout"
   case behavior = "Behavior"
   case media = "Media"
   case focus = "Focus"
@@ -311,6 +308,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
   var icon: String {
     switch self {
     case .appearance: "paintpalette"
+    case .layout: "rectangle.3.group"
     case .behavior: "slider.horizontal.3"
     case .media: "waveform"
     case .focus: "timer"
@@ -318,26 +316,47 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
   }
 }
 
-private struct BackgroundColorField: View {
-  let background: BackdropPreferences
+struct SettingsRow<Content: View>: View {
+  let title: String
+  @ViewBuilder let content: () -> Content
+
+  init(_ title: String, @ViewBuilder content: @escaping () -> Content) {
+    self.title = title
+    self.content = content
+  }
+
+  var body: some View {
+    HStack(spacing: 5) {
+      Text(title).font(.system(size: 12)).lineLimit(1)
+      Spacer(minLength: 2)
+      content()
+    }
+    .frame(minHeight: 28)
+  }
+}
+
+private struct HexColorField: View {
+  let title: String
+  let color: BackdropRGB?
+  let set: (BackdropRGB) -> Void
   let report: (String) -> Void
   @ViewState private var hex = ""
 
   var body: some View {
     HStack(spacing: 3) {
-      GlassField(
-        title: "Background hex color", icon: "paintbrush.pointed", text: $hex, submit: apply)
-      GlyphButton(icon: "checkmark", title: "Apply background color", size: 21, action: apply)
+      GlassField(title: title, icon: "paintbrush.pointed", text: $hex, submit: apply)
+      GlyphButton(icon: "checkmark", title: "Apply \(title.lowercased())", size: 21, action: apply)
+        .disabled(hex.isEmpty)
     }
-    .onChange(of: background.color, initial: true) { hex = background.color.hex }
+    .onChange(of: color, initial: true) { hex = color?.hex ?? "" }
   }
 
   private func apply() {
     guard let color = BackdropRGB(hex: hex) else {
-      report("Enter a six-digit hex color, such as #203540.")
+      report("Enter a six-digit hex color, such as #47BBD3.")
       return
     }
-    background.color = color
+    set(color)
     hex = color.hex
   }
 }
