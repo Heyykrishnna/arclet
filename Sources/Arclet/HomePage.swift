@@ -87,6 +87,7 @@ struct HomePage: View {
           }
         }
       }
+      .animation(.spring(NotchMotion.page), value: media.track?.signature)
     }
   }
 
@@ -219,6 +220,6 @@ struct HomePage: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(RoundedRectangle(cornerRadius: 8).fill(Ink.card))
       .contentShape(Rectangle())
-    }.buttonStyle(SurfaceButton(radius: 8))
+    }.buttonStyle(SurfaceButton(radius: 8, restingGlass: false))
   }
 }
