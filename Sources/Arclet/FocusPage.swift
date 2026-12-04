@@ -24,6 +24,7 @@ struct FocusPage: View {
       : Color(red: 1, green: 0.89, blue: 0.71)
   }
 
+  private var motionAllowed: Bool { !reducedMotion && !systemReducedMotion }
 
   var body: some View {
     HStack(spacing: 9) {
@@ -35,20 +36,13 @@ struct FocusPage: View {
   }
 
   private var timerPanel: some View {
-    VStack(alignment: .leading, spacing: 7) {
+    VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 6) {
         GlassSegments(
           title: "Focus tool", choices: FocusToolMode.allCases, selection: $mode
         ) { $0.rawValue }
         .frame(width: 142)
-        if workspace.completedFocusSessions > 0 {
-          Text("\(workspace.completedFocusSessions) done")
-            .font(.system(size: 10, weight: .medium, design: .monospaced))
-            .foregroundStyle(timerInk.opacity(0.75))
-            .padding(.horizontal, 6).padding(.vertical, 3)
-            .background(timerInk.opacity(0.10), in: Capsule())
-        }
-        Spacer(minLength: 2)
+        Spacer(minLength: 4)
         if mode == .timer {
           GlassMenu(
             title: "Timer mode", value: workspace.timer.mode.rawValue,
@@ -61,11 +55,26 @@ struct FocusPage: View {
         }
       }
       .frame(height: 25)
-      if mode == .timer {
-        countdownBody
-      } else {
-        stopwatchBody
+      ZStack {
+        if mode == .timer {
+          countdownBody
+            .transition(
+              motionAllowed
+                ? .move(edge: .leading).combined(with: .scale(scale: 0.965)).combined(
+                  with: .opacity)
+                : .opacity
+            )
+        } else {
+          stopwatchBody
+            .transition(
+              motionAllowed
+                ? .move(edge: .trailing).combined(with: .scale(scale: 0.965)).combined(
+                  with: .opacity)
+                : .opacity
+            )
+        }
       }
+      .animation(motionAllowed ? .spring(NotchMotion.page) : nil, value: mode)
     }
   }
 
