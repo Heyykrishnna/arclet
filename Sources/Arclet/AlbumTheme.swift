@@ -60,24 +60,47 @@ extension BackdropRGB {
 
 struct AlbumHalo: View {
   let theme: AlbumTheme
+  var playing = false
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
+  @Environment(\.notchSnapshot) private var snapshot
 
   var body: some View {
-    let primary = theme.primary.color
-    let secondary = theme.secondary.color
-    RoundedRectangle(cornerRadius: 16)
-      .fill(
-        RadialGradient(
-          colors: [primary.opacity(scheme == .light ? 0.38 : 0.30), .clear],
-          center: UnitPoint(x: 0.18, y: 0.68), startRadius: 9, endRadius: 190)
-      )
-      .overlay {
-        RoundedRectangle(cornerRadius: 16).fill(
-          LinearGradient(
-            colors: [.clear, secondary.opacity(scheme == .light ? 0.16 : 0.075)],
-            startPoint: .leading, endPoint: .bottomTrailing))
-      }
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
+    let animated = playing && !snapshot && !reducedMotion && !systemReducedMotion
+    TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !animated)) { context in
+      let phase = animated ? context.date.timeIntervalSinceReferenceDate : 0
+      let pulse = animated ? (sin(phase * 1.65) + 1) * 0.5 : 0.35
+      let drift = animated ? cos(phase * 1.1) : 0
+      let primary = theme.primary.color
+      let secondary = theme.secondary.color
+      RoundedRectangle(cornerRadius: 16)
+        .fill(
+          RadialGradient(
+            colors: [
+              primary.opacity((scheme == .light ? 0.36 : 0.28) + pulse * (playing ? 0.14 : 0)),
+              .clear,
+            ],
+            center: UnitPoint(x: 0.18 + drift * 0.03, y: 0.64 - drift * 0.04),
+            startRadius: 8,
+            endRadius: 184 + pulse * 36
+          )
+        )
+        .overlay {
+          RoundedRectangle(cornerRadius: 16).fill(
+            LinearGradient(
+              colors: [
+                .clear,
+                secondary.opacity(
+                  (scheme == .light ? 0.15 : 0.075) + pulse * (playing ? 0.065 : 0)),
+              ],
+              startPoint: .leading,
+              endPoint: UnitPoint(x: 0.96, y: 0.88 - drift * 0.08)
+            )
+          )
+        }
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
