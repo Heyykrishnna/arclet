@@ -224,6 +224,36 @@ final class ScrollWheelHostView: NSView {
     guard let window, event.window === window else { return }
     let location = convert(event.locationInWindow, from: nil)
     guard bounds.contains(location) else { return }
+    let precise = event.hasPreciseScrollingDeltas
+    if event.phase == .began || event.phase == .mayBegin {
+      onEvent?(
+        .began(deltaX: event.scrollingDeltaX, deltaY: event.scrollingDeltaY, precise: precise))
+    } else if event.phase == .changed {
+      onEvent?(
+        .changed(deltaX: event.scrollingDeltaX, deltaY: event.scrollingDeltaY, precise: precise))
+    } else if event.phase == .ended || event.phase == .cancelled {
+      onEvent?(.ended)
+    } else if event.phase.isEmpty && event.momentumPhase.isEmpty {
+      onEvent?(
+        .discrete(deltaX: event.scrollingDeltaX, deltaY: event.scrollingDeltaY, precise: precise))
+    }
+  }
+}
+
+struct ScrollWheelSurface: NSViewRepresentable {
+  let onEvent: @MainActor (ScrollGestureEvent) -> Void
+
+  func makeNSView(context: Context) -> ScrollWheelHostView {
+    let view = ScrollWheelHostView()
+    view.onEvent = onEvent
+    return view
+  }
+
+  func updateNSView(_ nsView: ScrollWheelHostView, context: Context) {
+    nsView.onEvent = onEvent
+  }
+}
+
 struct TimerGlass: View {
   @Environment(\.colorScheme) private var scheme
 
