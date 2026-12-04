@@ -3,7 +3,7 @@ import SwiftUI
 struct SettingsPage: View {
   @Bindable var workspace: Workspace
   let accent: Color
-  let hardware: Bool
+  let layout: PanelLayout
   @ViewState private var section: SettingsSection = .appearance
   @Environment(\.notchFeedback) private var feedback
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
@@ -18,27 +18,30 @@ struct SettingsPage: View {
   var body: some View {
     HStack(spacing: 9) {
       Card(padding: 7) {
-        VStack(spacing: 3) {
-          ForEach(SettingsSection.allCases) { item in
-            Button {
-              guard section != item else { return }
-              section = item
-              feedback(.selection)
-            } label: {
-              Label(item.rawValue, systemImage: item.icon)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(section == item ? accent : Ink.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 30)
-                .padding(.horizontal, 8)
-                .contentShape(Rectangle())
+        ScrollView {
+          VStack(spacing: 3) {
+            ForEach(SettingsSection.allCases) { item in
+              Button {
+                guard section != item else { return }
+                section = item
+                feedback(.selection)
+              } label: {
+                Label(item.rawValue, systemImage: item.icon)
+                  .font(.system(size: 12, weight: .medium))
+                  .foregroundStyle(section == item ? accent : Ink.secondary)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                  .frame(height: 30)
+                  .padding(.horizontal, 8)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(
+                SurfaceButton(selected: section == item, accent: accent, restingGlass: false)
+              )
+              .accessibilityAddTraits(section == item ? .isSelected : [])
             }
-            .buttonStyle(
-              SurfaceButton(selected: section == item, accent: accent, restingGlass: false)
-            )
-            .accessibilityAddTraits(section == item ? .isSelected : [])
           }
         }
+        .scrollIndicators(.hidden)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Settings sections")
       }
@@ -66,6 +69,7 @@ struct SettingsPage: View {
   @ViewBuilder private var sectionContent: some View {
     switch section {
     case .appearance: appearance
+    case .layout: PanelLayoutSettings(workspace: workspace, layout: layout, accent: accent)
     case .behavior: behavior
     case .media: media
     case .focus: focus
@@ -80,21 +84,36 @@ struct SettingsPage: View {
           ForEach(Accent.allCases) { choice in
             let color = choice.color(for: scheme)
             Button {
-              guard workspace.accent != choice else { return }
+              guard workspace.accent != choice || workspace.customAccent != nil else { return }
+              workspace.customAccent = nil
               workspace.accent = choice
               feedback(.selection)
             } label: {
               Circle().fill(color).frame(width: 12, height: 12)
                 .padding(4)
                 .overlay {
-                  Circle().strokeBorder(choice == workspace.accent ? color : .clear)
+                  Circle().strokeBorder(
+                    choice == workspace.accent && workspace.customAccent == nil ? color : .clear)
                 }
             }
             .buttonStyle(SurfaceButton(restingGlass: false))
             .accessibilityLabel(choice.rawValue)
-            .accessibilityAddTraits(choice == workspace.accent ? .isSelected : [])
+            .accessibilityAddTraits(
+              choice == workspace.accent && workspace.customAccent == nil ? .isSelected : [])
           }
         }
+      }
+      row("Custom accent") {
+        if let custom = workspace.customAccent {
+          Circle().fill(custom.color).frame(width: 12, height: 12)
+            .overlay { Circle().strokeBorder(Ink.line) }
+            .accessibilityHidden(true)
+        }
+        HexColorField(
+          title: "Custom accent hex color", color: workspace.customAccent,
+          set: { workspace.customAccent = $0 }, report: workspace.announce
+        )
+        .frame(width: 148)
       }
       row("Glass finish") {
         GlassSegments(
