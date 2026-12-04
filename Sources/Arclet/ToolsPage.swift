@@ -9,6 +9,8 @@ struct ToolsPage: View {
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
   @Environment(\.notchReducedMotion) private var reducedMotion
 
+  private var motionEnabled: Bool { !reducedMotion && !systemReducedMotion }
+
   var body: some View {
     HStack(spacing: 9) {
       Card(padding: 7) {
@@ -32,7 +34,16 @@ struct ToolsPage: View {
         }
       }.frame(width: 116)
       Card(tint: workspace.tool == .prompter ? accent : .clear) {
-        content.id(workspace.tool)
+        ZStack(alignment: .topLeading) {
+          content
+            .id(workspace.tool)
+            .transition(
+              motionEnabled
+                ? .scale(scale: 0.972).combined(with: .opacity)
+                : .opacity
+            )
+        }
+        .animation(motionEnabled ? .spring(NotchMotion.page) : nil, value: workspace.tool)
       }
     }
   }
