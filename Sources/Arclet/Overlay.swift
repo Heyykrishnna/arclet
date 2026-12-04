@@ -533,7 +533,6 @@ final class OverlayController {
     applyFrame(
       expanded: workspace.expanded || pendingCollapse != nil || pendingDragCollapse != nil
         || workspace.dragProgress != nil)
-    panel.orderFrontRegardless()
   }
 
   private func applyFrame(expanded: Bool, display: Bool = true) {
@@ -553,13 +552,60 @@ final class OverlayController {
   }
 
   private func panelFrames(on geometry: NotchGeometry) -> (compact: CGRect, expanded: CGRect) {
-    let extraWidth: CGFloat =
-      workspace.showLive && workspace.powerHUD != nil && !workspace.expanded ? 68 : 0
-    return geometry.alignedFrames(
-      compact: CGSize(width: layout.compactWidth + extraWidth, height: layout.compactHeight),
+    geometry.alignedFrames(
+      compact: layout.compactSize(
+        showsPower: workspace.compactPower != nil, showsNotice: workspace.compactNotice != nil),
       expanded: CGSize(width: layout.width, height: layout.height),
       offset: geometry.cutoutWidth == nil ? lastOffset : 0
     )
+  }
+
+  private func updateAccessories() {
+    if let currentScreenID, let level = workspace.brightness.refresh(displayID: currentScreenID),
+      workspace.showsCompact(.brightness)
+    {
+      showCompactNotice(.brightness(level))
+    }
+    guard workspace.showLive, workspace.showEventCountdown,
+      let reminder = workspace.agenda.upcomingCountdown(at: Date(), window: 300)
+    else {
+      lastReminderID = nil
+      return
+    }
+    guard lastReminderID != reminder.event.id else { return }
+    lastReminderID = reminder.event.id
+    if workspace.expanded {
+      workspace.announce(
+        "\(reminder.event.title) · \(reminder.event.start.formatted(date: .omitted, time: .shortened))"
+      )
+    } else {
+      showCompactNotice(.calendar(reminder))
+    }
+  }
+
+  private func showCompactNotice(_ notice: NotchNotice) {
+    guard !workspace.expanded, workspace.dragProgress == nil, pendingCollapse == nil,
+      workspace.compactNotice?.isCalendar != true || notice.isCalendar
+    else { return }
+    noticeTask?.cancel()
+    if workspace.compactNotice == nil {
+      workspace.compactNotice = notice
+      applyFrame(expanded: false, display: false)
+      workspace.compactNotice = nil
+    }
+    withAnimation(openMotion) { workspace.compactNotice = notice }
+    noticeTask = Task { [weak self] in
+      do { try await Task.sleep(for: notice.duration) } catch { return }
+      guard let self, workspace.compactNotice == notice else { return }
+      withAnimation(closeMotion, completionCriteria: .removed) {
+        workspace.compactNotice = nil
+      } completion: { [weak self] in
+        guard let self, workspace.compactNotice == nil, !workspace.expanded,
+          workspace.dragProgress == nil, pendingCollapse == nil
+        else { return }
+        applyFrame(expanded: false)
+      }
+    }
   }
 
   private func handlePowerChange(status: BatteryStatus?, transition: PowerTransition?) {
@@ -567,12 +613,14 @@ final class OverlayController {
     guard let transition, let status, workspace.showLive else { return }
     powerHUDTask?.cancel()
     pendingPowerCollapse = nil
-    sendFeedback(transition == .connected ? .open : .close)
+    sendFeedback(transition == .connected ? .success : .close)
     let hud = PowerHUDState(
       connected: transition == .connected,
       percent: status.percent,
       timeRemainingMinutes: status.timeRemainingMinutes)
-    if !workspace.expanded && pendingOpen == nil && workspace.dragProgress == nil {
+    if workspace.showsCompact(.power), !workspace.expanded, pendingOpen == nil,
+      workspace.dragProgress == nil
+    {
       workspace.powerHUD = hud
       applyFrame(expanded: false, display: false)
       workspace.powerHUD = nil
