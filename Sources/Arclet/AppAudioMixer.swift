@@ -162,3 +162,85 @@ private actor AppAudioMixerEngine: AppAudioBackend {
   private var recent: [String: (source: AppAudioSource, seen: TimeInterval)] = [:]
   private var routes: [String: AppAudioRoute] = [:]
   private var failures: [String: Failure] = [:]
+  private var nextScan: TimeInterval = 0
+  private var currentOutput: AudioDeviceID = 0
+  private var lastRetry = 0
+  private var inventoryUnavailable = false
+
+  func update(_ request: AppAudioRequest) -> AppAudioSnapshot {
+    if request.output != currentOutput {
+      stop()
+      currentOutput = request.output
+      nextScan = 0
+    }
+    if request.retry != lastRetry {
+      failures.removeAll()
+      lastRetry = request.retry
+    }
+    let now = ProcessInfo.processInfo.systemUptime
+    if now >= nextScan {
+      let scan = AppAudioInventory.scan(apps: request.apps, output: request.output)
+      sources = scan ?? []
+      inventoryUnavailable = scan == nil
+      for source in sources { recent[source.id] = (source, now) }
+      let live = Set(request.apps.map(\.id))
+      recent = recent.filter { id, item in
+        live.contains(id) && (now - item.seen <= 4 || request.levels[id] != nil)
+      }
+      nextScan = now + 1
+    }
+
+    let live = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0) })
+    for id in Array(routes.keys) where request.levels[id] == nil || live[id] != routes[id]?.source {
+      routes.removeValue(forKey: id)?.stop()
+    }
+    failures = failures.filter { request.levels[$0.key] != nil && live[$0.key] == $0.value.source }
+
+    let rows = recent.values.sorted { first, second in
+      let order = first.source.app.name.localizedStandardCompare(second.source.app.name)
+      return order == .orderedSame ? first.source.id < second.source.id : order == .orderedAscending
+    }.map { item in
+      let source = item.source
+      let status: AppAudioStatus?
+      if let level = request.levels[source.id] {
+        if let current = live[source.id] {
+          status = apply(level, to: current, output: request.output)
+        } else {
+          status = .waiting
+        }
+      } else {
+        status = live[source.id]?.onDefaultOutput == false ? .issue(.output) : nil
+      }
+      return AppAudioRow(app: source.app, status: status)
+    }
+    return AppAudioSnapshot(rows: rows, inventoryUnavailable: inventoryUnavailable)
+  }
+
+  private func apply(_ level: AppAudioLevel, to source: AppAudioSource, output: AudioDeviceID)
+    -> AppAudioStatus
+  {
+    if let failure = failures[source.id] { return .issue(failure.issue) }
+    do {
+      let route: AppAudioRoute
+      if let existing = routes[source.id] {
+        route = existing
+      } else {
+        route = try AppAudioRoute(source: source, output: output)
+        routes[source.id] = route
+      }
+      return try route.update(gain: level.gain, now: DispatchTime.now().uptimeNanoseconds)
+        ? .mixed : .checking
+    } catch {
+      routes.removeValue(forKey: source.id)?.stop()
+      let issue = (error as? AppAudioIssue) ?? .interrupted
+      failures[source.id] = Failure(source: source, issue: issue)
+      return .issue(issue)
+    }
+  }
+
+  func stop() {
+    for route in routes.values { route.stop() }
+    routes.removeAll()
+    failures.removeAll()
+  }
+}
