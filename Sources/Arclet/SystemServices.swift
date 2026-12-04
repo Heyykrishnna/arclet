@@ -304,6 +304,12 @@ final class AudioOutputs {
     }
     guard status == noErr else { return }
     let nextDevices: [AudioOutput] = ids.compactMap { id in
+      var uid: CFString?
+      if MixerHAL.read(id, kAudioDevicePropertyDeviceUID, into: &uid),
+        let uid, (uid as String).hasPrefix(MixerHAL.privateMixerUIDPrefix)
+      {
+        return nil
+      }
       var streams = address(kAudioDevicePropertyStreams, scope: kAudioObjectPropertyScopeOutput)
       var streamSize: UInt32 = 0
       guard AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &streamSize) == noErr,

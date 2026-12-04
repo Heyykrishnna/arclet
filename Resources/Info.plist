@@ -33,7 +33,7 @@
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>Arclet reads your calendar to show your schedule and meeting links in the notch.</string>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>Arclet uses live levels from the music player you connect to animate the notch waveform. Audio is not saved.</string>
+    <string>Arclet reads the audio of apps you adjust in the volume mixer and measures playback levels for the optional waveform. Audio is not saved.</string>
     <key>NSCameraUsageDescription</key>
     <string>Arclet uses the camera to show a live mirror when you start it.</string>
     <key>NSMicrophoneUsageDescription</key>
