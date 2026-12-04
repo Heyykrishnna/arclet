@@ -5,6 +5,8 @@ struct MediaPage: View {
   let accent: Color
   @ViewState private var scrub: Double?
   @ViewState private var showingPlaybackHelp = false
+  @Environment(\.notchReducedMotion) private var reducedMotion
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
 
   private var media: MediaController { workspace.media }
 
@@ -279,6 +281,17 @@ struct MediaPage: View {
   private var outputs: some View {
     VStack(alignment: .leading, spacing: 2) {
       HStack(spacing: 5) {
+        if let route = workspace.audio.devices.first(where: {
+          $0.isBluetooth && $0.id == workspace.audio.selected
+        }) ?? workspace.audio.devices.first(where: \.isBluetooth) {
+          Image(systemName: route.icon)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(accent)
+            .contentTransition(.symbolEffect(.replace))
+            .transition(.scale(scale: 0.78).combined(with: .opacity))
+            .help(route.name)
+            .accessibilityLabel("\(route.name), Bluetooth audio")
+        }
         Text("Audio output").font(.system(size: 11)).foregroundStyle(Ink.secondary)
         Spacer(minLength: 0)
         if workspace.audio.devices.isEmpty {
@@ -291,7 +304,7 @@ struct MediaPage: View {
             width: 140,
             choices: workspace.audio.devices.map { device in
               GlassChoice(
-                title: device.name, key: "audio-\(device.id)", icon: "speaker.wave.2",
+                title: device.name, key: "audio-\(device.id)", icon: device.icon,
                 selected: device.id == workspace.audio.selected
               ) { workspace.audio.select(device) }
             }
@@ -299,6 +312,10 @@ struct MediaPage: View {
         }
       }
       .frame(height: 25)
+      .animation(
+        reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control),
+        value: workspace.audio.selectedOutput?.id
+      )
       .help(workspace.audio.message ?? "Select your Mac’s current sound output.")
       if workspace.audio.volumeControlSupported {
         HStack(spacing: 5) {

@@ -3,6 +3,7 @@ import SwiftUI
 struct HomePage: View {
   let workspace: Workspace
   let accent: Color
+  @Environment(\.notchFeedback) private var feedback
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
   @Environment(\.notchReducedMotion) private var reducedMotion
   @Environment(\.notchSnapshot) private var snapshot
@@ -32,6 +33,7 @@ struct HomePage: View {
     ) {
       HStack(spacing: 15) {
         Button {
+          feedback(.selection)
           if media.track != nil {
             media.focusSource()
           } else {
@@ -230,7 +232,10 @@ struct HomePage: View {
   private func shortcut(
     _ title: String, icon: String, detail: String? = nil, action: @escaping () -> Void
   ) -> some View {
-    Button(action: action) {
+    Button {
+      feedback(.selection)
+      action()
+    } label: {
       HStack(spacing: 5) {
         Image(systemName: icon).font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
         Text(title).font(.system(size: 11, weight: .medium)).lineLimit(1)
@@ -257,7 +262,9 @@ private struct HomePlaybackStage: View {
   let openLyrics: () -> Void
 
   @ViewState private var dragProgress: Double?
+  @ViewState private var lastDetent: Int?
   @ViewState private var hoveringProgress = false
+  @Environment(\.notchFeedback) private var feedback
 
   var body: some View {
     let animated = track.playing && !snapshot && motionEnabled
@@ -351,12 +358,20 @@ private struct HomePlaybackStage: View {
         DragGesture(minimumDistance: 0)
           .onChanged { value in
             guard seekable else { return }
-            dragProgress = min(1, max(0, value.location.x / width))
+            let next = min(1, max(0, value.location.x / width))
+            dragProgress = next
+            let detent = Int((next * 20).rounded())
+            if let previous = lastDetent, previous != detent {
+              feedback(.sliderStep)
+            }
+            lastDetent = detent
           }
           .onEnded { value in
             guard seekable else { return }
             let target = min(1, max(0, value.location.x / width))
             dragProgress = nil
+            lastDetent = nil
+            feedback(.snap)
             media.action(.seek(target * track.duration))
           }
       )
