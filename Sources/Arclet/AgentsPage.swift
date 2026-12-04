@@ -270,24 +270,21 @@ private struct AgentWindowRow: View {
         )
         .lineLimit(1)
         Spacer(minLength: 2)
+        if let reset = window.resetsAt {
+          Text(elapsed ? "Awaiting reset data" : "Resets \(countdown(to: reset))")
+            .lineLimit(1)
+            .help(reset.formatted(date: .abbreviated, time: .standard))
+        }
         if !elapsed {
-          Text(window.remaining.formatted(.number.precision(.fractionLength(0...1))) + "% left")
-            .font(.system(size: 10, weight: .medium)).monospacedDigit()
+          Image(systemName: percent >= 90 ? "exclamationmark.circle.fill" : "circle.fill")
+            .font(.system(size: 6))
+            .foregroundStyle(percent >= 90 ? .orange : .green)
+            .accessibilityLabel(percent >= 90 ? "Near usage limit" : "Usage available")
         }
       }
-      if !elapsed {
-        ProgressView(value: window.remaining, total: 100)
-          .progressViewStyle(.linear)
-          .tint(tint)
-          .accessibilityHidden(true)
-      }
-      if let reset = window.resetsAt {
-        Text(elapsed ? "Reset passed · awaiting update" : "Resets in \(countdown(to: reset))")
-          .foregroundStyle(Ink.secondary)
-          .font(.system(size: 9))
-          .monospacedDigit()
-          .help(reset.formatted(date: .abbreviated, time: .standard))
-      }
+      .font(.system(size: 9, weight: .medium))
+      .foregroundStyle(Ink.secondary)
+      .monospacedDigit()
     }
     .accessibilityElement(children: .combine)
   }
