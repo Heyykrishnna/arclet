@@ -65,8 +65,11 @@ struct SlideToConfirm: View {
               return
             }
             let next = SlideConfirmation.progress(value.translation.width, travel: travel)
+            if progress < 0.45 && next >= 0.45 {
+              feedback(.sliderStep)
+            }
             if progress < SlideConfirmation.threshold && next >= SlideConfirmation.threshold {
-              feedback(.selection)
+              feedback(.boundary)
             }
             progress = next
           }
@@ -118,7 +121,7 @@ struct SlideToConfirm: View {
 
   private func commit() {
     guard !confirmed else { return }
-    feedback(.control)
+    feedback(.success)
     withAnimation(motion) { confirm() }
   }
 
