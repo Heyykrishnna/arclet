@@ -10,32 +10,38 @@ enum SectionTrack {
 struct SectionBar: View {
   let selected: WorkspaceTab
   let accent: Color
+  var sections = WorkspaceTab.allCases
+  var showsLabels = true
   let select: (WorkspaceTab) -> Void
   @ViewState private var dragPosition: CGFloat?
+  @ViewState private var lastDragTab: WorkspaceTab?
   @GestureState private var dragging = false
   @FocusState private var focusedTab: WorkspaceTab?
   @Environment(\.notchFeedback) private var feedback
   @Environment(\.notchReducedMotion) private var reducedMotion
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
 
-  private let sections = WorkspaceTab.allCases
   private var motion: Animation? {
     reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.pill)
   }
 
   var body: some View {
     GeometryReader { proxy in
-      let width = proxy.size.width / CGFloat(sections.count)
-      let current = CGFloat(sections.firstIndex(of: selected) ?? 0)
-      let position = dragPosition ?? current
-      let highlighted = sections[Int(position.rounded())]
+      let width = proxy.size.width / CGFloat(max(1, sections.count))
+      let position = dragPosition ?? sections.firstIndex(of: selected).map { CGFloat($0) }
+      let highlighted = position.flatMap { index in
+        let rounded = Int(index.rounded())
+        return sections.indices.contains(rounded) ? sections[rounded] : nil
+      }
       ZStack(alignment: .leading) {
         GlassControlChrome(shape: Capsule(), tint: Ink.secondary, strength: 0.04)
-        lens(width: width, position: position)
-          .animation(dragPosition == nil ? motion : nil, value: position)
+        if let position {
+          lens(width: width, position: position)
+            .animation(dragPosition == nil ? motion : nil, value: position)
+        }
         HStack(spacing: 0) {
           ForEach(sections) { tab in
-            tabButton(tab, highlighted: highlighted, showTitle: width >= 65)
+            tabButton(tab, highlighted: highlighted, showTitle: showsLabels && width >= 65)
           }
         }
       }
@@ -44,18 +50,35 @@ struct SectionBar: View {
         DragGesture(minimumDistance: 8)
           .updating($dragging) { _, active, _ in active = true }
           .onChanged { value in
-            dragPosition = SectionTrack.position(
+            guard !sections.isEmpty else { return }
+            let next = SectionTrack.position(
               at: value.location.x, cellWidth: width, count: sections.count)
+            dragPosition = next
+            let tab = sections[Int(next.rounded())]
+            if lastDragTab != nil && lastDragTab != tab {
+              feedback(.selection)
+            }
+            lastDragTab = tab
           }
           .onEnded { value in
+            guard !sections.isEmpty else { return }
             let destination = SectionTrack.position(
               at: value.location.x, cellWidth: width, count: sections.count)
-            activate(sections[Int(destination.rounded())])
+            let chosen = sections[Int(destination.rounded())]
+            if selected == chosen {
+              feedback(.snap)
+            } else {
+              activate(chosen)
+            }
             dragPosition = nil
+            lastDragTab = nil
           }
       )
       .onChange(of: dragging) { _, active in
-        if !active { dragPosition = nil }
+        if !active {
+          dragPosition = nil
+          lastDragTab = nil
+        }
       }
     }
     .frame(height: 30)
@@ -74,7 +97,7 @@ struct SectionBar: View {
       .accessibilityHidden(true)
   }
 
-  private func tabButton(_ tab: WorkspaceTab, highlighted: WorkspaceTab, showTitle: Bool)
+  private func tabButton(_ tab: WorkspaceTab, highlighted: WorkspaceTab?, showTitle: Bool)
     -> some View
   {
     Button {
