@@ -121,43 +121,6 @@ struct SettingsPage: View {
         ) { $0.rawValue }
         .frame(width: 148)
       }
-      row("Panel size") {
-        GlassSegments(
-          title: "Panel size", choices: PanelDensity.allCases, selection: $workspace.density
-        ) { $0.label }
-        .frame(width: 148)
-      }
-      row("Display") {
-        GlassMenu(
-          title: "Display",
-          value: workspace.screenChoices.first { $0.id == workspace.displayID }?.name
-            ?? "Automatic",
-          width: 148,
-          choices: [
-            GlassChoice(title: "Automatic", selected: workspace.displayID == 0) {
-              workspace.displayID = 0
-            }
-          ]
-            + workspace.screenChoices.filter { $0.id != 0 }.map { screen in
-              GlassChoice(
-                title: screen.name, key: "display-\(screen.id)", icon: "display",
-                selected: screen.id == workspace.displayID
-              ) { workspace.displayID = screen.id }
-            }
-        )
-      }
-      if !hardware {
-        row("Horizontal alignment") {
-          LiquidSlider(
-            title: "Horizontal alignment", value: $workspace.horizontalOffset,
-            range: -80...80, step: 1, accent: accent, appliesDuringDrag: true
-          )
-          .frame(width: 106)
-          GlyphButton(
-            icon: "scope", title: "Reset horizontal alignment", color: accent, size: 21
-          ) { workspace.horizontalOffset = 0 }
-        }
-      }
     }
   }
 
@@ -213,6 +176,14 @@ struct SettingsPage: View {
   private var media: some View {
     Group {
       toggle("Compact activity", value: $workspace.showLive)
+      ForEach(CompactItem.allCases) { item in
+        toggle(
+          item.rawValue,
+          value: Binding(
+            get: { workspace.panelCustomization.compactItems.contains(item) },
+            set: { visible in
+              if visible {
+                workspace.panelCustomization.compactItems.insert(item)
       toggle("Calendar event countdown", value: $workspace.showEventCountdown)
         .disabled(!workspace.showLive)
         .help("Shows a 60-second countdown in the notch before an upcoming calendar event.")
