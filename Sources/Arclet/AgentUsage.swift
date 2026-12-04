@@ -14,6 +14,12 @@ enum AgentProvider: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
+struct AgentUsageDay: Equatable, Identifiable, Sendable {
+  let date: Date
+  let tokens: Int?
+  var id: Date { date }
+}
+
 struct AgentRateWindow: Codable, Equatable, Identifiable, Sendable {
   let id: String
   let label: String

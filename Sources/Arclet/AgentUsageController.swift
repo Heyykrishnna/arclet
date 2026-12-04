@@ -8,6 +8,10 @@ final class AgentUsageController {
   private let executable = Bundle.main.executableURL
   private var lastAccountAttempt: Date?
   private var readingLocal = false
+  private var lastHistoryAttempt: Date?
+  private var readingHistory = false
+  private(set) var history: [AgentProvider: [AgentUsageDay]] = [:]
+
   private(set) var readingAccount = false
   private(set) var configuringClaude = false
   private(set) var codex: AgentSessionUsage?
@@ -35,6 +39,24 @@ final class AgentUsageController {
     claude = data.claude
     claudeState = data.claudeBridge
     localLoaded = true
+  }
+
+  func refreshHistory(force: Bool = false) async {
+    guard !readingHistory,
+      force || lastHistoryAttempt.map({ Date().timeIntervalSince($0) >= 120 }) != false
+    else { return }
+    readingHistory = true
+    defer { readingHistory = false }
+    let now = Date()
+    lastHistoryAttempt = now
+    let paths = paths
+    let updated = await Task.detached(priority: .utility) {
+      Dictionary(
+        uniqueKeysWithValues: AgentProvider.allCases.map { provider in
+          (provider, AgentUsageLogs.history(paths: paths, provider: provider, now: now))
+        })
+    }.value
+    if history != updated { history = updated }
   }
 
   func refreshAccount(force: Bool = false) async {
