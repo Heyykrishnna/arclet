@@ -45,3 +45,50 @@ struct PanelDimensions: Codable, Equatable {
     }
 
     fileprivate var keyPath: WritableKeyPath<PanelDimensions, CGFloat> {
+      switch self {
+      case .width: \.width
+      case .height: \.height
+      case .compactSideRoom: \.compactSideRoom
+      case .compactExtension: \.compactExtension
+      case .padding: \.padding
+      case .sectionSpacing: \.sectionSpacing
+      }
+    }
+
+    fileprivate func clamp(_ value: CGFloat) -> Double {
+      guard value.isFinite else { return range.lowerBound }
+      let precision: Double = self == .compactSideRoom ? 2 : 1
+      return min(range.upperBound, max(range.lowerBound, (value * precision).rounded() / precision))
+    }
+  }
+}
+
+struct PanelCustomization: Codable, Equatable {
+  var dimensions = PanelDimensions()
+  var showsDockLabels = true
+  var hiddenDockTabs: Set<WorkspaceTab> = []
+  var compactItems = Set(CompactItem.allCases)
+
+  var dockTabs: [WorkspaceTab] {
+    WorkspaceTab.allCases.filter { $0 == .home || $0 == .settings || !hiddenDockTabs.contains($0) }
+  }
+}
+
+enum CompactItem: String, CaseIterable, Codable, Identifiable {
+  case playback = "Now playing"
+  case timer = "Focus timer"
+  case stopwatch = "Stopwatch"
+  case volume = "Volume indicator"
+  case power = "Charger animation"
+  case bluetooth = "Bluetooth audio notice"
+  case brightness = "Brightness indicator"
+
+  var id: Self { self }
+}
+
+enum CompactIndicator: Equatable {
+  case power(PowerHUDState)
+  case calendar(UpcomingEventCountdown)
+  case volume, timer, stopwatch
+  case playback(Track)
+}
