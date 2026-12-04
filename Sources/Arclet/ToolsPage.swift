@@ -6,6 +6,8 @@ struct ToolsPage: View {
   @ViewState private var shortcut = ""
   @ViewState private var clipboardQuery = ""
   @ViewState private var selectedColorID: UUID?
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
 
   var body: some View {
     HStack(spacing: 9) {
