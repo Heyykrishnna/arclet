@@ -256,20 +256,30 @@ struct ScrollWheelSurface: NSViewRepresentable {
 
 struct TimerGlass: View {
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.notchWindowGlassEnabled) private var effectsEnabled
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
     let light = scheme == .light
-    shape.fill(
-      LinearGradient(
-        colors: light
-          ? [
-            Color(red: 1, green: 0.88, blue: 0.64),
-            Color(red: 0.99, green: 0.74, blue: 0.53).opacity(0.73),
-            Color(red: 0.99, green: 0.89, blue: 0.78).opacity(0.90),
-          ]
-          : [Color(red: 0.32, green: 0.18, blue: 0.10), Color(red: 0.14, green: 0.09, blue: 0.06)],
-        startPoint: .topLeading, endPoint: .bottomTrailing
+    ZStack {
+      if effectsEnabled && !reduceTransparency {
+        shape.fill(.ultraThinMaterial)
+      }
+      shape.fill(
+        LinearGradient(
+          colors: light
+            ? [
+              Color(red: 1, green: 0.90, blue: 0.72).opacity(0.76),
+              Color(red: 0.99, green: 0.78, blue: 0.56).opacity(0.58),
+              Color(red: 0.99, green: 0.91, blue: 0.80).opacity(0.72),
+            ]
+            : [
+              Color(red: 0.34, green: 0.20, blue: 0.11).opacity(0.74),
+              Color(red: 0.14, green: 0.09, blue: 0.06).opacity(0.66),
+            ],
+          startPoint: .topLeading, endPoint: .bottomTrailing
+        )
       )
     )
     .overlay {
