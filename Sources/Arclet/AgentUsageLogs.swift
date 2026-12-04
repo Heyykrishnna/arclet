@@ -46,7 +46,7 @@ enum AgentUsageLogs {
   private static let tailBytes = 2_097_152
   private static let maximumEntries = 32_000
 
-  static func recent(in directory: URL) -> [URL] {
+  static func recent(in directory: URL, limit: Int = 6, since: Date = .distantPast) -> [URL] {
     let keys: Set<URLResourceKey> = [
       .isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey,
     ]
@@ -59,11 +59,11 @@ enum AgentUsageLogs {
       guard let url = item as? URL, url.pathExtension == "jsonl",
         let values = try? url.resourceValues(forKeys: keys),
         values.isRegularFile == true, values.isSymbolicLink != true,
-        let modified = values.contentModificationDate
+        let modified = values.contentModificationDate, modified >= since
       else { continue }
       candidates.append((url, modified))
     }
-    return candidates.sorted { $0.date > $1.date }.prefix(6).map(\.url)
+    return candidates.sorted { $0.date > $1.date }.prefix(limit).map(\.url)
   }
 
   static func codex(_ url: URL) -> AgentSessionUsage? {
@@ -130,7 +130,72 @@ enum AgentUsageLogs {
     return nil
   }
 
-  private static func tail(_ url: URL) -> Data? {
+  static func history(
+    paths: AgentUsagePaths, provider: AgentProvider, now: Date = .now, calendar: Calendar = .current
+  ) -> [AgentUsageDay] {
+    let today = calendar.startOfDay(for: now)
+    let days = (0...6).reversed().compactMap {
+      calendar.date(byAdding: .day, value: -$0, to: today)
+    }
+    guard let start = days.first else { return [] }
+    let directory =
+      provider == .codex
+      ? paths.codexHome.appendingPathComponent("sessions")
+      : paths.claudeHome.appendingPathComponent("projects")
+    let decoder = JSONDecoder()
+    decoder.keyDecodingStrategy = .convertFromSnakeCase
+    let dates = ISO8601DateFormatter()
+    var totals: [Date: Int] = [:]
+    var claudeResponses: [String: (date: Date, tokens: Int)] = [:]
+    var seenFiles = Set<String>()
+
+    for url in recent(in: directory, limit: 20, since: start) {
+      guard seenFiles.insert(url.lastPathComponent).inserted,
+        let data = tail(url, limit: 1_048_576)
+      else { continue }
+      var priorTotal: Int?
+      for line in data.split(separator: 0x0A) {
+        switch provider {
+        case .codex:
+          guard mentions(line, ["\"token_count\""]),
+            let event = try? decoder.decode(CodexEvent.self, from: Data(line)),
+            event.type == "event_msg", event.payload.type == "token_count",
+            let info = event.payload.info,
+            let total = AgentTokenUsage.count(info.totalTokenUsage?.totalTokens),
+            let timestamp = AgentUsageText.timestamp(event.timestamp, using: dates)
+          else { continue }
+          let tokens =
+            priorTotal.map { total >= $0 ? total - $0 : 0 }
+            ?? AgentTokenUsage.count(info.lastTokenUsage?.totalTokens) ?? 0
+          priorTotal = max(total, priorTotal ?? 0)
+          if (start...now).contains(timestamp), tokens > 0 {
+            totals[calendar.startOfDay(for: timestamp), default: 0] += tokens
+          }
+        case .claude:
+          guard mentions(line, ["\"usage\""]),
+            let event = try? decoder.decode(ClaudeEvent.self, from: Data(line)),
+            event.type == "assistant", let message = event.message, let usage = message.usage,
+            AgentUsageText.modelName(message.model) != nil,
+            let timestamp = AgentUsageText.timestamp(event.timestamp, using: dates),
+            (start...now).contains(timestamp),
+            let tokens = AgentTokenUsage.sum(
+              usage.inputTokens, usage.cacheReadInputTokens, usage.cacheCreationInputTokens,
+              usage.outputTokens), tokens > 0,
+            let id = message.id ?? event.uuid
+          else { continue }
+          if tokens > (claudeResponses[id]?.tokens ?? 0) {
+            claudeResponses[id] = (calendar.startOfDay(for: timestamp), tokens)
+          }
+        }
+      }
+    }
+    for response in claudeResponses.values {
+      totals[response.date, default: 0] += response.tokens
+    }
+    return days.map { AgentUsageDay(date: $0, tokens: totals[$0]) }
+  }
+
+  private static func tail(_ url: URL, limit: Int = tailBytes) -> Data? {
     guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
     defer { try? handle.close() }
     do {
