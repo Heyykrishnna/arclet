@@ -80,3 +80,85 @@ final class AppAudioMixer {
     let now = ProcessInfo.processInfo.systemUptime
     if now >= nextAppScan {
       apps = AppAudioIdentity.running()
+      let ids = Set(apps.map(\.id))
+      if !levels.keys.allSatisfy(ids.contains) {
+        levels = levels.filter { ids.contains($0.key) }
+      }
+      nextAppScan = now + 1.5
+    }
+    schedule()
+  }
+
+  func setVolume(_ value: Double, for id: String) {
+    guard value.isFinite, rows.contains(where: { $0.id == id }) else { return }
+    var level = levels[id] ?? AppAudioLevel()
+    level.adjust(value)
+    save(level, id: id)
+  }
+
+  func toggleMute(_ id: String) {
+    guard rows.contains(where: { $0.id == id }) else { return }
+    var level = levels[id] ?? AppAudioLevel()
+    if level.percent == 0, !level.muted {
+      level.percent = 100
+    } else {
+      level.muted.toggle()
+    }
+    save(level, id: id)
+  }
+
+  func reset(_ id: String) { save(AppAudioLevel(), id: id) }
+
+  func resetAll() {
+    levels = [:]
+    schedule()
+  }
+
+  func retry() {
+    retries += 1
+    schedule()
+  }
+
+  func stop() {
+    stopped = true
+    task?.cancel()
+    if let backend { Task { await backend.stop() } }
+  }
+
+  private func save(_ level: AppAudioLevel, id: String) {
+    guard level != (levels[id] ?? AppAudioLevel()) else { return }
+    levels[id] = level.isDefault ? nil : level
+    schedule()
+  }
+
+  private func schedule() {
+    guard !stopped, let backend else { return }
+    guard task == nil else {
+      queued = true
+      return
+    }
+    let request = AppAudioRequest(apps: apps, output: output, levels: levels, retry: retries)
+    task = Task { [weak self] in
+      let result = await backend.update(request)
+      guard let self, !Task.isCancelled else { return }
+      if request.output == output, snapshot != result { snapshot = result }
+      task = nil
+      if queued {
+        queued = false
+        schedule()
+      }
+    }
+  }
+}
+
+@available(macOS 15, *)
+private actor AppAudioMixerEngine: AppAudioBackend {
+  private struct Failure {
+    let source: AppAudioSource
+    let issue: AppAudioIssue
+  }
+
+  private var sources: [AppAudioSource] = []
+  private var recent: [String: (source: AppAudioSource, seen: TimeInterval)] = [:]
+  private var routes: [String: AppAudioRoute] = [:]
+  private var failures: [String: Failure] = [:]
