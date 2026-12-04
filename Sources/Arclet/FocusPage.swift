@@ -126,6 +126,10 @@ struct FocusPage: View {
         if !snapshot {
           ScrollWheelSurface { event in
             handleScrollWheel(event)
+          }
+        }
+      }
+
       HStack(spacing: 7) {
         let running = workspace.timer.deadline != nil
         ActionButton(
