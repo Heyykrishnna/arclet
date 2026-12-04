@@ -23,7 +23,8 @@ struct AgentsPage: View {
   private func refresh(force: Bool = false) async {
     async let local: Void = controller.refreshLocal()
     async let account: Void = controller.refreshAccount(force: force)
-    _ = await (local, account)
+    async let history: Void = controller.refreshHistory(force: force)
+    _ = await (local, account, history)
   }
 
   private func agentCard(_ provider: AgentProvider, session: AgentSessionUsage?) -> some View {
@@ -42,11 +43,15 @@ struct AgentsPage: View {
             } else {
               rateRows(reported, tint: tint)
             }
-            if let session {
-              sessionMetrics(session)
-            }
-            if let account {
-              accountMetrics(account)
+            AgentUsageChart(days: controller.history[provider] ?? [], tint: tint)
+            if session != nil || account != nil {
+              DisclosureGroup {
+                if let session { sessionMetrics(session) }
+                if let account { accountMetrics(account) }
+              } label: {
+                Text("Token details").font(.system(size: 10, weight: .medium))
+                  .foregroundStyle(Ink.secondary)
+              }
             }
             if let sample = account?.sampledAt ?? session?.sampledAt {
               let updated = sample.formatted(date: .abbreviated, time: .shortened)
@@ -245,9 +250,25 @@ private struct AgentWindowRow: View {
 
   var body: some View {
     let elapsed = window.elapsed(at: now)
-    VStack(alignment: .leading, spacing: 3) {
+    let percent = min(100, max(0, window.usedPercent))
+    let fill = percent / 100
+    VStack(alignment: .leading, spacing: 4) {
+      if !elapsed {
+        Capsule().fill(Ink.field)
+          .overlay(alignment: .leading) {
+            Capsule().fill(tint)
+              .scaleEffect(x: fill, anchor: .leading)
+          }
+          .frame(height: 5)
+          .accessibilityHidden(true)
+      }
       HStack(spacing: 5) {
-        Text(window.label).font(.system(size: 10, weight: .semibold)).lineLimit(1)
+        Text(
+          elapsed
+            ? window.label
+            : "\(percent.formatted(.number.precision(.fractionLength(0...1))))% · \(window.label)"
+        )
+        .lineLimit(1)
         Spacer(minLength: 2)
         if !elapsed {
           Text(window.remaining.formatted(.number.precision(.fractionLength(0...1))) + "% left")
