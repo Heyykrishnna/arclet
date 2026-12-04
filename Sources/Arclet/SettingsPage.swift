@@ -52,7 +52,11 @@ struct SettingsPage: View {
           }
           .scrollIndicators(.automatic)
           .id(section)
-          .transition(.opacity)
+          .transition(
+            workspace.reduceMotion || systemReducedMotion
+              ? .opacity
+              : .move(edge: .bottom).combined(with: .scale(scale: 0.98)).combined(with: .opacity)
+          )
         }
         .animation(transition, value: section)
       }
