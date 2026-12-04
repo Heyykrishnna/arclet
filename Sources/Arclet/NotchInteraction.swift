@@ -110,7 +110,22 @@ enum NotchFeedback: Equatable, Sendable {
     switch self {
     case .open, .dropTarget, .boundary, .snap, .success: .alignment
     case .close, .control: .generic
-    case .selection, .timerStep: .levelChange
+    case .selection, .timerStep, .sliderStep: .levelChange
+    }
+  }
+
+  var performanceTime: NSHapticFeedbackManager.PerformanceTime {
+    switch self {
+    case .open, .close, .dropTarget: .drawCompleted
+    case .selection, .control, .timerStep, .sliderStep, .boundary, .snap, .success: .now
+    }
+  }
+
+  var minimumInterval: TimeInterval {
+    switch self {
+    case .sliderStep: 0.036
+    case .timerStep, .boundary, .snap: 0.045
+    case .open, .close, .selection, .control, .dropTarget, .success: 0.07
     }
   }
 }
@@ -123,15 +138,22 @@ final class NotchHaptics {
   init(
     perform: @escaping (NotchFeedback) -> Void = { feedback in
       NSHapticFeedbackManager.defaultPerformer.perform(
-        feedback.pattern, performanceTime: feedback == .timerStep ? .now : .drawCompleted)
+        feedback.pattern, performanceTime: feedback.performanceTime)
+      if feedback == .success {
+        Task { @MainActor in
+          try? await Task.sleep(for: .milliseconds(65))
+          NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        }
+      }
     }
   ) {
     self.perform = perform
   }
 
   func send(_ feedback: NotchFeedback, enabled: Bool, at time: TimeInterval) {
-    let minimumInterval = feedback == .timerStep ? 0.045 : 0.07
-    guard enabled, lastFeedback.map({ time >= $0 + minimumInterval }) ?? true else { return }
+    guard enabled, lastFeedback.map({ time >= $0 + feedback.minimumInterval }) ?? true else {
+      return
+    }
     lastFeedback = time
     perform(feedback)
   }
