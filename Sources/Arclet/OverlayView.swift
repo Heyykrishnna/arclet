@@ -318,10 +318,14 @@ struct OverlayView: View {
               if shouldCommit && !crossedCloseThreshold {
                 crossedCloseThreshold = true
                 feedback(.snap)
+              } else if !shouldCommit {
+                crossedCloseThreshold = false
+              }
             }
             .onEnded { value in
               guard pullingClosed else { return }
               pullingClosed = false
+              crossedCloseThreshold = false
               let progress = NotchDragPhysics.collapseProgress(
                 translationY: value.translation.height,
                 maxTravel: max(120, layout.height - layout.compactHeight),
@@ -359,6 +363,10 @@ struct OverlayView: View {
         .frame(width: 23, height: 20).accessibilityHidden(true)
       Text("Arclet").font(.system(size: 19, weight: .semibold)).tracking(-0.6)
       Spacer()
+      if workspace.tab != .tools || workspace.tool != .controls {
+        GlyphButton(
+          icon: "slider.horizontal.3", title: "Open system controls", color: accent, size: 22
+        ) {
       if workspace.timer.deadline != nil, workspace.tab != .focus {
         Button {
           workspace.select(.focus)
