@@ -89,6 +89,7 @@ struct Card<Content: View>: View {
   var tint: Color = .clear
   var padding: CGFloat = 13
   var albumTheme: AlbumTheme?
+  var playing = false
   @ViewBuilder var content: Content
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -118,7 +119,7 @@ struct Card<Content: View>: View {
           )
           shape.fill(tint.opacity(light ? 0.032 : 0.028))
           if let albumTheme {
-            AlbumHalo(theme: albumTheme)
+            AlbumHalo(theme: albumTheme, playing: playing)
           }
           if finish == .smoked {
             shape.fill(Color.black.opacity(light ? 0.055 : 0.24))
