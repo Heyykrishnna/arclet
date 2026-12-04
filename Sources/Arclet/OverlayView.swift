@@ -229,6 +229,10 @@ struct OverlayView: View {
           .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
           .padding(.bottom, 60)
           .transition(
+            motionEnabled
+              ? .move(edge: .bottom).combined(with: .scale(scale: 0.86)).combined(with: .opacity)
+              : .opacity
+          )
           .allowsHitTesting(false)
           .accessibilityAddTraits(.updatesFrequently)
       }
