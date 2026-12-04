@@ -322,6 +322,22 @@ struct FocusPage: View {
     let settle: Animation? = motionAllowed ? .smooth(duration: 0.24, extraBounce: 0.04) : nil
     switch event {
     case .began(let dx, let dy, let precise):
+      scrollSession.reset()
+      scrollScrubbing = true
+      var adjustment = TimerScrub(seconds: workspace.timer.seconds(at: Date()))
+      let translation = scrollSession.advance(deltaX: dx, deltaY: dy, precise: precise)
+      let changed = adjustment.update(translation: translation)
+      scrub = adjustment
+      if changed { feedback(.timerStep) }
+    case .changed(let dx, let dy, let precise):
+      var adjustment = scrub ?? TimerScrub(seconds: workspace.timer.seconds(at: Date()))
+      if !scrollScrubbing {
+        scrollSession.reset()
+        scrollScrubbing = true
+      }
+      let translation = scrollSession.advance(deltaX: dx, deltaY: dy, precise: precise)
+      let changed = adjustment.update(translation: translation)
+      scrub = adjustment
   private var taskPanel: some View {
     VStack(alignment: .leading, spacing: 8) {
       if !workspace.tasks.isEmpty {
