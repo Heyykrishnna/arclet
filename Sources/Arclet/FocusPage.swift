@@ -338,6 +338,22 @@ struct FocusPage: View {
       let translation = scrollSession.advance(deltaX: dx, deltaY: dy, precise: precise)
       let changed = adjustment.update(translation: translation)
       scrub = adjustment
+      if changed { feedback(.timerStep) }
+    case .ended:
+      guard scrollScrubbing else { return }
+      scrollScrubbing = false
+      let adjustment = scrub
+      withAnimation(settle) {
+        if let adjustment, adjustment.seconds != adjustment.initialSeconds {
+          workspace.adjustTimer(remaining: adjustment.seconds)
+        }
+        scrub = nil
+      }
+      scrollSession.reset()
+    case .discrete(let dx, let dy, let precise):
+      var session = TimerScrollSession()
+      let translation = session.advance(deltaX: dx, deltaY: dy, precise: precise)
+      let current = workspace.timer.seconds(at: Date())
   private var taskPanel: some View {
     VStack(alignment: .leading, spacing: 8) {
       if !workspace.tasks.isEmpty {
