@@ -122,6 +122,10 @@ struct FocusPage: View {
           .frame(height: 24)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background {
+        if !snapshot {
+          ScrollWheelSurface { event in
+            handleScrollWheel(event)
       HStack(spacing: 7) {
         let running = workspace.timer.deadline != nil
         ActionButton(
