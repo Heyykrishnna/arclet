@@ -286,11 +286,9 @@ struct TimerGlass: View {
           colors: [Color.white.opacity(light ? 0.42 : 0.14), .clear],
           center: .topLeading, startRadius: 0, endRadius: 230)
       )
-    }
-    .overlay {
       shape.strokeBorder(
         LinearGradient(
-          colors: [.white.opacity(light ? 0.75 : 0.24), .white.opacity(0.18)],
+          colors: [.white.opacity(light ? 0.78 : 0.26), .white.opacity(light ? 0.24 : 0.09)],
           startPoint: .topLeading, endPoint: .bottomTrailing))
     }
     .accessibilityHidden(true)
