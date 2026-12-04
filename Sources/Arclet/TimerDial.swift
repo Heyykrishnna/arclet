@@ -131,17 +131,12 @@ struct TimerRuler: View, Animatable {
       for index in first...last {
         let x = size.width / 2 + (CGFloat(index) - phase) * spacing
         let major = index.isMultiple(of: 4)
-        let length: CGFloat = major ? 13 : index.isMultiple(of: 2) ? 8 : 5
-        let bounds = CGRect(x: x - 0.5, y: 19 - length, width: 1, height: length)
+        let length: CGFloat = major ? 14 : index.isMultiple(of: 2) ? 9 : 5
+        let bounds = CGRect(
+          x: x - 0.5, y: (size.height - length) / 2, width: 1, height: length)
         context.fill(
           Path(roundedRect: bounds, cornerRadius: 0.5),
-          with: .color(color.opacity(major ? 0.70 : 0.42)))
-        if major {
-          let label = Text("\(index / 4)m")
-            .font(.system(size: 8, weight: .medium, design: .monospaced))
-            .foregroundStyle(color.opacity(0.79))
-          context.draw(label, at: CGPoint(x: x, y: 28))
-        }
+          with: .color(color.opacity(major ? 0.72 : 0.42)))
       }
     }
     .mask {
@@ -151,22 +146,12 @@ struct TimerRuler: View, Animatable {
           .init(color: .black, location: 0.85), .init(color: .clear, location: 1),
         ], startPoint: .leading, endPoint: .trailing)
     }
-    .overlay(alignment: .top) {
-      Capsule().fill(color)
-        .frame(width: emphasized ? 3 : 2, height: 20)
-        .shadow(color: color.opacity(emphasized ? 0.33 : 0.16), radius: 3)
-        .padding(.top, 2)
-    }
-    .frame(height: 35)
-    .background {
-      RoundedRectangle(cornerRadius: 9)
-        .fill(color.opacity(emphasized ? 0.085 : 0.05))
-    }
     .overlay {
-      RoundedRectangle(cornerRadius: 9)
-        .strokeBorder(color.opacity(engaged ? 0.25 : 0.10))
-        .allowsHitTesting(false)
+      Capsule().fill(color)
+        .frame(width: emphasized ? 3 : 2, height: 18)
+        .shadow(color: color.opacity(emphasized ? 0.36 : 0.16), radius: 3)
     }
+    .frame(height: 24)
     .contentShape(Rectangle())
     .onHover { hovered = $0 }
     .animation(
