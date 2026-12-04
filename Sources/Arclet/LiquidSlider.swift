@@ -256,10 +256,33 @@ struct LiquidSlider: View {
     onPreview?(draft)
   }
 
+  private func emitDragHaptics(rawFraction: Double) {
+    let clamped = min(1, max(0, rawFraction))
+    let detent = Int((clamped * 20).rounded())
+    let hitEdge = rawFraction <= 0 || rawFraction >= 1
+    if hitEdge && !atEdge {
+      feedback(.boundary)
+      atEdge = true
+      lastDetent = detent
+      return
+    }
+    if !hitEdge {
+      atEdge = false
+    }
+    if let previous = lastDetent {
+      if previous != detent {
+        feedback(.sliderStep)
+      }
+    }
+    lastDetent = detent
+  }
+
   private func clearDrag() {
     guard drag != nil || dragFraction != nil else { return }
     drag = nil
     dragFraction = nil
+    lastDetent = nil
+    atEdge = false
     onPreview?(nil)
   }
 
