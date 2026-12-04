@@ -204,3 +204,106 @@ final class AppAudioRoute {
     self.render = render
     guard
       AudioDeviceCreateIOProcIDWithBlock(
+        &procedure, aggregate, nil,
+        { _, input, _, output, _ in
+          render.render(input: input, output: output)
+        }) == noErr,
+      let procedure, AudioDeviceStart(aggregate, procedure) == noErr
+    else { throw AppAudioIssue.capture }
+    started = true
+    ready = true
+  }
+
+  func update(gain: Float, now: UInt64) throws -> Bool {
+    guard let render, let tapDescription else { throw AppAudioIssue.interrupted }
+    render.setGain(gain)
+    let signal = render.signal.load(ordering: .relaxed)
+    if !adjusted {
+      if signal > 0 {
+        tapDescription.muteBehavior = .mutedWhenTapped
+        var key = MixerHAL.address(kAudioTapPropertyDescription)
+        var description: CATapDescription? = tapDescription
+        let size = UInt32(MemoryLayout<CATapDescription?>.size)
+        let status = withUnsafePointer(to: &description) { pointer in
+          AudioObjectSetPropertyData(tap, &key, 0, nil, size, pointer)
+        }
+        guard status == noErr else { throw AppAudioIssue.capture }
+        render.enable()
+        adjusted = true
+      } else if Self.elapsed(since: startedAt, now: now) > 5 {
+        throw AppAudioIssue.silent
+      }
+    } else if render.invalidOutput.load(ordering: .relaxed)
+      || Self.elapsed(since: render.lastCallback.load(ordering: .relaxed), now: now) > 2
+      || Self.elapsed(since: signal, now: now) > 8
+    {
+      throw AppAudioIssue.interrupted
+    }
+    return adjusted
+  }
+
+  private static func elapsed(since timestamp: UInt64, now: UInt64) -> Double {
+    now >= timestamp ? Double(now - timestamp) / 1_000_000_000 : 0
+  }
+
+  private static func validate(aggregate: AudioDeviceID, tap: AudioObjectID, deviceInputs: [UInt32])
+    throws -> (layout: AppAudioLayout, sampleRate: Double)
+  {
+    var tapFormat = AudioStreamBasicDescription()
+    guard MixerHAL.read(tap, kAudioTapPropertyFormat, into: &tapFormat),
+      floatPCM(tapFormat), (1...2).contains(tapFormat.mChannelsPerFrame),
+      tapFormat.mBytesPerFrame
+        == (tapFormat.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0
+          ? 4 : 4 * tapFormat.mChannelsPerFrame),
+      (8_000...384_000).contains(tapFormat.mSampleRate),
+      let inputs = MixerHAL.channels(aggregate, scope: kAudioDevicePropertyScopeInput),
+      let outputs = MixerHAL.channels(aggregate, scope: kAudioDevicePropertyScopeOutput),
+      let layout = AppAudioLayout(
+        deviceInputs: deviceInputs, aggregateInputs: inputs,
+        tapChannels: tapFormat.mChannelsPerFrame, outputs: outputs,
+        planar: tapFormat.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0),
+      let streams = MixerHAL.identifiers(
+        aggregate, kAudioDevicePropertyStreams, scope: kAudioDevicePropertyScopeOutput),
+      !streams.isEmpty
+    else { throw AppAudioIssue.format }
+
+    let validOutput = streams.allSatisfy { stream in
+      var format = AudioStreamBasicDescription()
+      return MixerHAL.read(stream, kAudioStreamPropertyVirtualFormat, into: &format)
+        && floatPCM(format)
+        && abs(format.mSampleRate - tapFormat.mSampleRate) < 1
+        && (1...2).contains(format.mChannelsPerFrame)
+        && format.mBytesPerFrame
+          == (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0
+            ? 4 : 4 * format.mChannelsPerFrame)
+    }
+    guard validOutput else { throw AppAudioIssue.format }
+    return (layout, tapFormat.mSampleRate)
+  }
+
+  private static func floatPCM(_ format: AudioStreamBasicDescription) -> Bool {
+    format.mFormatID == kAudioFormatLinearPCM && format.mBitsPerChannel == 32
+      && format.mFormatFlags & kAudioFormatFlagIsFloat != 0
+      && format.mFormatFlags & kAudioFormatFlagIsBigEndian == 0
+      && format.mFormatFlags & kAudioFormatFlagIsPacked != 0
+  }
+
+  func stop() {
+    if let procedure {
+      if started { AudioDeviceStop(aggregate, procedure) }
+      AudioDeviceDestroyIOProcID(aggregate, procedure)
+      self.procedure = nil
+    }
+    started = false
+    if aggregate != kAudioObjectUnknown {
+      AudioHardwareDestroyAggregateDevice(aggregate)
+      aggregate = kAudioObjectUnknown
+    }
+    if tap != kAudioObjectUnknown {
+      AudioHardwareDestroyProcessTap(tap)
+      tap = kAudioObjectUnknown
+    }
+  }
+
+  deinit { stop() }
+}
