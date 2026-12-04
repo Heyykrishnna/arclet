@@ -101,3 +101,106 @@ final class AppAudioRender: Sendable {
         Int(buffer.mDataByteSize) / (MemoryLayout<Float>.stride * Int(buffer.mNumberChannels))
           >= frameCount
       else {
+        if started { invalidOutput.store(true, ordering: .relaxed) }
+        return
+      }
+    }
+
+    let now = DispatchTime.now().uptimeNanoseconds
+    lastCallback.store(now, ordering: .relaxed)
+    let leftSamples = leftBytes.assumingMemoryBound(to: Float.self)
+    let rightSamples = rightBytes.assumingMemoryBound(to: Float.self)
+    if stride(from: 0, to: frameCount, by: 4).contains(where: { frame in
+      let sample = frame * sampleStride
+      return abs(leftSamples[sample]) > 0.000_08
+        || abs(rightSamples[sample + sampleStride - 1]) > 0.000_08
+    }) {
+      signal.store(now, ordering: .relaxed)
+    }
+    guard started else { return }
+
+    let ramp = AppAudioGainRamp(
+      start: applied.load(ordering: .relaxed), target: target.load(ordering: .relaxed),
+      rampFrames: rampFrames)
+    let totalOutputChannels = layout.outputChannels.reduce(0, +)
+    var firstChannel = 0
+    for buffer in outputBuffers {
+      guard let destination = buffer.mData?.assumingMemoryBound(to: Float.self) else { return }
+      let channels = Int(buffer.mNumberChannels)
+      for frame in 0..<frameCount {
+        let base = frame * sampleStride
+        let left = leftSamples[base]
+        let right = rightSamples[base + sampleStride - 1]
+        let gain = ramp.gain(frame: frame + 1)
+        for channel in 0..<channels {
+          let sample =
+            totalOutputChannels == 1
+            ? (left + right) * 0.5 : (firstChannel + channel == 0 ? left : right)
+          destination[frame * channels + channel] =
+            sample.isFinite ? min(1, max(-1, sample * gain)) : 0
+        }
+      }
+      firstChannel += channels
+    }
+    applied.store(ramp.gain(frame: frameCount), ordering: .relaxed)
+  }
+}
+
+@available(macOS 15, *)
+final class AppAudioRoute {
+  let source: AppAudioSource
+  let output: AudioDeviceID
+  let startedAt = DispatchTime.now().uptimeNanoseconds
+  private var tap = AudioObjectID(kAudioObjectUnknown)
+  private var aggregate = AudioObjectID(kAudioObjectUnknown)
+  private var procedure: AudioDeviceIOProcID?
+  private var started = false
+  private(set) var adjusted = false
+  private var tapDescription: CATapDescription?
+  private var render: AppAudioRender?
+
+  init(source: AppAudioSource, output: AudioDeviceID) throws {
+    self.source = source
+    self.output = output
+    var ready = false
+    defer { if !ready { stop() } }
+
+    var outputUID: CFString?
+    guard output != kAudioObjectUnknown, source.onDefaultOutput,
+      MixerHAL.read(output, kAudioDevicePropertyDeviceUID, into: &outputUID),
+      let outputUID,
+      let deviceInputs = MixerHAL.channels(output, scope: kAudioDevicePropertyScopeInput)
+    else { throw AppAudioIssue.output }
+
+    let uid = outputUID as String
+    let description = CATapDescription(processes: source.processes, deviceUID: uid, stream: 0)
+    description.name = "Arclet App Audio"
+    description.isPrivate = true
+    description.muteBehavior = .unmuted
+    guard AudioHardwareCreateProcessTap(description, &tap) == noErr else {
+      throw AppAudioIssue.capture
+    }
+    tapDescription = description
+    var tapUID: CFString?
+    guard MixerHAL.read(tap, kAudioTapPropertyUID, into: &tapUID), let tapUID else {
+      throw AppAudioIssue.capture
+    }
+
+    let configuration: [String: Any] = [
+      kAudioAggregateDeviceNameKey: "Arclet App Audio",
+      kAudioAggregateDeviceUIDKey: MixerHAL.privateMixerUIDPrefix + UUID().uuidString,
+      kAudioAggregateDeviceIsPrivateKey: true,
+      kAudioAggregateDeviceMainSubDeviceKey: uid,
+      kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: uid]],
+      kAudioAggregateDeviceTapListKey: [
+        [kAudioSubTapUIDKey: tapUID as String, kAudioSubTapDriftCompensationKey: true]
+      ],
+    ]
+    guard AudioHardwareCreateAggregateDevice(configuration as CFDictionary, &aggregate) == noErr
+    else { throw AppAudioIssue.format }
+
+    let format = try Self.validate(aggregate: aggregate, tap: tap, deviceInputs: deviceInputs)
+    let render = AppAudioRender(layout: format.layout, sampleRate: format.sampleRate)
+    self.render = render
+    guard
+      AudioDeviceCreateIOProcIDWithBlock(
