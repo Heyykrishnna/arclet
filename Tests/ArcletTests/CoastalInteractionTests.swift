@@ -255,6 +255,11 @@ func timerRulerTracksThePointerAndBoundsFlingMomentum() {
   let dxTranslation = session.advance(deltaX: -12, deltaY: 1, precise: true)
   #expect(dxTranslation > 13)
   var wheelScrub = TimerScrub(seconds: 120)
+  let wheelChanged = wheelScrub.update(translation: dxTranslation)
+  #expect(wheelChanged)
+  #expect(wheelScrub.seconds == 150)
+
+  let dyTranslation = session.advance(deltaX: 0, deltaY: -20, precise: true)
 }
 
 @Test
