@@ -29,13 +29,18 @@ struct MediaPage: View {
           Group {
             if let track = media.track {
               playing(track)
+                .transition(.scale(scale: 0.96).combined(with: .opacity))
             } else if let chosen = media.chosenPlayer {
               selectedSource(chosen)
+                .transition(.scale(scale: 0.96).combined(with: .opacity))
             } else {
               connect
+                .transition(.scale(scale: 0.96).combined(with: .opacity))
             }
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .animation(.spring(NotchMotion.page), value: media.track?.signature)
+          .animation(.spring(NotchMotion.page), value: media.chosenPlayer)
           Rectangle().fill(Ink.line).frame(height: 1)
           outputs
         }
