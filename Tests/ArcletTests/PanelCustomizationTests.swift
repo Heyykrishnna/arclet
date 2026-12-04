@@ -73,3 +73,78 @@ func customPanelFitsTheCurrentDisplayAndPreservesTheHardwareCutout() {
   #expect(layout.width == 1_210 && layout.height == 610)
   #expect(layout.minimumCompactHeight == 30 && layout.compactHeight == 38)
   let frames = external.alignedFrames(
+    compact: layout.compactSize(showsPower: true),
+    expanded: CGSize(width: layout.width, height: layout.height), offset: 80)
+  #expect(frames.compact.midX == frames.expanded.midX)
+  #expect(frames.compact.maxY == frames.expanded.maxY)
+  #expect(external.screen.contains(frames.expanded))
+}
+
+@Test @MainActor
+func hiddenCompactItemsYieldToTheNextEnabledActivity() throws {
+  let suite = "arclet-compact-items-\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  let track = Track(
+    title: "Song", artist: "Artist", album: "", player: .music, playing: true,
+    position: 8, duration: 90, artworkReference: "", sampledAt: workspace.date)
+  let power = PowerHUDState(connected: true, percent: 65, timeRemainingMinutes: nil)
+  workspace.media.track = track
+  workspace.powerHUD = power
+  workspace.timer.start(at: workspace.date)
+
+  #expect(workspace.compactIndicator == .power(power))
+  workspace.panelCustomization.compactItems.remove(.power)
+  #expect(workspace.compactPower == nil)
+  #expect(workspace.compactIndicator == .timer)
+  workspace.panelCustomization.compactItems.remove(.timer)
+  #expect(workspace.compactIndicator == .playback(track))
+  workspace.showLive = false
+  #expect(workspace.compactIndicator == nil)
+}
+
+@Test @MainActor
+func layoutSettingsAndAnIconsOnlyDockRenderAtTheSmallestCustomSize() async throws {
+  let suite = "arclet-custom-render-\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  workspace.panelCustomization.dimensions.setCustomSize(true, startingFrom: .standard)
+  workspace.panelCustomization.dimensions[.width] = 700
+  workspace.panelCustomization.dimensions[.height] = 320
+  workspace.panelCustomization.dimensions[.sectionSpacing] = 12
+  workspace.panelCustomization.showsDockLabels = false
+  workspace.panelCustomization.hiddenDockTabs = [.media, .focus, .tools]
+  let layout = PanelLayout()
+  let geometry = NotchGeometry(
+    screen: CGRect(x: 0, y: 0, width: 1_440, height: 900),
+    left: CGRect(x: 0, y: 863, width: 630, height: 37),
+    right: CGRect(x: 810, y: 863, width: 630, height: 37), safeTop: 37)
+  layout.update(
+    geometry, density: workspace.density, dimensions: workspace.panelCustomization.dimensions)
+  let view = VStack(spacing: 8) {
+    ScrollView {
+      VStack(spacing: 2) {
+        PanelLayoutSettings(workspace: workspace, layout: layout, accent: .cyan)
+      }
+    }
+    .frame(height: layout.contentHeight)
+    SectionBar(
+      selected: .media, accent: .cyan, sections: workspace.panelCustomization.dockTabs,
+      showsLabels: workspace.panelCustomization.showsDockLabels, select: { _ in })
+  }
+  .padding(12)
+  .foregroundStyle(Ink.text)
+  .frame(width: 530)
+  .background(Ink.popover)
+  .environment(\.notchWindowGlassEnabled, false)
+  .environment(\.notchSnapshot, true)
+  let size = CGSize(width: 530, height: layout.contentHeight + 62)
+  let bitmap = try await renderNotchWidget(view, size: size)
+  #expect(bitmap.size == size)
+  if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+    let png = try #require(bitmap.representation(using: .png, properties: [:]))
+    try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("custom-layout.png"))
+  }
+}
