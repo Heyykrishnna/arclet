@@ -218,63 +218,20 @@ struct OverlayView: View {
               paused: workspace.expanded
             )
             .frame(width: 15, height: 10)
-          } else {
+          case nil:
             Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold))
           }
         }
-        .font(.system(size: 9, weight: .semibold))
-        .foregroundStyle(workspace.accent.color)
-        .frame(maxWidth: .infinity)
       }
-      .padding(.horizontal, layout.hardware ? 7 : 5)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .contentShape(ShellShape(hardware: layout.hardware, progress: 0))
+      .font(.system(size: 9, weight: .semibold))
+      .foregroundStyle(compactAccent)
+      .frame(maxWidth: .infinity)
     }
-    .buttonStyle(SurfaceButton(restingGlass: false))
-    .environment(\.colorScheme, .dark)
-    .scaleEffect(motionEnabled && chipHover && !workspace.expanded ? 1.035 : 1)
-    .animation(motionEnabled ? .spring(NotchMotion.micro) : nil, value: chipHover)
-    .animation(motionEnabled ? .spring(NotchMotion.pill) : nil, value: compactWidth)
-    .onHover { chipHover = $0 }
-    .accessibilityLabel("Open Arclet")
-    .gesture(
-      DragGesture(minimumDistance: 6, coordinateSpace: .global)
-        .onChanged { value in
-          guard !workspace.expanded, motionEnabled else { return }
-          if !pullingOpen {
-            pullingOpen = true
-            beginDrag()
-          }
-          let progress = NotchDragPhysics.pullProgress(
-            translationY: value.translation.height,
-            maxTravel: max(140, layout.height - layout.compactHeight),
-            resistance: workspace.motionFriction.dragResistance)
-          workspace.dragProgress = progress
-        }
-        .onEnded { value in
-          guard pullingOpen else { return }
-          pullingOpen = false
-          let progress = NotchDragPhysics.pullProgress(
-            translationY: value.translation.height,
-            maxTravel: max(140, layout.height - layout.compactHeight),
-            resistance: workspace.motionFriction.dragResistance)
-          let velocityY = value.predictedEndTranslation.height - value.translation.height
-          endPullOpen(NotchDragPhysics.shouldCommitOpen(progress: progress, velocityY: velocityY))
-        }
-    )
-    .onDrop(of: [UTType.fileURL], isTargeted: $dropTarget) { providers in
-      FileDrop.accept(providers) { files in
-        revealFileTargets()
-        workspace.receiveFiles(files, at: .store)
-      }
-    }
-    .onChange(of: dropTarget) { _, active in
-      if active { revealFileTargets() }
-    }
+    .padding(.horizontal, layout.hardware ? 7 : 5)
   }
 
   private var expanded: some View {
-    VStack(spacing: PanelLayout.sectionSpacing) {
+    VStack(spacing: layout.sectionSpacing) {
       headerWithFileDrop
         .frame(height: PanelLayout.headerHeight)
       ZStack(alignment: .topLeading) {
@@ -306,7 +263,7 @@ struct OverlayView: View {
       footer
         .frame(height: PanelLayout.footerHeight)
     }
-    .padding(.horizontal, 24)
+    .padding(.horizontal, layout.horizontalPadding)
     .padding(.top, layout.contentInset)
     .padding(.bottom, PanelLayout.bottomInset)
     .foregroundStyle(Ink.text)
@@ -345,11 +302,14 @@ struct OverlayView: View {
               guard workspace.expanded, motionEnabled else { return }
               if !pullingClosed {
                 pullingClosed = true
+                crossedCloseThreshold = false
+                feedback(.selection)
                 beginDrag()
               }
-              workspace.dragProgress = NotchDragPhysics.collapseProgress(
+              let travel = max(120, layout.height - layout.compactHeight)
+              let progress = NotchDragPhysics.collapseProgress(
                 translationY: value.translation.height,
-                maxTravel: max(120, layout.height - layout.compactHeight),
+                maxTravel: travel,
                 resistance: workspace.motionFriction.dragResistance)
             }
             .onEnded { value in
