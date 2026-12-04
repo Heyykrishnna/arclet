@@ -184,6 +184,15 @@ struct SettingsPage: View {
             set: { visible in
               if visible {
                 workspace.panelCustomization.compactItems.insert(item)
+              } else {
+                workspace.panelCustomization.compactItems.remove(item)
+              }
+            }
+          )
+        )
+        .disabled(!workspace.showLive)
+        .help("Show \(item.rawValue.lowercased()) in the compact notch.")
+      }
       toggle("Calendar event countdown", value: $workspace.showEventCountdown)
         .disabled(!workspace.showLive)
         .help("Shows a 60-second countdown in the notch before an upcoming calendar event.")
@@ -197,7 +206,6 @@ struct SettingsPage: View {
       .help("Detects active playback and site favicons from Chrome, Safari, Arc, Brave, and Edge.")
       if #available(macOS 14.2, *) {
         toggle("Audio-reactive waveform", value: $workspace.reactiveWave)
-          .disabled(!workspace.showLive)
           .help("Uses playback levels from your selected player with macOS permission.")
       }
       toggle(
@@ -243,8 +251,11 @@ struct SettingsPage: View {
         Circle().fill(background.color.color).frame(width: 12, height: 12)
           .overlay { Circle().strokeBorder(Ink.line) }
           .accessibilityHidden(true)
-        BackgroundColorField(background: background, report: workspace.announce)
-          .frame(width: 120)
+        HexColorField(
+          title: "Background hex color", color: background.color,
+          set: { background.color = $0 }, report: workspace.announce
+        )
+        .frame(width: 148)
       }
     }
     if background.importing {
@@ -260,7 +271,8 @@ struct SettingsPage: View {
     }
   }
 
-  private func row<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View
+  private func row<Content: View>(_ label: String, @ViewBuilder content: @escaping () -> Content)
+    -> some View
   {
     HStack(spacing: 5) {
       Text(label).font(.system(size: 12)).lineLimit(1)
