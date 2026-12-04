@@ -281,11 +281,9 @@ struct TimerGlass: View {
           startPoint: .topLeading, endPoint: .bottomTrailing
         )
       )
-    )
-    .overlay {
       shape.fill(
         RadialGradient(
-          colors: [Color.white.opacity(light ? 0.46 : 0.16), .clear],
+          colors: [Color.white.opacity(light ? 0.42 : 0.14), .clear],
           center: .topLeading, startRadius: 0, endRadius: 230)
       )
     }
