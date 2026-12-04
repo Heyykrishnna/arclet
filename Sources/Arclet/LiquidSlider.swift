@@ -74,6 +74,8 @@ struct LiquidSlider: View {
   var onPreview: ((Double?) -> Void)?
   @ViewState private var drag: SliderDrag?
   @ViewState private var dragFraction: Double?
+  @ViewState private var lastDetent: Int?
+  @ViewState private var atEdge = false
   @ViewState private var settled: (value: Double, until: Date)?
   @ViewState private var glideDrag = false
   @GestureState private var isDragging = false
@@ -213,6 +215,7 @@ struct LiquidSlider: View {
               glideDrag = false
               dragFraction = banded
             }
+            emitDragHaptics(rawFraction: raw)
             updateDrag(to: draft, at: event.time)
           }
           .onEnded { event in
@@ -226,7 +229,7 @@ struct LiquidSlider: View {
             }
             if destination != value { value = destination }
             clearDrag()
-            feedback(.selection)
+            feedback(.snap)
           }
       )
       .onChange(of: isDragging) { _, active in
