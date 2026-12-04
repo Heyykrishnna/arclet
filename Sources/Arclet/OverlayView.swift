@@ -17,12 +17,15 @@ struct OverlayView: View {
   @ViewState private var headerDropTarget = false
   @ViewState private var pullingOpen = false
   @ViewState private var pullingClosed = false
+  @ViewState private var crossedOpenThreshold = false
+  @ViewState private var crossedCloseThreshold = false
   @ViewState private var grabberHover = false
   @ViewState private var chipHover = false
   @ViewState private var tabDirection = 1
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
 
-  private var accent: Color { workspace.accent.color(for: workspace.background.appearance) }
+  private var accent: Color { workspace.accentColor(for: workspace.background.appearance) }
+  private var compactAccent: Color { workspace.accentColor(for: .dark) }
   private var motionEnabled: Bool { !workspace.reduceMotion && !systemReducedMotion }
 
   private var pageAnimation: Animation? {
@@ -30,16 +33,17 @@ struct OverlayView: View {
       ? .spring(NotchMotion.page) : nil
   }
 
-  private var compactWidth: CGFloat {
-    layout.compactWidth + (workspace.showLive && workspace.powerHUD != nil ? 68 : 0)
+  private var compactSize: CGSize {
+    layout.compactSize(
+      showsPower: workspace.compactPower != nil, showsNotice: workspace.compactNotice != nil)
   }
 
   var body: some View {
     NotchSurface(
-      layout: layout, compactWidth: compactWidth, background: workspace.background,
+      layout: layout, compactSize: compactSize, background: workspace.background,
       progress: workspace.dragProgress ?? (workspace.expanded ? 1 : 0),
       expanded: workspace.expanded, dropTarget: dropTarget,
-      powerHUD: workspace.showLive ? workspace.powerHUD : nil,
+      powerHUD: workspace.compactPower,
       motionEnabled: motionEnabled, compact: compact, panel: expanded
     )
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -54,28 +58,115 @@ struct OverlayView: View {
   }
 
   private var compact: some View {
-    Button(action: chipAction) {
-      HStack(spacing: 0) {
-        Group {
-          if workspace.showLive, let power = workspace.powerHUD {
-            PowerStatusLabel(power: power, motionEnabled: motionEnabled)
-          } else if workspace.showLive, workspace.media.track != nil {
-            PlayerArt(
-              artwork: workspace.media.artwork ?? workspace.media.favicon,
-              badge: workspace.media.artwork != nil ? workspace.media.favicon : nil,
-              tint: workspace.media.albumTheme?.primary.color ?? accent, size: 17)
-          } else {
-            ArcMark().stroke(
-              workspace.accent.color, style: StrokeStyle(lineWidth: 1.55, lineCap: .round)
-            )
-            .frame(width: 18, height: 15)
+    Button(action: openCompactActivity) {
+      VStack(spacing: 0) {
+        compactChip
+          .frame(height: layout.compactHeight)
+        if let notice = workspace.compactNotice {
+          NotchNoticeRow(notice: notice, accent: compactAccent, now: Date())
+            .transition(motionEnabled ? .offset(y: -7).combined(with: .opacity) : .identity)
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      .contentShape(ShellShape(hardware: layout.hardware, progress: 0))
+    }
+
+    .buttonStyle(SurfaceButton(restingGlass: false))
+    .environment(\.colorScheme, .dark)
+    .scaleEffect(motionEnabled && chipHover && !workspace.expanded ? 1.035 : 1)
+    .animation(motionEnabled ? .spring(NotchMotion.micro) : nil, value: chipHover)
+    .animation(motionEnabled ? .spring(NotchMotion.pill) : nil, value: compactSize)
+    .onHover { chipHover = $0 }
+    .accessibilityLabel("Open Arclet")
+    .accessibilityValue(workspace.compactNotice?.summary ?? "")
+    .gesture(
+      DragGesture(minimumDistance: 6, coordinateSpace: .global)
+        .onChanged { value in
+          guard !workspace.expanded, motionEnabled else { return }
+          if !pullingOpen {
+            pullingOpen = true
+            crossedOpenThreshold = false
+            feedback(.selection)
+            beginDrag()
           }
-        }.frame(maxWidth: .infinity)
-        Color.clear.frame(width: layout.cutoutWidth)
-        Group {
-          if workspace.showLive, dropTarget {
-            Image(systemName: "tray.and.arrow.down.fill")
-          } else if workspace.showLive, let power = workspace.powerHUD {
+          let travel = max(140, layout.height - layout.compactHeight)
+          let progress = NotchDragPhysics.pullProgress(
+            translationY: value.translation.height,
+            maxTravel: travel,
+            resistance: workspace.motionFriction.dragResistance)
+          workspace.dragProgress = progress
+          let velocityY = value.predictedEndTranslation.height - value.translation.height
+          let shouldCommit = NotchDragPhysics.shouldCommitOpen(
+            progress: progress, velocityY: velocityY)
+          if shouldCommit && !crossedOpenThreshold {
+            crossedOpenThreshold = true
+            feedback(.snap)
+          } else if !shouldCommit {
+            crossedOpenThreshold = false
+          }
+        }
+        .onEnded { value in
+          guard pullingOpen else { return }
+          pullingOpen = false
+          crossedOpenThreshold = false
+          let progress = NotchDragPhysics.pullProgress(
+            translationY: value.translation.height,
+            maxTravel: max(140, layout.height - layout.compactHeight),
+            resistance: workspace.motionFriction.dragResistance)
+          let velocityY = value.predictedEndTranslation.height - value.translation.height
+          endPullOpen(NotchDragPhysics.shouldCommitOpen(progress: progress, velocityY: velocityY))
+        }
+    )
+    .onDrop(of: [UTType.fileURL], isTargeted: $dropTarget) { providers in
+      FileDrop.accept(providers) { files in
+        revealFileTargets()
+        workspace.receiveFiles(files, at: .store)
+      }
+    }
+    .onChange(of: dropTarget) { _, active in
+      if active {
+        feedback(.dropTarget)
+        revealFileTargets()
+      }
+    }
+  }
+
+  private func openCompactActivity() {
+    switch workspace.compactNotice {
+    case .calendar: workspace.select(.calendar, animated: false)
+    case .audioRoute: workspace.select(.media, animated: false)
+    case .sound, .brightness: workspace.select(.tools, tool: .controls, animated: false)
+    case nil: break
+    }
+    chipAction()
+  }
+
+  private var compactChip: some View {
+    HStack(spacing: 0) {
+      Group {
+        if let power = workspace.compactPower {
+          PowerStatusLabel(power: power, motionEnabled: motionEnabled)
+        } else if workspace.showsCompact(.playback), workspace.media.track != nil {
+          PlayerArt(
+            artwork: workspace.media.artwork ?? workspace.media.favicon,
+            badge: workspace.media.artwork != nil ? workspace.media.favicon : nil,
+            tint: workspace.media.albumTheme?.primary.color ?? compactAccent, size: 17)
+        } else {
+          ArcMark().stroke(
+            compactAccent, style: StrokeStyle(lineWidth: 1.55, lineCap: .round)
+          )
+          .frame(width: 18, height: 15)
+        }
+      }.frame(maxWidth: .infinity)
+      Color.clear.frame(width: layout.cutoutWidth)
+      Group {
+        if workspace.showLive, dropTarget {
+          Image(systemName: "tray.and.arrow.down.fill")
+        } else if workspace.compactNotice != nil {
+          Color.clear.accessibilityHidden(true)
+        } else {
+          switch workspace.compactIndicator {
+          case .power(let power):
             PowerChargeMeter(power: power, motionEnabled: motionEnabled)
           } else if workspace.showLive, let upcoming = workspace.upcomingEventCountdown {
             HStack(spacing: 2) {
