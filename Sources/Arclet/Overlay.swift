@@ -217,6 +217,7 @@ final class OverlayController {
     appTimer?.invalidate()
     refreshTimer?.invalidate()
     powerHUDTask?.cancel()
+    noticeTask?.cancel()
     batteryMonitor?.stop()
     pendingOpen = nil
     displayObservers.forEach(NotificationCenter.default.removeObserver)
@@ -250,7 +251,9 @@ final class OverlayController {
       pendingOpen = transition
       workspace.date = Date()
       applyFrame(expanded: true, display: false)
+      noticeTask?.cancel()
       withAnimation(openMotion, completionCriteria: .removed) {
+        workspace.compactNotice = nil
         workspace.dragProgress = nil
         workspace.expanded = true
       } completion: { [weak self] in
@@ -373,9 +376,7 @@ final class OverlayController {
   private func updateWave() {
     let track = workspace.media.track
     let compactWaveVisible =
-      workspace.showLive && !workspace.expanded && workspace.powerHUD == nil
-      && workspace.timer.deadline == nil && workspace.upcomingEventCountdown == nil
-      && !workspace.volumeHUDVisible && !workspace.stopwatch.running
+      if !workspace.expanded, case .playback = workspace.compactIndicator { true } else { false }
     let mediaWaveVisible = workspace.expanded && workspace.tab == .media
     let enabled =
       workspace.reactiveWave && !workspace.reduceMotion
@@ -389,10 +390,12 @@ final class OverlayController {
   }
 
   private func pollPointer() {
-    if lastDisplayID != workspace.displayID || lastDensity != workspace.density
-      || lastOffset != workspace.horizontalOffset
-    {
+    if lastDisplayID != workspace.displayID {
       updateDisplay()
+    } else if lastDensity != workspace.density || lastOffset != workspace.horizontalOffset
+      || lastDimensions != workspace.panelCustomization.dimensions
+    {
+      refreshPanelLayout()
     } else if lastBackdropStyle != workspace.background.style
       || lastSystemIsDark != workspace.background.systemIsDark
     {
@@ -503,11 +506,10 @@ final class OverlayController {
     let preferred = screens.first { $0.safeAreaInsets.top > 0 } ?? screens.first
     let screen = screens.first { Self.displayID($0) == workspace.displayID } ?? preferred
     lastDisplayID = workspace.displayID
-    lastDensity = workspace.density
-    lastOffset = workspace.horizontalOffset
     lastBackdropStyle = workspace.background.style
     lastSystemIsDark = workspace.background.systemIsDark
     guard let screen else {
+      currentScreenID = nil
       geometry = nil
       panel.orderOut(nil)
       return
@@ -516,7 +518,18 @@ final class OverlayController {
       screen: screen.frame, left: screen.auxiliaryTopLeftArea,
       right: screen.auxiliaryTopRightArea, safeTop: screen.safeAreaInsets.top)
     geometry = dimensions
-    layout.update(dimensions, density: workspace.density)
+    currentScreenID = Self.displayID(screen)
+    if let currentScreenID { _ = workspace.brightness.refresh(displayID: currentScreenID) }
+    refreshPanelLayout()
+    panel.orderFrontRegardless()
+  }
+
+  private func refreshPanelLayout() {
+    lastDensity = workspace.density
+    lastOffset = workspace.horizontalOffset
+    lastDimensions = workspace.panelCustomization.dimensions
+    guard let geometry else { return }
+    layout.update(geometry, density: lastDensity, dimensions: lastDimensions)
     applyFrame(
       expanded: workspace.expanded || pendingCollapse != nil || pendingDragCollapse != nil
         || workspace.dragProgress != nil)
