@@ -55,6 +55,12 @@ final class PanelLayout {
     if self.cutoutWidth != cutoutWidth { self.cutoutWidth = cutoutWidth }
     if self.compactHeight != compactHeight { self.compactHeight = compactHeight }
     if minimumCompactHeight != geometry.compactHeight {
+      minimumCompactHeight = geometry.compactHeight
+    }
+    if horizontalPadding != padding { horizontalPadding = padding }
+    if sectionSpacing != dimensions[.sectionSpacing] {
+      sectionSpacing = dimensions[.sectionSpacing]
+    }
     if self.contentInset != contentInset { self.contentInset = contentInset }
     if hardware != (geometry.cutoutWidth != nil) { hardware = geometry.cutoutWidth != nil }
   }
@@ -116,6 +122,7 @@ final class OverlayController {
   private var lastDisplayID = 0
   private var lastOffset = 0.0
   private var lastDensity: PanelDensity = .standard
+  private var lastDimensions = PanelDimensions()
   private var lastBackdropStyle: BackdropStyle = .liquid
   private var lastSystemIsDark = true
   private var pendingDragCollapse: UUID?
@@ -124,6 +131,9 @@ final class OverlayController {
   private var batteryMonitor: BatteryMonitor?
   private var powerHUDTask: Task<Void, Never>?
   private var pendingPowerCollapse: UUID?
+  private var noticeTask: Task<Void, Never>?
+  private var lastReminderID: String?
+  private var currentScreenID: Int?
 
   init(workspace: Workspace) {
     self.workspace = workspace
