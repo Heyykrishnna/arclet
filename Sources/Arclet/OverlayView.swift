@@ -311,6 +311,13 @@ struct OverlayView: View {
                 translationY: value.translation.height,
                 maxTravel: travel,
                 resistance: workspace.motionFriction.dragResistance)
+              workspace.dragProgress = progress
+              let velocityY = value.predictedEndTranslation.height - value.translation.height
+              let shouldCommit = NotchDragPhysics.shouldCommitClose(
+                progress: progress, velocityY: velocityY)
+              if shouldCommit && !crossedCloseThreshold {
+                crossedCloseThreshold = true
+                feedback(.snap)
             }
             .onEnded { value in
               guard pullingClosed else { return }
