@@ -250,6 +250,11 @@ func timerRulerTracksThePointerAndBoundsFlingMomentum() {
   #expect(TimerAdjustment.releaseTranslation(8, predicted: 8) == 8)
   #expect(TimerAdjustment.seconds(from: 10_790, by: forward) == 10_800)
   #expect(TimerAdjustment.seconds(from: 15, by: backward) == 1)
+
+  var session = TimerScrollSession()
+  let dxTranslation = session.advance(deltaX: -12, deltaY: 1, precise: true)
+  #expect(dxTranslation > 13)
+  var wheelScrub = TimerScrub(seconds: 120)
 }
 
 @Test
