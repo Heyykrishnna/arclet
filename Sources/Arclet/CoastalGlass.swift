@@ -15,6 +15,27 @@ extension Accent {
   }
 }
 
+extension Workspace {
+  func accentColor(for appearance: ColorScheme) -> Color {
+    guard let customAccent else { return accent.color(for: appearance) }
+    let brightness = customAccent.brightness
+    if appearance == .light, brightness > 0.34 {
+      let scale = 0.34 / brightness
+      return Color(
+        red: customAccent.red * scale, green: customAccent.green * scale,
+        blue: customAccent.blue * scale)
+    }
+    if appearance == .dark, brightness < 0.56 {
+      let mix = (0.56 - brightness) / (1 - brightness)
+      return Color(
+        red: customAccent.red + (1 - customAccent.red) * mix,
+        green: customAccent.green + (1 - customAccent.green) * mix,
+        blue: customAccent.blue + (1 - customAccent.blue) * mix)
+    }
+    return customAccent.color
+  }
+}
+
 struct CoastalLighting: View {
   @MainActor private static let landscape: NSImage? = {
     guard let url = Bundle.main.url(forResource: "Coastal", withExtension: "jpg") else {

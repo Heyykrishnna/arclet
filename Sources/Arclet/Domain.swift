@@ -1,6 +1,6 @@
 import Foundation
 
-enum WorkspaceTab: String, CaseIterable, Identifiable {
+enum WorkspaceTab: String, CaseIterable, Codable, Identifiable {
   case home = "Home"
   case media = "Media"
   case calendar = "Agenda"
@@ -72,6 +72,7 @@ enum ToolPage: String, CaseIterable, Identifiable {
   case clipboard = "Clipboard"
   case colors = "Colors"
   case shortcuts = "Shortcuts"
+  case controls = "Controls"
 
   var id: Self { self }
 
@@ -83,6 +84,7 @@ enum ToolPage: String, CaseIterable, Identifiable {
     case .clipboard: "list.clipboard"
     case .colors: "eyedropper"
     case .shortcuts: "command"
+    case .controls: "slider.horizontal.3"
     }
   }
 }
