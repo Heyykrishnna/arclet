@@ -367,6 +367,9 @@ struct OverlayView: View {
         GlyphButton(
           icon: "slider.horizontal.3", title: "Open system controls", color: accent, size: 22
         ) {
+          workspace.select(.tools, tool: .controls)
+        }
+      }
       if workspace.timer.deadline != nil, workspace.tab != .focus {
         Button {
           workspace.select(.focus)
@@ -434,7 +437,10 @@ struct OverlayView: View {
   private var footer: some View {
     VStack(spacing: 6) {
       Rectangle().fill(Ink.line).frame(height: 1)
-      SectionBar(selected: workspace.tab, accent: accent) { workspace.select($0) }
+      SectionBar(
+        selected: workspace.tab, accent: accent, sections: workspace.panelCustomization.dockTabs,
+        showsLabels: workspace.panelCustomization.showsDockLabels
+      ) { workspace.select($0) }
     }
   }
 
@@ -447,14 +453,14 @@ struct OverlayView: View {
     case .shelf: ShelfPage(workspace: workspace, accent: accent)
     case .tools: ToolsPage(workspace: workspace, accent: accent)
     case .agents: AgentsPage(controller: workspace.agentUsage, accent: accent, copy: workspace.copy)
-    case .settings: SettingsPage(workspace: workspace, accent: accent, hardware: layout.hardware)
+    case .settings: SettingsPage(workspace: workspace, accent: accent, layout: layout)
     }
   }
 }
 
 private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
   let layout: PanelLayout
-  let compactWidth: CGFloat
+  let compactSize: CGSize
   let background: BackdropPreferences
   var progress: CGFloat
   let expanded: Bool
@@ -473,8 +479,8 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
     let phase = NotchPhase(progress: progress)
     let overshoot = motionEnabled ? max(0, progress - 1) : 0
     let shell = ShellShape(hardware: layout.hardware, progress: min(1, phase.progress))
-    let width = phase.width(from: compactWidth, to: layout.width)
-    let height = phase.height(from: layout.compactHeight, to: layout.height) + overshoot * 16
+    let width = phase.width(from: compactSize.width, to: layout.width)
+    let height = phase.height(from: compactSize.height, to: layout.height) + overshoot * 16
     ZStack(alignment: .top) {
       if expanded || phase.progress > 0 {
         panel
@@ -489,7 +495,7 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
       }
       if !expanded || phase.progress < 1 {
         compact
-          .frame(width: compactWidth, height: layout.compactHeight)
+          .frame(width: compactSize.width, height: compactSize.height)
           .scaleEffect(motionEnabled ? phase.chipScale : 1)
           .opacity(phase.chipOpacity)
           .allowsHitTesting(!expanded)
