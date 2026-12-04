@@ -200,9 +200,9 @@ enum AgentUsageLogs {
     defer { try? handle.close() }
     do {
       let size = try handle.seekToEnd()
-      let start = size > tailBytes ? size - UInt64(tailBytes) : 0
+      let start = size > limit ? size - UInt64(limit) : 0
       try handle.seek(toOffset: start)
-      var bytes = try handle.read(upToCount: tailBytes) ?? Data()
+      var bytes = try handle.read(upToCount: limit) ?? Data()
       if start > 0, let firstLine = bytes.firstIndex(of: 0x0A) {
         bytes.removeSubrange(...firstLine)
       }
@@ -251,11 +251,13 @@ private struct CodexEvent: Decodable {
 }
 
 private struct ClaudeEvent: Decodable {
+  let uuid: String?
   let type: String
   let timestamp: String
   let message: Message?
 
   struct Message: Decodable {
+    let id: String?
     let model: String?
     let usage: Usage?
   }
