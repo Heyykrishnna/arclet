@@ -6,6 +6,8 @@ struct FocusPage: View {
   @ViewState private var mode: FocusToolMode = .timer
   @ViewState private var task = ""
   @ViewState private var scrub: TimerScrub?
+  @ViewState private var scrollSession = TimerScrollSession()
+  @ViewState private var scrollScrubbing = false
   @ViewState private var showingStopFeedback = false
   @GestureState private var isDragging = false
   @FocusState private var rulerFocused: Bool
@@ -14,12 +16,14 @@ struct FocusPage: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.notchReducedMotion) private var reducedMotion
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchSnapshot) private var snapshot
 
   private var timerInk: Color {
     scheme == .light
       ? Color(red: 0.31, green: 0.17, blue: 0.095)
       : Color(red: 1, green: 0.89, blue: 0.71)
   }
+
 
   var body: some View {
     HStack(spacing: 9) {
