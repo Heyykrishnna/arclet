@@ -291,6 +291,9 @@ struct TimerGlass: View {
           colors: [.white.opacity(light ? 0.78 : 0.26), .white.opacity(light ? 0.24 : 0.09)],
           startPoint: .topLeading, endPoint: .bottomTrailing))
     }
+    .shadow(
+      color: light
+        ? Color(red: 0.24, green: 0.15, blue: 0.06).opacity(0.10)
     .accessibilityHidden(true)
   }
 }
