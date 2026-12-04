@@ -3,7 +3,12 @@ import SwiftUI
 struct HomePage: View {
   let workspace: Workspace
   let accent: Color
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
+  @Environment(\.notchSnapshot) private var snapshot
+
   private var media: MediaController { workspace.media }
+  private var motionEnabled: Bool { !reducedMotion && !systemReducedMotion }
 
   var body: some View {
     VStack(spacing: 9) {
@@ -20,7 +25,11 @@ struct HomePage: View {
 
   private var player: some View {
     let artColor = media.albumTheme?.primary.color ?? accent
-    return Card(tint: accent, padding: 13, albumTheme: media.albumTheme) {
+    let secondaryColor = media.albumTheme?.secondary.color ?? artColor
+    let isPlaying = media.track?.playing == true
+    return Card(
+      tint: accent, padding: 13, albumTheme: media.albumTheme, playing: isPlaying
+    ) {
       HStack(spacing: 15) {
         Button {
           if media.track != nil {
@@ -29,10 +38,25 @@ struct HomePage: View {
             workspace.select(.media)
           }
         } label: {
-          PlayerArt(
-            artwork: media.artwork ?? media.favicon,
-            badge: media.artwork != nil ? media.favicon : nil,
-            tint: artColor, size: 92)
+          ZStack {
+            if isPlaying && motionEnabled && !snapshot {
+              TimelineView(.animation(minimumInterval: 1.0 / 24, paused: false)) { context in
+                let wave = (sin(context.date.timeIntervalSinceReferenceDate * 2.1) + 1) * 0.5
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                  .fill(artColor.opacity(0.22 + wave * 0.16))
+                  .frame(width: 90, height: 90)
+                  .blur(radius: 10 + wave * 4)
+                  .scaleEffect(0.96 + wave * 0.08)
+              }
+              .allowsHitTesting(false)
+            }
+            PlayerArt(
+              artwork: media.artwork ?? media.favicon,
+              badge: media.artwork != nil ? media.favicon : nil,
+              tint: artColor, size: 92)
+          }
+          .scaleEffect(isPlaying && motionEnabled ? 1.015 : 1)
+          .animation(motionEnabled ? .spring(NotchMotion.page) : nil, value: isPlaying)
         }
         .buttonStyle(SurfaceButton(restingGlass: false))
         .help(media.track.map { "Open \($0.player.rawValue)" } ?? "Open media")
@@ -65,20 +89,18 @@ struct HomePage: View {
             Text(playerSubtitle)
               .font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
           }
-          Spacer(minLength: 0)
+          Spacer(minLength: 2)
           if let track = media.track {
-            HStack(spacing: 5) {
-              PlaybackButtons(media: media, tint: accent)
-              Spacer(minLength: 0)
-              if track.duration > 0 {
-                Text(Workspace.clockText(Int(track.elapsed(at: workspace.date))))
-                  .font(.system(size: 10, design: .monospaced)).foregroundStyle(Ink.secondary)
-              } else if let site = track.siteName {
-                Text(site)
-                  .font(.system(size: 10, weight: .medium)).foregroundStyle(Ink.secondary)
-                  .lineLimit(1)
-              }
-            }
+            HomePlaybackStage(
+              track: track,
+              media: media,
+              primary: artColor,
+              secondary: secondaryColor,
+              reactive: workspace.reactiveWave,
+              motionEnabled: motionEnabled,
+              snapshot: snapshot,
+              openLyrics: { workspace.select(.media) }
+            )
           } else {
             ActionButton(
               title: media.hasConnection ? "Open media" : "Connect player",
@@ -221,5 +243,125 @@ struct HomePage: View {
       .background(RoundedRectangle(cornerRadius: 8).fill(Ink.card))
       .contentShape(Rectangle())
     }.buttonStyle(SurfaceButton(radius: 8, restingGlass: false))
+  }
+}
+
+private struct HomePlaybackStage: View {
+  let track: Track
+  let media: MediaController
+  let primary: Color
+  let secondary: Color
+  let reactive: Bool
+  let motionEnabled: Bool
+  let snapshot: Bool
+  let openLyrics: () -> Void
+
+  @ViewState private var dragProgress: Double?
+  @ViewState private var hoveringProgress = false
+
+  var body: some View {
+    let animated = track.playing && !snapshot && motionEnabled
+    TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !animated)) { context in
+      let elapsed = dragProgress.map { $0 * track.duration } ?? track.elapsed(at: context.date)
+      let liveLyric = activeLyric(at: elapsed)
+
+      VStack(alignment: .leading, spacing: 6) {
+        if let liveLyric {
+          Button(action: openLyrics) {
+            Text(liveLyric)
+              .font(.system(size: 11, weight: .medium))
+              .foregroundStyle(Ink.text.opacity(0.88))
+              .lineLimit(1)
+              .contentTransition(.opacity)
+              .animation(motionEnabled ? .easeOut(duration: 0.20) : nil, value: liveLyric)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(SurfaceButton(restingGlass: false))
+          .help("View synced lyrics")
+        }
+
+        if track.duration > 0 {
+          progressTrack(elapsed: elapsed)
+        }
+
+        HStack(spacing: 5) {
+          PlaybackButtons(media: media, tint: primary)
+          Spacer(minLength: 0)
+          if track.duration > 0 {
+            HStack(spacing: 3) {
+              Text(Workspace.clockText(Int(elapsed)))
+                .foregroundStyle(Ink.text.opacity(0.82))
+              Text("/")
+              Text(Workspace.clockText(Int(track.duration)))
+            }
+            .font(.system(size: 10, design: .monospaced))
+            .monospacedDigit()
+            .foregroundStyle(Ink.secondary)
+          } else if let site = track.siteName {
+            Text(site)
+              .font(.system(size: 10, weight: .medium))
+              .foregroundStyle(Ink.secondary)
+              .lineLimit(1)
+          }
+        }
+      }
+    }
+  }
+
+  private func activeLyric(at elapsed: Double) -> String? {
+    guard case .synced(let lines, _) = media.lyricController.state,
+      let index = Lyrics.activeIndex(in: lines, at: elapsed)
+    else { return nil }
+    return lines[index].text.replacingOccurrences(of: "\n", with: " ")
+  }
+
+  private func progressTrack(elapsed: Double) -> some View {
+    let fraction = min(1, max(0, elapsed / max(1, track.duration)))
+    let seekable = track.playbackRate != nil
+    let engaged = dragProgress != nil || (hoveringProgress && seekable)
+    return GeometryReader { proxy in
+      let width = max(1, proxy.size.width)
+      let barHeight: CGFloat = engaged ? 5.5 : 3.5
+      ZStack(alignment: .leading) {
+        Capsule()
+          .fill(Ink.text.opacity(0.14))
+          .frame(height: barHeight)
+        Capsule()
+          .fill(
+            LinearGradient(
+              colors: [secondary, primary],
+              startPoint: .leading,
+              endPoint: .trailing)
+          )
+          .frame(width: max(barHeight, width * fraction), height: barHeight)
+          .shadow(color: primary.opacity(track.playing ? 0.42 : 0.14), radius: 4, y: 0)
+        if engaged {
+          Circle()
+            .fill(.white)
+            .frame(width: 8, height: 8)
+            .shadow(color: .black.opacity(0.28), radius: 2, y: 1)
+            .offset(x: min(width - 8, max(0, width * fraction - 4)))
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .contentShape(Rectangle())
+      .onHover { hoveringProgress = $0 }
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { value in
+            guard seekable else { return }
+            dragProgress = min(1, max(0, value.location.x / width))
+          }
+          .onEnded { value in
+            guard seekable else { return }
+            let target = min(1, max(0, value.location.x / width))
+            dragProgress = nil
+            media.action(.seek(target * track.duration))
+          }
+      )
+      .animation(motionEnabled ? .spring(NotchMotion.micro) : nil, value: engaged)
+    }
+    .frame(height: 10)
   }
 }
