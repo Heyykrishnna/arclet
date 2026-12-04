@@ -168,7 +168,7 @@ struct OverlayView: View {
           switch workspace.compactIndicator {
           case .power(let power):
             PowerChargeMeter(power: power, motionEnabled: motionEnabled)
-          } else if workspace.showLive, let upcoming = workspace.upcomingEventCountdown {
+          case .calendar(let upcoming):
             HStack(spacing: 2) {
               Image(systemName: "calendar").font(.system(size: 7.5, weight: .bold))
               Text(upcoming.compactLabel).monospacedDigit()
@@ -176,13 +176,11 @@ struct OverlayView: View {
             .minimumScaleFactor(0.68)
             .foregroundStyle(
               upcoming.event.join != nil
-                ? Color(red: 1, green: 0.80, blue: 0.42) : workspace.accent.color
+                ? Color(red: 1, green: 0.80, blue: 0.42) : compactAccent
             )
             .accessibilityLabel(
               "Next event \(upcoming.event.title) in \(upcoming.secondsRemaining) seconds")
-          } else if workspace.showLive, workspace.volumeHUDVisible,
-            workspace.audio.volumeControlSupported
-          {
+          case .volume:
             HStack(spacing: 3) {
               Image(
                 systemName: workspace.audio.muted || workspace.audio.volume < 0.01
@@ -194,7 +192,7 @@ struct OverlayView: View {
                 .frame(width: 18, height: 3.5)
                 .overlay(alignment: .leading) {
                   Capsule()
-                    .fill(workspace.accent.color)
+                    .fill(compactAccent)
                     .frame(
                       width: 18 * CGFloat(workspace.audio.muted ? 0 : workspace.audio.volume),
                       height: 3.5)
@@ -202,19 +200,20 @@ struct OverlayView: View {
             }
             .accessibilityLabel(
               workspace.audio.muted
-                ? "Audio muted" : "Volume \(Int((workspace.audio.volume * 100).rounded())) percent")
-          } else if workspace.showLive, workspace.timer.deadline != nil {
+                ? "Audio muted"
+                : "Volume \(Int((workspace.audio.volume * 100).rounded())) percent")
+          case .timer:
             Text(workspace.timerText).monospacedDigit().minimumScaleFactor(0.7)
-          } else if workspace.showLive, workspace.stopwatch.running {
+          case .stopwatch:
             HStack(spacing: 2) {
               Image(systemName: "stopwatch").font(.system(size: 7.5, weight: .bold))
               Text(Workspace.clockText(Int(workspace.stopwatch.elapsed(at: workspace.date))))
                 .monospacedDigit()
             }
             .minimumScaleFactor(0.68)
-          } else if workspace.showLive, let track = workspace.media.track, track.playing {
+          case .playback(let track):
             PlaybackWave(
-              track: track, theme: workspace.media.albumTheme, fallback: workspace.accent.color,
+              track: track, theme: workspace.media.albumTheme, fallback: compactAccent,
               meter: workspace.media.meter, reactive: workspace.reactiveWave,
               paused: workspace.expanded
             )
