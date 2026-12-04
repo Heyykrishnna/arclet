@@ -141,32 +141,81 @@ struct FocusPage: View {
         ActionButton(title: "Reset", icon: "arrow.counterclockwise") { workspace.resetTimer() }
       }
       .frame(maxWidth: .infinity)
+      .frame(height: 30)
       .liquidGroup()
     }
   }
 
-  private var motionAllowed: Bool { !reducedMotion && !systemReducedMotion }
+  @ViewBuilder
+  private func presetSlot(seconds: Int) -> some View {
+    if workspace.timer.mode == .focus, workspace.timer.deadline == nil {
+      HStack(spacing: 5) {
+        ForEach([15, 25, 45], id: \.self) { preset in
+          let current = workspace.minutes(for: .focus) == preset && seconds == preset * 60
+          Button {
+            withAnimation(motionAllowed ? .spring(NotchMotion.micro) : nil) {
+              workspace.setMinutes(preset, mode: .focus)
+              workspace.setTimerMode(.focus)
+            }
+            feedback(.selection)
+          } label: {
+            Text("\(preset)m")
+              .font(.system(size: 10, weight: current ? .semibold : .medium, design: .monospaced))
+              .foregroundStyle(current ? timerInk : timerInk.opacity(0.68))
+              .padding(.horizontal, 9).padding(.vertical, 3)
+              .background(timerInk.opacity(current ? 0.18 : 0.07), in: Capsule())
+          }
+          .buttonStyle(SurfaceButton(restingGlass: false))
+        }
+      }
+    } else if let deadline = workspace.timer.deadline {
+      HStack(spacing: 4) {
+        Image(systemName: "bell").font(.system(size: 9, weight: .semibold))
+        Text("Ends at \(deadline.formatted(.dateTime.hour().minute()))")
+          .font(.system(size: 10, weight: .medium, design: .monospaced))
+      }
+      .foregroundStyle(timerInk.opacity(0.76))
+    } else {
+      Text("\(workspace.timer.mode.rawValue) · Swipe ruler to adjust")
+        .font(.system(size: 10, weight: .medium))
+        .foregroundStyle(timerInk.opacity(0.58))
+    }
+  }
 
   private var stopwatchBody: some View {
     let elapsed = workspace.stopwatch.elapsed(at: workspace.date)
-    return VStack(spacing: 7) {
-      Spacer(minLength: 0)
-      DotClock(time: Workspace.clockText(Int(elapsed)), color: timerInk)
-        .frame(width: 192, height: 43)
-      if !workspace.stopwatch.laps.isEmpty {
-        HStack(spacing: 6) {
-          ForEach(Array(workspace.stopwatch.laps.prefix(3).enumerated()), id: \.offset) {
-            index, lap in
-            let number = workspace.stopwatch.laps.count - index
-            Text("L\(number) \(Workspace.clockText(Int(lap)))")
-              .font(.system(size: 9, weight: .medium, design: .monospaced))
-              .foregroundStyle(timerInk.opacity(0.85))
-              .padding(.horizontal, 6).padding(.vertical, 3)
-              .background(timerInk.opacity(0.08), in: Capsule())
+    return VStack(spacing: 8) {
+      VStack(spacing: 8) {
+        Text(Workspace.clockText(Int(elapsed)))
+          .font(.system(size: 36, weight: .semibold, design: .rounded))
+          .monospacedDigit()
+          .foregroundStyle(timerInk)
+          .contentTransition(.numericText())
+          .animation(motionAllowed ? .spring(NotchMotion.micro) : nil, value: Int(elapsed))
+          .frame(height: 44)
+        Group {
+          if !workspace.stopwatch.laps.isEmpty {
+            HStack(spacing: 6) {
+              ForEach(Array(workspace.stopwatch.laps.prefix(3).enumerated()), id: \.offset) {
+                index, lap in
+                let number = workspace.stopwatch.laps.count - index
+                Text("L\(number) \(Workspace.clockText(Int(lap)))")
+                  .font(.system(size: 9, weight: .medium, design: .monospaced))
+                  .foregroundStyle(timerInk.opacity(0.85))
+                  .padding(.horizontal, 7).padding(.vertical, 3)
+                  .background(timerInk.opacity(0.09), in: Capsule())
+              }
+            }
+          } else {
+            Text(workspace.stopwatch.running ? "Tracking elapsed time" : "Ready")
+              .font(.system(size: 10, weight: .medium))
+              .foregroundStyle(timerInk.opacity(0.58))
           }
         }
+        .frame(height: 24)
       }
-      Spacer(minLength: 0)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+
       HStack(spacing: 7) {
         Group {
           if workspace.stopwatch.running || showingStopFeedback {
@@ -200,6 +249,7 @@ struct FocusPage: View {
         .disabled(elapsed <= 0 && workspace.stopwatch.laps.isEmpty)
       }
       .frame(maxWidth: .infinity)
+      .frame(height: 30)
       .liquidGroup()
     }
   }
