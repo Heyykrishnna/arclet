@@ -6,6 +6,7 @@ struct ToolsPage: View {
   @ViewState private var shortcut = ""
   @ViewState private var clipboardQuery = ""
   @ViewState private var selectedColorID: UUID?
+  @Environment(\.notchFeedback) private var feedback
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
   @Environment(\.notchReducedMotion) private var reducedMotion
 
@@ -14,24 +15,28 @@ struct ToolsPage: View {
   var body: some View {
     HStack(spacing: 9) {
       Card(padding: 7) {
-        VStack(spacing: 3) {
-          ForEach(ToolPage.allCases) { tool in
-            let active = workspace.tool == tool
-            Button {
-              workspace.select(.tools, tool: tool)
-            } label: {
-              Label(tool.rawValue, systemImage: tool.icon)
-                .font(.system(size: 11, weight: active ? .semibold : .medium))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 26).padding(.horizontal, 7)
-                .foregroundStyle(active ? accent : Ink.secondary)
-                .contentShape(Rectangle())
+        ScrollView {
+          VStack(spacing: 3) {
+            ForEach(ToolPage.allCases) { tool in
+              let active = workspace.tool == tool
+              Button {
+                if workspace.tool != tool { feedback(.selection) }
+                workspace.select(.tools, tool: tool)
+              } label: {
+                Label(tool.rawValue, systemImage: tool.icon)
+                  .font(.system(size: 11, weight: active ? .semibold : .medium))
+                  .lineLimit(1)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                  .frame(height: 26).padding(.horizontal, 7)
+                  .foregroundStyle(active ? accent : Ink.secondary)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(SurfaceButton(selected: active, accent: accent, restingGlass: false))
+              .accessibilityAddTraits(active ? .isSelected : [])
             }
-            .buttonStyle(SurfaceButton(selected: active, accent: accent, restingGlass: false))
-            .accessibilityAddTraits(active ? .isSelected : [])
           }
         }
+        .scrollIndicators(.hidden)
       }.frame(width: 116)
       Card(tint: workspace.tool == .prompter ? accent : .clear) {
         ZStack(alignment: .topLeading) {
@@ -56,6 +61,7 @@ struct ToolsPage: View {
     case .clipboard: clipboard
     case .colors: colors
     case .shortcuts: shortcuts
+    case .controls: SystemControlsPage(workspace: workspace, accent: accent)
     }
   }
 
@@ -137,6 +143,7 @@ struct ToolsPage: View {
               HStack(spacing: 5) {
                 Button {
                   workspace.copy(item.text)
+                  feedback(.success)
                 } label: {
                   HStack(spacing: 6) {
                     if let color = item.hexColor {
@@ -212,6 +219,7 @@ struct ToolsPage: View {
                 Button {
                   selectedColorID = item.id
                   workspace.copy(item.hex)
+                  feedback(.success)
                 } label: {
                   Circle()
                     .fill(Color(red: item.red, green: item.green, blue: item.blue))
@@ -242,6 +250,7 @@ struct ToolsPage: View {
   private func colorCopyRow(_ label: String, value: String) -> some View {
     Button {
       workspace.copy(value)
+      feedback(.success)
     } label: {
       HStack(spacing: 6) {
         Text(label).font(.system(size: 9, weight: .semibold)).foregroundStyle(Ink.secondary)
@@ -270,6 +279,7 @@ struct ToolsPage: View {
               HStack {
                 Button {
                   workspace.runShortcut(name)
+                  feedback(.control)
                 } label: {
                   Label(name, systemImage: "play.circle")
                     .font(.system(size: 12)).lineLimit(1)
@@ -296,6 +306,7 @@ struct ToolsPage: View {
   private func addShortcut() {
     workspace.addShortcut(shortcut)
     shortcut = ""
+    feedback(.success)
   }
 }
 

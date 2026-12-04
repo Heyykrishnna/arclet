@@ -4,6 +4,7 @@ struct AgendaPage: View {
   let agenda: AgendaController
   let accent: Color
   private let calendar = Calendar.current
+  @Environment(\.notchFeedback) private var feedback
 
   var body: some View {
     HStack(spacing: 9) {
@@ -62,6 +63,7 @@ struct AgendaPage: View {
     let today = calendar.isDateInToday(date)
     return Button {
       agenda.select(date)
+      feedback(.selection)
     } label: {
       Text("\(number)").font(
         .system(size: 11, weight: selected || today ? .semibold : .medium, design: .monospaced)
