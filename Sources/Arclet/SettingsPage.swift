@@ -12,7 +12,7 @@ struct SettingsPage: View {
   private var background: BackdropPreferences { workspace.background }
   private var transition: Animation? {
     workspace.reduceMotion || systemReducedMotion
-      ? nil : .easeInOut(duration: workspace.motionProfile.fadeDuration)
+      ? nil : .spring(NotchMotion.page)
   }
 
   var body: some View {
