@@ -13,6 +13,7 @@ final class Workspace {
   let mirror = CameraController()
   let speech = SpeechController()
   let audio = AudioOutputs()
+  let brightness = DisplayBrightness()
   let converter = ConversionController()
   let agentUsage = AgentUsageController()
 
@@ -72,6 +73,12 @@ final class Workspace {
   var speed = 125.0 { didSet { defaults.set(speed, forKey: "speed") } }
   private var syncingScript = false
   var accent: Accent = .silver { didSet { defaults.set(accent.rawValue, forKey: "accent") } }
+  var customAccent: BackdropRGB? {
+    didSet { defaults.set(customAccent?.hex, forKey: "customAccent") }
+  }
+  var panelCustomization = PanelCustomization() {
+    didSet { save(panelCustomization, "panelCustomization") }
+  }
   var density: PanelDensity = .standard {
     didSet { defaults.set(density.rawValue, forKey: "density") }
   }
@@ -124,6 +131,8 @@ final class Workspace {
   var loginStatus = SMAppService.mainApp.status
   var volumeHUDVisible = false
   var powerHUD: PowerHUDState?
+  var compactNotice: NotchNotice?
+  var onSoundChanged: (@MainActor () -> Void)?
   private var clipboardChange = NSPasteboard.general.changeCount
   private var noticeTask: Task<Void, Never>?
   private var volumeHUDTask: Task<Void, Never>?
@@ -159,6 +168,7 @@ final class Workspace {
     shortcuts = defaults.stringArray(forKey: "shortcuts") ?? []
     speed = max(60, min(250, defaults.object(forKey: "speed") as? Double ?? 125))
     accent = defaults.string(forKey: "accent").flatMap(Accent.init(rawValue:)) ?? .silver
+    customAccent = defaults.string(forKey: "customAccent").flatMap(BackdropRGB.init(hex:))
     density = defaults.string(forKey: "density").flatMap(PanelDensity.init(rawValue:)) ?? .standard
     surface = defaults.string(forKey: "glassFinish").flatMap(Surface.init(rawValue:)) ?? .frosted
     trigger = defaults.string(forKey: "trigger").flatMap(Trigger.init(rawValue:)) ?? .hover
