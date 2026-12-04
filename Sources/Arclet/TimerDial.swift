@@ -194,6 +194,36 @@ enum ScrollGestureEvent {
   case began(deltaX: CGFloat, deltaY: CGFloat, precise: Bool)
   case changed(deltaX: CGFloat, deltaY: CGFloat, precise: Bool)
   case ended
+  case discrete(deltaX: CGFloat, deltaY: CGFloat, precise: Bool)
+}
+
+@MainActor
+final class ScrollWheelHostView: NSView {
+  var onEvent: ((ScrollGestureEvent) -> Void)?
+  private nonisolated(unsafe) var monitor: Any?
+
+  override init(frame frameRect: NSRect) {
+    super.init(frame: frameRect)
+    monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+      self?.handle(event)
+      return event
+    }
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  deinit {
+    if let monitor {
+      NSEvent.removeMonitor(monitor)
+    }
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  private func handle(_ event: NSEvent) {
+    guard let window, event.window === window else { return }
+    let location = convert(event.locationInWindow, from: nil)
+    guard bounds.contains(location) else { return }
 struct TimerGlass: View {
   @Environment(\.colorScheme) private var scheme
 
