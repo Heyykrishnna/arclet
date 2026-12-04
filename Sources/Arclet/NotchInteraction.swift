@@ -101,10 +101,14 @@ enum NotchFeedback: Equatable, Sendable {
   case control
   case dropTarget
   case timerStep
+  case sliderStep
+  case boundary
+  case snap
+  case success
 
   var pattern: NSHapticFeedbackManager.FeedbackPattern {
     switch self {
-    case .open, .dropTarget: .alignment
+    case .open, .dropTarget, .boundary, .snap, .success: .alignment
     case .close, .control: .generic
     case .selection, .timerStep: .levelChange
     }
