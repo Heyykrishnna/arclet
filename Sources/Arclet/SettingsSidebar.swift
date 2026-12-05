@@ -138,3 +138,75 @@ struct SettingsSidebar: View {
           .frame(height: 33)
           .contentShape(Rectangle())
           .background {
+            GeometryReader { proxy in
+              Color.clear.preference(
+                key: SettingsSidebarRows.self,
+                value: [item: proxy.frame(in: .named(navigationSpace))])
+            }
+          }
+        }
+        .buttonStyle(.plain)
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused, equals: item)
+        .onKeyPress(.upArrow) { move(from: item, by: -1) }
+        .onKeyPress(.downArrow) { move(from: item, by: 1) }
+        .accessibilityAddTraits(selection == item ? .isSelected : [])
+      }
+    }
+  }
+
+  private var scrub: some Gesture {
+    DragGesture(minimumDistance: 5, coordinateSpace: .named(navigationSpace))
+      .updating($dragging) { _, active, _ in active = true }
+      .onChanged { value in
+        guard let row = rows[selection], row.contains(value.startLocation) else { return }
+        let track = SettingsSidebarTrack(rows: rows)
+        let center = track.center(at: row.midY + value.translation.height)
+        dragCenter = center
+        let destination = track.section(at: center)
+        if destination != (lastDetent ?? selection) { feedback(.sliderStep) }
+        lastDetent = destination
+      }
+      .onEnded { _ in
+        guard let dragCenter else { return }
+        if let destination = SettingsSidebarTrack(rows: rows).section(at: dragCenter) {
+          selection = destination
+          if focused != nil { focused = destination }
+          feedback(.snap)
+        }
+        clearDrag()
+      }
+  }
+
+  private func clearDrag() {
+    dragCenter = nil
+    lastDetent = nil
+  }
+
+  private func select(_ item: SettingsSection) {
+    guard selection != item else { return }
+    selection = item
+    feedback(.selection)
+  }
+
+  private func move(from item: SettingsSection, by delta: Int) -> KeyPress.Result {
+    let sections = SettingsSection.allCases
+    guard let index = sections.firstIndex(of: item), sections.indices.contains(index + delta)
+    else { return .handled }
+    let destination = sections[index + delta]
+    focused = destination
+    select(destination)
+    return .handled
+  }
+}
+
+private struct SettingsSidebarRows: PreferenceKey {
+  static let defaultValue: [SettingsSection: CGRect] = [:]
+
+  static func reduce(
+    value: inout [SettingsSection: CGRect], nextValue: () -> [SettingsSection: CGRect]
+  ) {
+    value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+  }
+}
