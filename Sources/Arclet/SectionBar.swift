@@ -1,9 +1,34 @@
 import SwiftUI
 
-enum SectionTrack {
-  static func position(at x: CGFloat, cellWidth: CGFloat, count: Int) -> CGFloat {
-    guard x.isFinite, cellWidth.isFinite, cellWidth > 0, count > 0 else { return 0 }
-    return min(CGFloat(count - 1), max(0, x / cellWidth - 0.5))
+struct SectionTrack {
+  let widths: [CGFloat]
+
+  var width: CGFloat { widths.reduce(0, +) }
+
+  func center(of index: Int) -> CGFloat {
+    widths.prefix(index).reduce(0, +) + widths[index] / 2
+  }
+
+  func position(at x: CGFloat) -> CGFloat {
+    guard x.isFinite, let last = widths.indices.last else { return 0 }
+    for index in 0..<last where x < center(of: index + 1) {
+      let left = center(of: index)
+      let right = center(of: index + 1)
+      return CGFloat(index) + max(0, (x - left) / (right - left))
+    }
+    return CGFloat(last)
+  }
+
+  func lens(at position: CGFloat) -> (center: CGFloat, width: CGFloat) {
+    let last = widths.count - 1
+    let clamped = min(CGFloat(last), max(0, position))
+    let left = Int(clamped)
+    let right = min(last, left + 1)
+    let blend = clamped - CGFloat(left)
+    return (
+      center(of: left) + (center(of: right) - center(of: left)) * blend,
+      widths[left] + (widths[right] - widths[left]) * blend
+    )
   }
 }
 
