@@ -14,6 +14,7 @@ struct OverlayView: View {
   var endPullOpen: @MainActor @Sendable (Bool) -> Void = { _ in }
   var endPullClose: @MainActor @Sendable (Bool) -> Void = { _ in }
   var presentationChanged: () -> Void = {}
+  var showSettings: () -> Void = {}
   @ViewState private var dropTarget = false
   @ViewState private var headerDropTarget = false
   @ViewState private var pullingOpen = false
@@ -156,7 +157,7 @@ struct OverlayView: View {
       Group {
         if let power = workspace.compactPower {
           PowerStatusLabel(power: power, motionEnabled: motionEnabled)
-        } else if workspace.showsCompact(.playback), workspace.media.track != nil {
+        } else if workspace.compactArtworkTrack != nil {
           PlayerArt(
             artwork: workspace.media.artwork ?? workspace.media.favicon,
             badge: workspace.media.artwork != nil ? workspace.media.favicon : nil,
@@ -436,6 +437,7 @@ struct OverlayView: View {
             : "Battery \(battery.percent) percent")
       }
       Rectangle().fill(Ink.line).frame(width: 1, height: 13).padding(.leading, 4)
+      GlyphButton(icon: "gearshape", title: "Open Settings", size: 24, action: showSettings)
       GlyphButton(
         icon: workspace.pinned ? "pin.fill" : "pin",
         title: workspace.pinned ? "Unpin panel" : "Pin panel",
@@ -460,7 +462,6 @@ struct OverlayView: View {
     case .shelf: ShelfPage(workspace: workspace, accent: accent)
     case .tools: ToolsPage(workspace: workspace, accent: accent)
     case .agents: AgentsPage(controller: workspace.agentUsage, accent: accent, copy: workspace.copy)
-    case .settings: SettingsPage(workspace: workspace, accent: accent, layout: layout)
     }
   }
 }

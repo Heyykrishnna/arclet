@@ -12,12 +12,21 @@ struct ArcletApp {
     let delegate = ArcletDelegate()
     app.delegate = delegate
     app.setActivationPolicy(.accessory)
-    app.mainMenu = editingMenu()
+    app.mainMenu = mainMenu(delegate: delegate)
     withExtendedLifetime(delegate) { app.run() }
   }
 
-  private static func editingMenu() -> NSMenu {
+  private static func mainMenu(delegate: ArcletDelegate) -> NSMenu {
     let main = NSMenu()
+    let appMenu = NSMenu(title: "Arclet")
+    let appItem = NSMenuItem()
+    appItem.submenu = appMenu
+    main.addItem(appItem)
+    let settings = appMenu.addItem(
+      withTitle: "Settings…", action: #selector(ArcletDelegate.openSettings), keyEquivalent: ",")
+    settings.target = delegate
+    appMenu.addItem(
+      withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
     let edit = NSMenu(title: "Edit")
     let item = NSMenuItem()
     item.submenu = edit
@@ -106,7 +115,7 @@ final class ArcletDelegate: NSObject, NSApplicationDelegate {
   func applicationWillTerminate(_ notification: Notification) { overlay?.stop() }
 
   @objc private func openArclet() { overlay?.open(.command) }
-  @objc private func openSettings() { overlay?.openSettings() }
+  @objc func openSettings() { overlay?.openSettings() }
   @objc private func quit() { NSApp.terminate(nil) }
 
   private func setUpMenu() {
