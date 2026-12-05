@@ -264,3 +264,16 @@ func balancedCollapseAndDockSettlePromptlyWithoutVisibleOvershoot() {
     #expect(dock.value(target: 1.0, initialVelocity: 0, time: seconds) <= 1.01)
   }
 }
+
+@Test
+func surfaceButtonHoverScaleBoundsWideButtonExpansionToPreventScrollClipping() {
+  #expect(SurfaceButton.hoverScale(for: 0) == 1.03)
+  #expect(SurfaceButton.hoverScale(for: 24) == 1.03)
+  #expect(SurfaceButton.hoverScale(for: 102) <= 1.03)
+  let sidebarWidth: CGFloat = 102
+  let sidebarOverhang = sidebarWidth * (SurfaceButton.hoverScale(for: sidebarWidth) - 1) / 2
+  #expect(sidebarOverhang <= 1.51)
+  let wideRowWidth: CGFloat = 500
+  let wideOverhang = wideRowWidth * (SurfaceButton.hoverScale(for: wideRowWidth) - 1) / 2
+  #expect(wideOverhang <= 1.51)
+}
