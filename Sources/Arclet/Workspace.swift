@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 @Observable
 final class Workspace {
   private let defaults: UserDefaults
-  private var lastContentSection: WorkspaceTab = .home
   let media: MediaController
   let agenda = AgendaController()
   let mirror = CameraController()
@@ -104,7 +103,7 @@ final class Workspace {
     didSet {
       defaults.set(rememberSection, forKey: "rememberSection")
       if rememberSection {
-        defaults.set(lastContentSection.rawValue, forKey: "lastSection")
+        defaults.set(tab.rawValue, forKey: "lastSection")
       } else {
         defaults.removeObject(forKey: "lastSection")
       }
@@ -115,6 +114,12 @@ final class Workspace {
   }
   var reactiveWave = false {
     didSet { defaults.set(reactiveWave, forKey: "reactiveWave") }
+  }
+  var showPausedTrack = true {
+    didSet { defaults.set(showPausedTrack, forKey: "showPausedTrack") }
+  }
+  var showMediaOutputPicker = true {
+    didSet { defaults.set(showMediaOutputPicker, forKey: "showMediaOutputPicker") }
   }
   var trackpadFeedback = true {
     didSet { defaults.set(trackpadFeedback, forKey: "trackpadFeedback") }
@@ -185,15 +190,14 @@ final class Workspace {
       defaults.string(forKey: "motionFriction").flatMap(MotionFriction.init(rawValue:)) ?? .balanced
     let restoresSection = defaults.bool(forKey: "rememberSection")
     if restoresSection,
-      let remembered = defaults.string(forKey: "lastSection").flatMap(WorkspaceTab.init(rawValue:)),
-      remembered != .settings
+      let remembered = defaults.string(forKey: "lastSection").flatMap(WorkspaceTab.init(rawValue:))
     {
       tab = remembered
-      lastContentSection = remembered
     }
     rememberSection = restoresSection
     automaticallyStartBreak = defaults.bool(forKey: "automaticallyStartBreak")
     reactiveWave = defaults.bool(forKey: "reactiveWave")
+    showPausedTrack = defaults.object(forKey: "showPausedTrack") as? Bool ?? true
     trackpadFeedback = defaults.object(forKey: "trackpadFeedback") as? Bool ?? true
     showLive = defaults.object(forKey: "showLive") as? Bool ?? true
     showEventCountdown = defaults.object(forKey: "showEventCountdown") as? Bool ?? true
