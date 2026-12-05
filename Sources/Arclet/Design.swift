@@ -227,12 +227,27 @@ struct SurfaceButton: ButtonStyle {
     var body: some View {
       let motionAllowed = !reducedMotion && !systemReducedMotion
       let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+      let hoverScaleX = SurfaceButton.hoverScale(for: buttonSize.width)
+      let hoverScaleY = SurfaceButton.hoverScale(for: buttonSize.height)
       configuration.label
         .background {
-          GlassControlChrome(
-            shape: shape, tint: accent, strength: strength,
-            visibility: restingGlass ? 1 : pressed || selected || hover && enabled ? 0.68 : 0
-          )
+          ZStack {
+            GlassControlChrome(
+              shape: shape, tint: accent, strength: strength,
+              visibility: restingGlass ? 1 : pressed || selected || hover && enabled ? 0.68 : 0
+            )
+            GeometryReader { proxy in
+              Color.clear
+                .onAppear {
+                  if buttonSize != proxy.size { buttonSize = proxy.size }
+                }
+                .onChange(of: proxy.size) { _, newSize in
+                  if buttonSize != newSize { buttonSize = newSize }
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+          }
         }
         .overlay {
           if pressed {
@@ -245,7 +260,10 @@ struct SurfaceButton: ButtonStyle {
             .accessibilityHidden(true)
           }
         }
-        .scaleEffect(motionAllowed ? (pressed ? 0.93 : hover && enabled ? 1.03 : 1) : 1)
+        .scaleEffect(
+          x: motionAllowed ? (pressed ? 0.93 : hover && enabled ? hoverScaleX : 1) : 1,
+          y: motionAllowed ? (pressed ? 0.93 : hover && enabled ? hoverScaleY : 1) : 1
+        )
         .opacity(enabled ? 1 : 0.46)
         .animation(motionAllowed ? .spring(NotchMotion.control) : nil, value: pressed)
         .animation(motionAllowed ? .spring(NotchMotion.micro) : nil, value: hover)
