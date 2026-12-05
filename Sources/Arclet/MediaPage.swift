@@ -1,10 +1,20 @@
 import SwiftUI
 
+enum MediaPresentation: CaseIterable {
+  case player, split, focused
+
+  var previous: Self {
+    self == .focused ? .split : .player
+  }
+}
+
 struct MediaPage: View {
   let workspace: Workspace
   let accent: Color
   @ViewState private var scrub: Double?
   @ViewState private var showingPlaybackHelp = false
+  @ViewState private var showingMixer = false
+  @Environment(\.notchPopoverChanged) private var popoverChanged
   @Environment(\.notchReducedMotion) private var reducedMotion
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
 
