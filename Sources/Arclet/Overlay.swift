@@ -123,6 +123,7 @@ final class OverlayController {
   private var eventHandler: EventHandlerRef?
   private var hotKey: EventHotKeyRef?
   private var panel: NotchPanel?
+  private var settingsWindow: SettingsWindowController?
   private var displayObservers: [NSObjectProtocol] = []
   private var waveRequested = false
   private var lastDisplayID = 0
@@ -156,7 +157,8 @@ final class OverlayController {
         beginDrag: { [weak self] in self?.beginInteractiveDrag() },
         endPullOpen: { [weak self] commit in self?.endPullOpen(commit: commit) },
         endPullClose: { [weak self] commit in self?.endPullClose(commit: commit) },
-        presentationChanged: { [weak self] in self?.resizePresentation() }
+        presentationChanged: { [weak self] in self?.resizePresentation() },
+        showSettings: { [weak self] in self?.openSettings() }
       ))
     hosting.sizingOptions = []
     panel = NotchPanel(view: hosting)
