@@ -469,6 +469,38 @@ func panelCanRenderEveryPageInBothDensities() throws {
 }
 
 @Test @MainActor
+func homeMusicCardRendersTheSameMetadataDuringPlaybackAndSeeking() async throws {
+  let suite = "app.arclet.home-playback-render.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  let date = Date()
+  let track = Track(
+    title: "A Long Way Through the City", artist: "The Studio Ensemble", album: "Live Sessions",
+    player: .music, playing: false, position: 14, duration: 210, artworkReference: "",
+    sampledAt: date
+  )
+  let layout = PanelLayout()
+  for density in PanelDensity.allCases {
+    workspace.density = density
+    layout.height = density.height
+    workspace.media.track = track
+
+    func render() throws -> Data {
+      let content = HomePage(workspace: workspace, accent: .cyan)
+        .frame(width: density.width - 48, height: layout.contentHeight)
+        .foregroundStyle(Ink.text)
+        .environment(\.notchWindowGlassEnabled, false)
+        .environment(\.notchSnapshot, true)
+      let image = try #require(ImageRenderer(content: content).cgImage)
+      return try #require(
+        NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+    }
+
+    let lyrics = workspace.media.lyricController
+    lyrics.setAutomatic(false)
+    lyrics.select(nil)
+    let idle = try render()
 func mediaRendersLongTimestampedLyricsInBothDensities() async throws {
   let suite = "app.arclet.lyric-render.\(UUID())"
   let defaults = try #require(UserDefaults(suiteName: suite))
