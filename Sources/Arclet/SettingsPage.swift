@@ -326,51 +326,22 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .appearance, .motion: .indigo
     case .dock, .tools: .teal
     case .media: .pink
+    case .activities: .cyan
+    case .focus: .orange
     }
   }
 }
 
-struct SettingsRow<Content: View>: View {
-  let title: String
-  @ViewBuilder let content: () -> Content
-
-  init(_ title: String, @ViewBuilder content: @escaping () -> Content) {
-    self.title = title
-    self.content = content
-  }
-
-  var body: some View {
-    HStack(spacing: 5) {
-      Text(title).font(.system(size: 12)).lineLimit(1)
-      Spacer(minLength: 2)
-      content()
+extension CompactItem {
+  fileprivate var icon: String {
+    switch self {
+    case .playback: "waveform"
+    case .timer: "timer"
+    case .stopwatch: "stopwatch"
+    case .volume: "speaker.wave.2"
+    case .power: "bolt"
+    case .bluetooth: "headphones"
+    case .brightness: "sun.max"
     }
-    .frame(minHeight: 28)
-  }
-}
-
-private struct HexColorField: View {
-  let title: String
-  let color: BackdropRGB?
-  let set: (BackdropRGB) -> Void
-  let report: (String) -> Void
-  @ViewState private var hex = ""
-
-  var body: some View {
-    HStack(spacing: 3) {
-      GlassField(title: title, icon: "paintbrush.pointed", text: $hex, submit: apply)
-      GlyphButton(icon: "checkmark", title: "Apply \(title.lowercased())", size: 21, action: apply)
-        .disabled(hex.isEmpty)
-    }
-    .onChange(of: color, initial: true) { hex = color?.hex ?? "" }
-  }
-
-  private func apply() {
-    guard let color = BackdropRGB(hex: hex) else {
-      report("Enter a six-digit hex color, such as #47BBD3.")
-      return
-    }
-    set(color)
-    hex = color.hex
   }
 }
