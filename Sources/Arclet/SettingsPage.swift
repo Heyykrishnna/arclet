@@ -310,10 +310,22 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     switch self {
     case .general: "gearshape"
     case .appearance: "paintpalette"
-    case .layout: "rectangle.3.group"
-    case .behavior: "slider.horizontal.3"
+    case .layout: "display"
+    case .dock: "rectangle.3.group"
+    case .motion: "sparkles"
     case .media: "waveform"
+    case .activities: "bolt.horizontal.circle"
     case .focus: "timer"
+    case .tools: "lock.shield"
+    }
+  }
+
+  var tint: Color {
+    switch self {
+    case .general, .layout: .blue
+    case .appearance, .motion: .indigo
+    case .dock, .tools: .teal
+    case .media: .pink
     }
   }
 }
