@@ -58,7 +58,7 @@ struct ToolsPage: View {
     switch workspace.tool {
     case .notes: notes
     case .prompter: PrompterPage(workspace: workspace, accent: accent)
-    case .mirror: mirror
+    case .mirror: MirrorPage(workspace: workspace, accent: accent)
     case .clipboard: clipboard
     case .colors: colors
     case .shortcuts: shortcuts
@@ -76,32 +76,6 @@ struct ToolsPage: View {
         .disabled(workspace.notes.isEmpty)
       }
       EditorBox(text: $workspace.notes, placeholder: "Write a quick note…", label: "Quick note")
-    }
-  }
-
-  private var mirror: some View {
-    let camera = workspace.mirror
-    return VStack(alignment: .leading, spacing: 7) {
-      if camera.running {
-        ActionButton(title: "Stop camera", icon: "stop.fill") { camera.stop() }
-          .frame(maxWidth: .infinity, alignment: .trailing)
-      }
-      if camera.running {
-        CameraPreview(session: camera.session)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .clipped().clipShape(RoundedRectangle(cornerRadius: 8))
-          .accessibilityLabel("Mirrored camera preview")
-      } else if camera.loading {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).controlSize(.small)
-      } else {
-        EmptyPane(
-          icon: "video", title: "Check your camera",
-          detail: camera.message ?? "A mirrored preview for a quick check before calls.")
-        ActionButton(title: "Start camera", icon: "video", tint: accent) {
-          workspace.pinned = true
-          camera.start()
-        }.frame(maxWidth: .infinity)
-      }
     }
   }
 
