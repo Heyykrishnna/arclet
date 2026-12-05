@@ -118,7 +118,13 @@ Click or drag across the bottom dock to change sections. A short underline marks
 
 Open **Media → Mixer** to see the current system output and apps that are producing sound. Drag an app’s slider, or focus it and use the arrow keys. The speaker button toggles mute, and **Reset all app volumes** restores the apps’ original output. Browser tabs share their browser’s row.
 
+Per-app volume uses Core Audio on macOS 15 and later. The first adjustment may prompt for **System Settings → Privacy & Security → Screen & System Audio Recording**. Arclet verifies the audio path before taking over an app’s output. Levels apply during the Arclet session. The mixer releases the route when you return to 100%, and supported apps reconnect when the default output changes. An output that Arclet cannot route safely leaves the app’s original audio playing. [Apple’s Core Audio process taps](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps)
+
+---
+
 ## Follow lyrics in Media
+
+Media opens as a narrower player at the same height as the other sections. Click the quote bubble beside the track name for side-by-side lyrics. Use the expand button in the lyrics toolbar to fill the panel, then press Escape to step back through the views.
 
 - Open **Media** (`⌘2`). Arclet centers and highlights the current lyric. Enhanced `.lrc` files also highlight words with their own timestamps.
 - Click a timestamped line to jump to it. Toggle **Follow playback** to browse other verses, then use it again to return to the current line. Scrolling also pauses follow on macOS 15 and later.
@@ -141,7 +147,7 @@ Notes, scripts, tasks, shelf references, and preferences persist locally via `Us
 
 - **Automation:** Controls Apple Music, Spotify, and supported browsers for media playback & site favicons.
 - **Calendar:** Reads events for Agenda and the 60-second pre-meeting countdown.
-- **Audio Capture (macOS 14.2+):** Lets the compact notch and Media waveforms respond to the connected player’s audio levels when enabled. No audio is stored.
+- **Audio Capture:** Lets the optional waveform respond to playback on macOS 14.2+. On macOS 15+, the Mixer uses it for apps you adjust. The mixer applies gain in memory, and audio is never saved.
 - **Camera:** Active only while the Mirror tool is open.
 - **Microphone & Speech Recognition:** Active only while Voice-follow mode is running in the Teleprompter.
 - **Local Assets:** Imported background photos live at `~/Library/Application Support/Arclet/Background.jpg`; imported lyrics live at `~/Library/Application Support/Arclet/Lyrics`. Automatic lyrics query [LRCLIB](https://lrclib.net/docs) by track metadata unless disabled in Settings. Clipboard capture is opt-in, session-only in memory, and filters concealed/transient items.
