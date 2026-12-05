@@ -258,38 +258,24 @@ struct SettingsPage: View {
         Image(systemName: "arrow.up.right")
           .font(.system(size: 11, weight: .semibold))
           .foregroundStyle(Ink.secondary)
-      row("Hex color") {
-        Circle().fill(background.color.color).frame(width: 12, height: 12)
-          .overlay { Circle().strokeBorder(Ink.line) }
           .accessibilityHidden(true)
-        HexColorField(
-          title: "Background hex color", color: background.color,
-          set: { background.color = $0 }, report: workspace.announce
-        )
-        .frame(width: 148)
       }
+      .contentShape(Rectangle())
     }
-    if background.importing {
-      row("Choosing background photo") {
-        ProgressView().controlSize(.small)
-      }
-    } else if background.style == .photo {
-      row("Background photo") {
-        ActionButton(title: "Change photo", icon: "photo") {
-          background.choosePhoto(report: workspace.announce)
-        }
-      }
-    }
+    .buttonStyle(.plain)
+    .accessibilityHint("Opens the notch")
   }
 
-  private func row<Content: View>(_ label: String, @ViewBuilder content: @escaping () -> Content)
-    -> some View
-  {
-    SettingsRow(label, content: content)
+  private func row<Content: View>(
+    _ label: String, icon: String? = nil, @ViewBuilder content: @escaping () -> Content
+  ) -> some View {
+    SettingsRow(label, icon: icon, content: content)
   }
 
-  private func toggle(_ label: String, value: Binding<Bool>) -> some View {
-    row(label) { GlassToggle(title: label, isOn: value) }
+  private func toggle(
+    _ label: String, icon: String? = nil, detail: String? = nil, value: Binding<Bool>
+  ) -> some View {
+    SettingsToggle(title: label, icon: icon, detail: detail, isOn: value)
   }
 
   private func timerDuration(_ mode: TimerMode) -> some View {
@@ -307,17 +293,22 @@ struct SettingsPage: View {
   }
 }
 
-private enum SettingsSection: String, CaseIterable, Identifiable {
+enum SettingsSection: String, CaseIterable, Identifiable {
+  case general = "General"
   case appearance = "Appearance"
-  case layout = "Layout"
-  case behavior = "Behavior"
+  case layout = "Notch & Display"
+  case dock = "Dock"
+  case motion = "Motion"
   case media = "Media"
+  case activities = "Live Activities"
   case focus = "Focus"
+  case tools = "Tools & Privacy"
 
   var id: Self { self }
 
   var icon: String {
     switch self {
+    case .general: "gearshape"
     case .appearance: "paintpalette"
     case .layout: "rectangle.3.group"
     case .behavior: "slider.horizontal.3"
