@@ -4,6 +4,7 @@ struct MediaLyricsCard: View {
   let workspace: Workspace
   let accent: Color
   let scrub: Double?
+  let focused: Bool
   @ViewState private var follow = true
 
   private var media: MediaController { workspace.media }
@@ -12,7 +13,6 @@ struct MediaLyricsCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       toolbar
-      Divider().overlay(Ink.line)
       content
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       if let error = lyrics.importError {
@@ -46,6 +46,14 @@ struct MediaLyricsCard: View {
           lyrics.chooseFile()
         }.disabled(media.track == nil)
       }
+      GlyphButton(
+        icon: focused ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+        title: focused ? "Return to split lyrics" : "Expand lyrics to fill Arclet",
+        color: accent, size: 24, animatesIcon: true
+      ) { workspace.mediaPresentation = focused ? .split : .focused }
+      GlyphButton(icon: "xmark", title: "Close lyrics", size: 23) {
+        workspace.mediaPresentation = .player
+      }
     }
     .frame(height: 25)
   }
@@ -64,8 +72,8 @@ struct MediaLyricsCard: View {
     case .synced(let lines, _):
       if let track = media.track, track.playbackRate != nil {
         SyncedLyricsView(
-          lines: lines, track: track, scrub: scrub, accent: accent,
-          meter: media.meter, reactiveWave: workspace.reactiveWave, follow: $follow
+          lines: lines, track: track, scrub: scrub, accent: accent, focused: focused,
+          follow: $follow
         ) {
           if media.track?.signature == track.signature { media.action(.seek($0)) }
         }
@@ -93,10 +101,11 @@ struct MediaLyricsCard: View {
   private func lyricText(_ text: String) -> some View {
     ScrollView {
       Text(text)
-        .font(.system(size: 14, weight: .medium))
-        .lineSpacing(5)
+        .font(.system(size: focused ? 20 : 14, weight: .medium))
+        .lineSpacing(6)
+        .multilineTextAlignment(focused ? .center : .leading)
         .textSelection(.enabled)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: focused ? .center : .leading)
         .padding(8)
     }
   }
@@ -131,8 +140,7 @@ struct SyncedLyricsView: View {
   let track: Track
   let scrub: Double?
   let accent: Color
-  let meter: PlaybackMeter
-  let reactiveWave: Bool
+  let focused: Bool
   @Binding var follow: Bool
   let seek: (Double) -> Void
   @ViewState private var scrollIndex: Int?
@@ -142,15 +150,14 @@ struct SyncedLyricsView: View {
   @Environment(\.notchFeedback) private var feedback
 
   init(
-    lines: [LyricLine], track: Track, scrub: Double?, accent: Color, meter: PlaybackMeter,
-    reactiveWave: Bool, follow: Binding<Bool>, seek: @escaping (Double) -> Void
+    lines: [LyricLine], track: Track, scrub: Double?, accent: Color, focused: Bool,
+    follow: Binding<Bool>, seek: @escaping (Double) -> Void
   ) {
     self.lines = lines
     self.track = track
     self.scrub = scrub
     self.accent = accent
-    self.meter = meter
-    self.reactiveWave = reactiveWave
+    self.focused = focused
     self.seek = seek
     _follow = follow
     let initialTime = scrub ?? track.elapsed(at: Date())
@@ -158,7 +165,7 @@ struct SyncedLyricsView: View {
   }
 
   private var motion: Animation? {
-    reducedMotion || systemReducedMotion || scrub != nil ? nil : .easeOut(duration: 0.23)
+    reducedMotion || systemReducedMotion || scrub != nil ? nil : .spring(NotchMotion.pill)
   }
 
   var body: some View {
