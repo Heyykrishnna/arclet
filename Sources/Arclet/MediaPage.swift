@@ -20,49 +20,77 @@ struct MediaPage: View {
 
   private var media: MediaController { workspace.media }
 
+  private var motion: Animation? {
+    reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.media)
+  }
+
   var body: some View {
-    HStack(spacing: 9) {
-      Card(tint: accent, padding: 10, albumTheme: media.albumTheme) {
-        VStack(alignment: .leading, spacing: 5) {
-          HStack(spacing: 6) {
-            Text("Playback").font(.system(size: 12, weight: .semibold))
-            if let track = media.track {
-              PlaybackWave(
-                track: track, theme: media.albumTheme, fallback: accent,
-                meter: media.meter, reactive: workspace.reactiveWave
-              )
-              .frame(width: 14, height: 10)
-            }
-            Spacer(minLength: 3)
-            if let message = media.message { playbackHelp(message) }
-            playerMenu
+    GeometryReader { proxy in
+      let mode = workspace.mediaPresentation
+      let spacing: CGFloat = 10
+      let playerWidth = (proxy.size.width - spacing) * 0.48
+      let splitWidth = max(0, proxy.size.width - spacing - playerWidth)
+      ZStack(alignment: .topLeading) {
+        if mode != .focused {
+          playback
+            .frame(width: mode == .player ? proxy.size.width : max(0, playerWidth))
+            .transition(.offset(x: -18).combined(with: .opacity))
+        }
+        if mode != .player {
+          Card(tint: accent, padding: 10) {
+            MediaLyricsCard(
+              workspace: workspace, accent: accent, scrub: scrub,
+              focused: mode == .focused
+            )
           }
-          .frame(height: 25)
-          Group {
-            if let track = media.track {
-              playing(track)
-                .transition(.scale(scale: 0.96).combined(with: .opacity))
-            } else if let chosen = media.chosenPlayer {
-              selectedSource(chosen)
-                .transition(.scale(scale: 0.96).combined(with: .opacity))
-            } else {
-              connect
-                .transition(.scale(scale: 0.96).combined(with: .opacity))
-            }
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .animation(.spring(NotchMotion.page), value: media.track?.signature)
-          .animation(.spring(NotchMotion.page), value: media.chosenPlayer)
-          Rectangle().fill(Ink.line).frame(height: 1)
-          outputs
+          .frame(width: mode == .focused ? proxy.size.width : splitWidth)
+          .offset(x: mode == .focused ? 0 : playerWidth + spacing)
+          .transition(.offset(x: 28).combined(with: .opacity))
         }
       }
-      Card(padding: 10) {
-        MediaLyricsCard(workspace: workspace, accent: accent, scrub: scrub)
-      }
+      .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+      .clipped()
+      .animation(motion, value: mode)
     }
-    .onChange(of: media.track?.signature) {
-      scrub = nil
+    .onChange(of: media.track?.signature) { scrub = nil }
+    .onChange(of: workspace.mediaPresentation) {
+      if workspace.mediaPresentation == .focused { scrub = nil }
+    }
+  }
+
+  private var playback: some View {
+    Card(tint: accent, padding: 10, albumTheme: media.albumTheme) {
+      VStack(alignment: .leading, spacing: 5) {
+        HStack(spacing: 6) {
+          if let track = media.track {
+            PlaybackWave(
+              track: track, theme: media.albumTheme, fallback: accent,
+              meter: media.meter, reactive: workspace.reactiveWave
+            )
+            .frame(width: 15, height: 10)
+          }
+          Spacer(minLength: 0)
+          if let message = media.message { playbackHelp(message) }
+          playerMenu
+          nearbyBluetooth
+          outputMenu
+          mixerButton
+        }
+        .frame(height: 25)
+
+        Group {
+          if let track = media.track {
+            playing(track)
+          } else if let chosen = media.chosenPlayer {
+            selectedSource(chosen)
+          } else {
+            connect
+          }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(motion, value: media.track?.signature)
+        .animation(motion, value: media.chosenPlayer)
+      }
     }
   }
 
@@ -156,7 +184,7 @@ struct MediaPage: View {
 
   private func playing(_ track: Track) -> some View {
     let seekable = track.duration > 0 && track.playbackRate != nil
-    return VStack(alignment: .leading, spacing: 5) {
+    return VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 10) {
         Button {
           media.focusSource()
