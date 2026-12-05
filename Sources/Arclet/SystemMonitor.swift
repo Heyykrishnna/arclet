@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Observation
 
 struct SystemMonitorReading: Equatable {
   let time: TimeInterval
@@ -91,5 +92,57 @@ struct SystemMonitorSampler {
       internalPages: stats.internal_page_count, wiredPages: stats.wire_count,
       compressedPages: stats.compressor_page_count, purgeablePages: stats.purgeable_count,
       pageSize: UInt64(pageSize), physicalMemory: ProcessInfo.processInfo.physicalMemory)
+  }
+}
+
+@MainActor
+@Observable
+final class SystemMonitorController {
+  private(set) var readings: [SystemMonitorReading] = []
+  private var sampler = SystemMonitorSampler()
+  private var timer: Timer?
+  private var activity: NSObjectProtocol?
+  private let sampleReading: (@MainActor () -> SystemMonitorReading)?
+
+  init(sampleReading: (@MainActor () -> SystemMonitorReading)? = nil) {
+    self.sampleReading = sampleReading
+  }
+
+  var isRunning: Bool { timer != nil }
+
+  func start(interval: TimeInterval = 1.0) {
+    guard timer == nil else { return }
+    if activity == nil {
+      activity = ProcessInfo.processInfo.beginActivity(
+        options: .userInitiatedAllowingIdleSystemSleep,
+        reason: "Track background CPU and memory history")
+    }
+    recordSample()
+    let scheduled = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.recordSample() }
+    }
+    scheduled.tolerance = min(0.12, interval * 0.12)
+    RunLoop.main.add(scheduled, forMode: .common)
+    timer = scheduled
+  }
+
+  func stop() {
+    timer?.invalidate()
+    timer = nil
+    if let activity {
+      ProcessInfo.processInfo.endActivity(activity)
+      self.activity = nil
+    }
+  }
+
+  func recordSample() {
+    let reading = sampleReading?() ?? sampler.sample()
+    let cutoff = reading.time - SystemMonitorSampler.historyDuration
+    var next = Array(readings.drop(while: { $0.time < cutoff }))
+    if let last = next.last, reading.time < last.time {
+      next.removeAll(keepingCapacity: true)
+    }
+    next.append(reading)
+    readings = next
   }
 }
