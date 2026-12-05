@@ -242,6 +242,7 @@ final class OverlayController {
     workspace.media.meter.update(
       enabled: false, player: nil, at: ProcessInfo.processInfo.systemUptime)
     workspace.stopCapture()
+    settingsWindow?.close()
     panel?.orderOut(nil)
   }
 
@@ -250,8 +251,19 @@ final class OverlayController {
   }
 
   func openSettings() {
-    workspace.select(.settings)
-    open(.command)
+    close()
+    if settingsWindow == nil {
+      settingsWindow = SettingsWindowController(
+        workspace: workspace, layout: layout,
+        feedback: { [weak self] in self?.sendFeedback($0) },
+        openFeature: { [weak self] tab, tool in
+          guard let self else { return }
+          settingsWindow?.close()
+          workspace.select(tab, tool: tool, animated: false)
+          open(.command)
+        })
+    }
+    settingsWindow?.present()
   }
 
   func open(_ source: OpenSource) {
@@ -501,12 +513,16 @@ final class OverlayController {
       return true
     }
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-    if flags == .command, let characters = event.charactersIgnoringModifiers,
-      let number = Int(characters), (1...WorkspaceTab.keyboardOrder.count).contains(number)
-    {
-      workspace.select(WorkspaceTab.keyboardOrder[number - 1])
-      sendFeedback(.selection)
-      return true
+    if flags == .command, let characters = event.charactersIgnoringModifiers {
+      if characters == "," || characters == "7" {
+        openSettings()
+        return true
+      }
+      if let tab = WorkspaceTab.keyboardShortcuts[characters] {
+        workspace.select(tab)
+        sendFeedback(.selection)
+        return true
+      }
     }
     if flags.isEmpty, event.keyCode == 49, !(panel?.firstResponder is NSTextView),
       workspace.media.track != nil
