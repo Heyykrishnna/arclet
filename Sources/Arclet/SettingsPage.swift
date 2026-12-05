@@ -2,78 +2,85 @@ import SwiftUI
 
 struct SettingsPage: View {
   @Bindable var workspace: Workspace
-  let accent: Color
   let layout: PanelLayout
-  @ViewState private var section: SettingsSection = .appearance
+  var openFeature: (WorkspaceTab, ToolPage?) -> Void = { _, _ in }
+  @ViewState var section: SettingsSection = .general
   @Environment(\.notchFeedback) private var feedback
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
   @Environment(\.colorScheme) private var scheme
 
-  private var background: BackdropPreferences { workspace.background }
-  private var transition: Animation? {
-    workspace.reduceMotion || systemReducedMotion
-      ? nil : .spring(NotchMotion.page)
+  private var accent: Color { workspace.accentColor(for: scheme) }
+  private var motion: Animation? {
+    workspace.reduceMotion || systemReducedMotion ? nil : .easeOut(duration: 0.19)
   }
 
   var body: some View {
-    HStack(spacing: 9) {
-      Card(padding: 2) {
-        ScrollView {
-          VStack(spacing: 3) {
-            ForEach(SettingsSection.allCases) { item in
-              Button {
-                guard section != item else { return }
-                section = item
-                feedback(.selection)
-              } label: {
-                Label(item.rawValue, systemImage: item.icon)
-                  .font(.system(size: 12, weight: .medium))
-                  .foregroundStyle(section == item ? accent : Ink.secondary)
-                  .frame(maxWidth: .infinity, alignment: .leading)
-                  .frame(height: 30)
-                  .padding(.horizontal, 8)
-                  .contentShape(Rectangle())
-              }
-              .buttonStyle(
-                SurfaceButton(selected: section == item, accent: accent, restingGlass: false)
-              )
-              .accessibilityAddTraits(section == item ? .isSelected : [])
-            }
-          }
-          .padding(5)
-        }
-        .scrollIndicators(.hidden)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Settings sections")
-      }
-      .frame(width: 138)
+    HStack(spacing: 0) {
+      SettingsSidebar(selection: $section, friction: workspace.motionFriction)
+        .padding(10)
+      detail
+    }
+    .background(Ink.popover)
+    .foregroundStyle(Ink.text)
+    .tint(section.tint)
+    .environment(\.notchReducedMotion, workspace.reduceMotion)
+  }
 
-      Card(tint: accent, padding: 10) {
-        ZStack(alignment: .topLeading) {
-          ScrollView {
-            VStack(alignment: .leading, spacing: 2) { sectionContent }
-              .padding(.horizontal, 4)
-              .padding(.vertical, 3)
-          }
-          .scrollIndicators(.automatic)
-          .id(section)
-          .transition(
-            workspace.reduceMotion || systemReducedMotion
-              ? .opacity
-              : .move(edge: .bottom).combined(with: .scale(scale: 0.98)).combined(with: .opacity)
-          )
+  private var detail: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 11) {
+        SettingsIconBadge(tint: section.tint, size: 35) {
+          Image(systemName: section.icon)
+            .font(.system(size: 17, weight: .semibold))
         }
-        .animation(transition, value: section)
+        Text(section.rawValue)
+          .font(.system(size: 25, weight: .semibold))
+          .tracking(-0.5)
+          .accessibilityAddTraits(.isHeader)
+      }
+      .padding(.horizontal, 26)
+      .padding(.top, 22)
+      .padding(.bottom, 18)
+      ZStack(alignment: .topLeading) {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 19) { sectionContent }
+            .frame(maxWidth: 640, alignment: .leading)
+            .padding(.horizontal, 27)
+            .padding(.top, 3)
+            .padding(.bottom, 36)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .id(section)
+        .transition(.opacity)
+      }
+      .animation(motion, value: section)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .overlay(alignment: .bottom) {
+      if let message = workspace.notification {
+        Label(message, systemImage: "info.circle")
+          .font(.system(size: 12, weight: .medium))
+          .padding(.horizontal, 14)
+          .padding(.vertical, 9)
+          .background(Ink.popover, in: RoundedRectangle(cornerRadius: 10))
+          .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Ink.line) }
+          .shadow(color: .black.opacity(0.15), radius: 7, y: 3)
+          .padding(14)
+          .allowsHitTesting(false)
+          .accessibilityAddTraits(.updatesFrequently)
       }
     }
   }
 
   @ViewBuilder private var sectionContent: some View {
     switch section {
-    case .appearance: appearance
+    case .general: general
+    case .appearance: AppearanceSettings(workspace: workspace, accent: accent)
     case .layout: PanelLayoutSettings(workspace: workspace, layout: layout, accent: accent)
-    case .behavior: behavior
-    case .media: media
+    case .dock: dock
+    case .motion: motionSettings
+    case .media: MediaSettings(workspace: workspace, openMedia: { openFeature(.media, nil) })
+    case .activities: activities
     case .focus: focus
     }
   }
