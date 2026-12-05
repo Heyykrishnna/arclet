@@ -132,3 +132,72 @@ private struct SettingsSwitchControl: View {
     )
     .onChange(of: pressing) { if !pressing { lastDetent = nil } }
     .onKeyPress(.return) {
+      change(to: !isOn)
+      return .handled
+    }
+    .onKeyPress(.leftArrow) {
+      change(to: rightToLeft)
+      return .handled
+    }
+    .onKeyPress(.rightArrow) {
+      change(to: !rightToLeft)
+      return .handled
+    }
+  }
+
+  private var track: some View {
+    let shape = Capsule()
+    let night = scheme == .dark
+    return
+      shape
+      .fill(Color(white: night ? (contrast == .increased ? 0.35 : 0.24) : 0.73))
+      .overlay {
+        shape.fill(
+          LinearGradient(
+            colors: [tone.opacity(0.86), tone], startPoint: .topLeading, endPoint: .bottomTrailing
+          )
+        )
+        .opacity(engagement)
+      }
+      .overlay {
+        if differentiate {
+          ZStack {
+            Capsule().fill(.white).frame(width: 1.5, height: 7).offset(x: -10)
+              .opacity(engagement)
+            Circle().strokeBorder(Ink.text, lineWidth: 1).frame(width: 6, height: 6).offset(x: 10)
+              .opacity(1 - engagement)
+          }
+          .scaleEffect(x: rightToLeft ? -1 : 1, y: 1)
+        }
+      }
+      .frame(width: 46, height: 22)
+      .animation(travelSpring, value: engagement)
+  }
+
+  private var thumb: some View {
+    let shape = Capsule()
+    let lifted = pressing && moves
+    return
+      shape
+      .fill(
+        LinearGradient(
+          colors: [.white, Color(white: 0.94)], startPoint: .top, endPoint: .bottom)
+      )
+      .opacity(lifted && !reduceTransparency ? 0.88 : 1)
+      .background {
+        if lifted && !reduceTransparency {
+          Color.clear.liquidFinish(in: shape, clear: true)
+        }
+      }
+      .frame(width: lifted ? 27 : 23, height: lifted ? 20 : 17)
+      .shadow(color: .black.opacity(lifted ? 0.24 : 0.18), radius: lifted ? 3 : 1.8, y: 1)
+      .animation(pressSpring, value: lifted)
+      .allowsHitTesting(false)
+  }
+
+  private func change(to value: Bool, response: NotchFeedback = .control) {
+    guard enabled, value != isOn else { return }
+    isOn = value
+    feedback(response)
+  }
+}
