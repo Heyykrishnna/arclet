@@ -110,6 +110,8 @@ struct AgendaPage: View {
                 Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 7))
             }
           }
+          .padding(.horizontal, 3)
+          .padding(.vertical, 3)
         }
       }
     }

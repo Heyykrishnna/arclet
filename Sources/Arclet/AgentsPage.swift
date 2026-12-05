@@ -66,6 +66,8 @@ struct AgentsPage: View {
             }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, 4)
+          .padding(.vertical, 3)
         }
         .scrollIndicators(.automatic)
       }
