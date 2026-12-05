@@ -69,6 +69,22 @@ struct PanelCustomization: Codable, Equatable {
   var hiddenDockTabs: Set<WorkspaceTab> = []
   var compactItems = Set(CompactItem.allCases)
 
+  private enum CodingKeys: String, CodingKey {
+    case dimensions, showsDockLabels, hiddenDockTabs, compactItems
+  }
+
+  init() {}
+
+  init(from decoder: Decoder) throws {
+    let saved = try decoder.container(keyedBy: CodingKeys.self)
+    dimensions = try saved.decodeIfPresent(PanelDimensions.self, forKey: .dimensions) ?? dimensions
+    showsDockLabels =
+      try saved.decodeIfPresent(Bool.self, forKey: .showsDockLabels) ?? showsDockLabels
+    let hidden = try saved.decodeIfPresent([String].self, forKey: .hiddenDockTabs) ?? []
+    hiddenDockTabs = Set(hidden.compactMap(WorkspaceTab.init(rawValue:)))
+    compactItems =
+      try saved.decodeIfPresent(Set<CompactItem>.self, forKey: .compactItems) ?? compactItems
+  }
   var dockTabs: [WorkspaceTab] {
     WorkspaceTab.allCases.filter { $0 == .home || $0 == .settings || !hiddenDockTabs.contains($0) }
   }
