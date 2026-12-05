@@ -51,3 +51,57 @@ func mixerProbesSilentlyThenRampsStereoToTheRequestedLevel() throws {
     AppAudioLayout(deviceInputs: [], aggregateInputs: [2], tapChannels: 2, outputs: [2]))
   let render = AppAudioRender(layout: layout, sampleRate: 1_000)
   render.setGain(0.5)
+  var inputSamples: [Float] = [0.8, 0.2, -0.8, -0.2]
+  var outputSamples = [Float](repeating: 1, count: inputSamples.count)
+  func process() {
+    inputSamples.withUnsafeMutableBufferPointer { input in
+      outputSamples.withUnsafeMutableBufferPointer { output in
+        let size = UInt32(input.count * MemoryLayout<Float>.stride)
+        var inputList = AudioBufferList(
+          mNumberBuffers: 1,
+          mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: size, mData: input.baseAddress))
+        var outputList = AudioBufferList(
+          mNumberBuffers: 1,
+          mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: size, mData: output.baseAddress))
+        render.render(input: &inputList, output: &outputList)
+      }
+    }
+  }
+  process()
+  #expect(outputSamples == [0, 0, 0, 0])
+  render.enable()
+  process()
+  #expect(outputSamples[0] < 0.8 && outputSamples[0] > 0.4)
+  #expect(outputSamples[1] < 0.2 && outputSamples[1] > 0.1)
+  for _ in 0..<120 { process() }
+  #expect(abs(outputSamples[0] - 0.4) < 0.0001)
+  #expect(abs(outputSamples[3] + 0.1) < 0.0001)
+}
+
+@Test @MainActor
+func mixerRowsRenderWithAnAppLevelAndPermissionState() throws {
+  let app = AppAudioIdentity(
+    id: "example.player", name: "Music Player", pid: 1, bundlePath: "/Applications/Fixture.app")
+  let controls = VStack(spacing: 5) {
+    MixerAppRow(
+      row: AppAudioRow(app: app, status: .mixed),
+      level: AppAudioLevel(percent: 69), accent: .cyan,
+      setVolume: { _ in }, toggleMute: {}, reset: {}, retry: {})
+    MixerAppRow(
+      row: AppAudioRow(app: app, status: .issue(.capture)),
+      level: AppAudioLevel(percent: 32), accent: .cyan,
+      setVolume: { _ in }, toggleMute: {}, reset: {}, retry: {})
+  }
+  .padding(10)
+  .frame(width: 304)
+  .foregroundStyle(Ink.text)
+  .background(Ink.popover)
+  .environment(\.notchWindowGlassEnabled, false)
+  let image = try #require(ImageRenderer(content: controls).cgImage)
+  #expect(image.width == 304 && image.height > 65)
+  if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+    let png = try #require(
+      NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+    try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-mixer.png"))
+  }
+}
