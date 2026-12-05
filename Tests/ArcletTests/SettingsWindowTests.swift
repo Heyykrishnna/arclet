@@ -104,3 +104,57 @@ func settingsSwitchTracksClicksDragMidpointsAndDirection() {
   #expect(
     SettingsSwitchDrag.selection(
       isOn: false, translation: CGSize(width: -11, height: 0), rightToLeft: true) == true)
+  #expect(SettingsSwitchDrag.position(isOn: true, horizontal: 100, rightToLeft: false) == 1)
+  #expect(SettingsSwitchDrag.position(isOn: false, horizontal: -100, rightToLeft: false) == 0)
+}
+
+@Test @MainActor
+func settingsSwitchRendersOnOffAndDisabledStates() async throws {
+  let size = CGSize(width: 220, height: 52)
+
+  func render(_ isOn: Bool, enabled: Bool) async throws -> Data {
+    let content = SettingsToggle(title: "Preference", isOn: .constant(isOn))
+      .disabled(!enabled)
+      .frame(width: size.width, height: size.height)
+      .foregroundStyle(Ink.text)
+      .environment(\.colorScheme, .light)
+      .environment(\.notchSnapshot, true)
+      .background(Ink.popover)
+    let bitmap = try await renderNotchWidget(content, size: size)
+    return try #require(bitmap.representation(using: .png, properties: [:]))
+  }
+
+  let off = try await render(false, enabled: true)
+  let on = try await render(true, enabled: true)
+  let disabled = try await render(true, enabled: false)
+  #expect(off != on)
+  #expect(on != disabled)
+}
+
+@Test @MainActor
+func mediaSourceBrandingLoadsWithoutLaunchingEitherPlayer() throws {
+  let spotify = try #require(MediaSourceBranding.spotifyMark)
+  #expect(spotify.isValid)
+  #expect(spotify.size.width >= 22)
+  #expect(abs(spotify.size.width - spotify.size.height) <= 1)
+  let music = try #require(MediaSourceBranding.musicIcon)
+  #expect(music.isValid)
+  #expect(music.size.width >= 30)
+}
+
+@Test
+func settingsSidebarScrubUsesVisibleRowCentersAcrossGroupSpacing() {
+  let track = SettingsSidebarTrack(rows: [
+    .general: CGRect(x: 0, y: 20, width: 180, height: 34),
+    .motion: CGRect(x: 0, y: 56, width: 180, height: 34),
+    .media: CGRect(x: 0, y: 132, width: 180, height: 34),
+  ])
+
+  #expect(track.center(at: -20) == 37)
+  #expect(track.center(at: 300) == 149)
+  #expect(track.center(at: 118) == 118)
+  #expect(track.section(at: 104) == .motion)
+  #expect(track.section(at: 118) == .media)
+  #expect(track.section(at: .nan) == nil)
+  #expect(SettingsSidebarTrack(rows: [:]).section(at: 80) == nil)
+}
