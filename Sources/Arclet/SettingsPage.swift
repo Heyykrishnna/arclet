@@ -82,180 +82,182 @@ struct SettingsPage: View {
     case .media: MediaSettings(workspace: workspace, openMedia: { openFeature(.media, nil) })
     case .activities: activities
     case .focus: focus
+    case .tools: tools
     }
   }
 
-  private var appearance: some View {
+  private var general: some View {
     Group {
-      backgroundSettings
-      row("Accent") {
-        HStack(spacing: 5) {
-          ForEach(Accent.allCases) { choice in
-            let color = choice.color(for: scheme)
-            Button {
-              guard workspace.accent != choice || workspace.customAccent != nil else { return }
-              workspace.customAccent = nil
-              workspace.accent = choice
-              feedback(.selection)
-            } label: {
-              Circle().fill(color).frame(width: 12, height: 12)
-                .padding(4)
-                .overlay {
-                  Circle().strokeBorder(
-                    choice == workspace.accent && workspace.customAccent == nil ? color : .clear)
-                }
-            }
-            .buttonStyle(SurfaceButton(restingGlass: false))
-            .accessibilityLabel(choice.rawValue)
-            .accessibilityAddTraits(
-              choice == workspace.accent && workspace.customAccent == nil ? .isSelected : [])
-          }
-        }
-      }
-      row("Custom accent") {
-        if let custom = workspace.customAccent {
-          Circle().fill(custom.color).frame(width: 12, height: 12)
-            .overlay { Circle().strokeBorder(Ink.line) }
-            .accessibilityHidden(true)
-        }
-        HexColorField(
-          title: "Custom accent hex color", color: workspace.customAccent,
-          set: { workspace.customAccent = $0 }, report: workspace.announce
-        )
-        .frame(width: 148)
-      }
-      row("Glass finish") {
-        GlassSegments(
-          title: "Glass finish", choices: Surface.allCases, selection: $workspace.surface
-        ) { $0.rawValue }
-        .frame(width: 148)
-      }
-    }
-  }
-
-  private var behavior: some View {
-    Group {
-      row("Open with") {
-        GlassMenu(
-          title: "Open with", value: workspace.trigger.rawValue, width: 148,
-          choices: Trigger.allCases.map { trigger in
-            GlassChoice(title: trigger.rawValue, selected: trigger == workspace.trigger) {
-              workspace.trigger = trigger
-            }
-          }
-        )
-      }
-      row("Panel motion") {
-        GlassSegments(
-          title: "Panel motion", choices: MotionProfile.allCases,
-          selection: $workspace.motionProfile
-        ) { $0.rawValue }
-        .frame(width: 236)
-        .disabled(workspace.reduceMotion || systemReducedMotion)
-      }
-      row("Motion friction") {
-        GlassSegments(
-          title: "Motion friction", choices: MotionFriction.allCases,
-          selection: $workspace.motionFriction
-        ) { $0.rawValue }
-        .frame(width: 196)
-        .disabled(workspace.reduceMotion || systemReducedMotion)
-      }
-      toggle("Reduce motion", value: $workspace.reduceMotion)
-      toggle("Trackpad haptics", value: $workspace.trackpadFeedback)
-      toggle("Remember last section", value: $workspace.rememberSection)
-      toggle(
-        "Launch at login",
-        value: Binding(
-          get: {
-            workspace.loginStatus == .enabled || workspace.loginStatus == .requiresApproval
-          },
-          set: workspace.toggleLogin
-        ))
-      row("Keyboard shortcut") {
-        Text(workspace.keyboardAvailable ? "⇧⌥Space" : "Unavailable")
-          .font(.system(size: 11, weight: .medium))
-          .foregroundStyle(Ink.secondary)
-          .accessibilityLabel(
-            workspace.keyboardAvailable ? "Shift Option Space" : "Unavailable")
-      }
-    }
-  }
-
-  private var media: some View {
-    Group {
-      toggle("Compact activity", value: $workspace.showLive)
-      ForEach(CompactItem.allCases) { item in
+      SettingsGroup("Startup", icon: "power") {
         toggle(
-          item.rawValue,
+          "Launch at login", icon: "power",
           value: Binding(
-            get: { workspace.panelCustomization.compactItems.contains(item) },
-            set: { visible in
-              if visible {
-                workspace.panelCustomization.compactItems.insert(item)
-              } else {
-                workspace.panelCustomization.compactItems.remove(item)
+            get: {
+              workspace.loginStatus == .enabled || workspace.loginStatus == .requiresApproval
+            },
+            set: workspace.toggleLogin
+          ))
+        toggle(
+          "Remember last section", icon: "clock.arrow.circlepath", value: $workspace.rememberSection
+        )
+      }
+      SettingsGroup("Opening Arclet", icon: "rectangle.topthird.inset.filled") {
+        row("Open with", icon: "cursorarrow") {
+          GlassMenu(
+            title: "Open with", value: workspace.trigger.rawValue, width: 148,
+            choices: Trigger.allCases.map { trigger in
+              GlassChoice(title: trigger.rawValue, selected: trigger == workspace.trigger) {
+                workspace.trigger = trigger
               }
-            }
+            })
+        }
+        row("Toggle the notch", icon: "keyboard") {
+          shortcut(
+            workspace.keyboardAvailable ? "⇧⌥Space" : "Unavailable",
+            spoken: workspace.keyboardAvailable ? "Shift Option Space" : "Unavailable")
+        }
+        row("Open Settings", icon: "gearshape") {
+          shortcut("⌘,", spoken: "Command Comma")
+        }
+      }
+    }
+  }
+
+  private func shortcut(_ title: String, spoken: String) -> some View {
+    Text(title)
+      .font(.system(size: 12, weight: .medium, design: .monospaced))
+      .foregroundStyle(Ink.secondary)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 4)
+      .background(Ink.field, in: RoundedRectangle(cornerRadius: 6))
+      .accessibilityLabel(spoken)
+  }
+
+  private var motionSettings: some View {
+    Group {
+      SettingsGroup("Animation", icon: "sparkles") {
+        row("Panel motion") {
+          GlassSegments(
+            title: "Panel motion", choices: MotionProfile.allCases,
+            selection: $workspace.motionProfile
+          ) { $0.rawValue }
+          .frame(width: 236)
+          .disabled(workspace.reduceMotion || systemReducedMotion)
+        }
+        row("Motion friction") {
+          GlassSegments(
+            title: "Motion friction", choices: MotionFriction.allCases,
+            selection: $workspace.motionFriction
+          ) { $0.rawValue }
+          .frame(width: 196)
+          .disabled(workspace.reduceMotion || systemReducedMotion)
+        }
+        toggle("Reduce motion", value: $workspace.reduceMotion)
+      }
+      SettingsGroup("Feedback", icon: "hand.tap") {
+        toggle("Trackpad haptics", value: $workspace.trackpadFeedback)
+      }
+    }
+  }
+
+  private var dock: some View {
+    Group {
+      SettingsGroup("Labels", icon: "textformat") {
+        toggle(
+          "Show the selected tab’s label", value: $workspace.panelCustomization.showsDockLabels)
+      }
+      SettingsGroup("Visible sections", icon: "rectangle.3.group") {
+        ForEach(WorkspaceTab.allCases.filter { $0 != .home }) { tab in
+          toggle(
+            tab.rawValue, icon: tab.icon,
+            value: Binding(
+              get: { !workspace.panelCustomization.hiddenDockTabs.contains(tab) },
+              set: { visible in
+                if visible {
+                  workspace.panelCustomization.hiddenDockTabs.remove(tab)
+                } else {
+                  workspace.panelCustomization.hiddenDockTabs.insert(tab)
+                }
+              }
+            ))
+        }
+      }
+    }
+  }
+
+  private var activities: some View {
+    Group {
+      SettingsGroup("Compact notch", icon: "capsule") {
+        toggle("Show live activities", value: $workspace.showLive)
+      }
+      SettingsGroup("Activities", icon: "bolt.horizontal.circle") {
+        ForEach(CompactItem.allCases) { item in
+          toggle(
+            item.rawValue, icon: item.icon,
+            detail: item == .playback ? "Show album artwork for the current track." : nil,
+            value: Binding(
+              get: { workspace.panelCustomization.compactItems.contains(item) },
+              set: { visible in
+                if visible {
+                  workspace.panelCustomization.compactItems.insert(item)
+                } else {
+                  workspace.panelCustomization.compactItems.remove(item)
+                }
+              }
+            )
           )
-        )
-        .disabled(!workspace.showLive)
-        .help("Show \(item.rawValue.lowercased()) in the compact notch.")
+          .disabled(!workspace.showLive)
+        }
+        toggle("Calendar event countdown", icon: "calendar", value: $workspace.showEventCountdown)
+          .disabled(!workspace.showLive)
+          .help("Shows upcoming events in the compact notch.")
       }
-      toggle("Calendar event countdown", value: $workspace.showEventCountdown)
-        .disabled(!workspace.showLive)
-        .help("Shows a 60-second countdown in the notch before an upcoming calendar event.")
-      toggle(
-        "Detect browser media",
-        value: Binding(
-          get: { workspace.media.autoDetectBrowsers },
-          set: { workspace.media.autoDetectBrowsers = $0 }
-        )
-      )
-      .help("Detects active playback and site favicons from Chrome, Safari, Arc, Brave, and Edge.")
-      if #available(macOS 14.2, *) {
-        toggle("Audio-reactive waveform", value: $workspace.reactiveWave)
-          .help("Uses playback levels from your selected player with macOS permission.")
+      SettingsGroup("System", icon: "control") {
+        feature("Sound and brightness", icon: "slider.horizontal.3", tab: .tools, tool: .controls)
+        feature("Calendar", icon: "calendar", tab: .calendar)
       }
-      toggle(
-        "Find lyrics automatically",
-        value: Binding(
-          get: { workspace.media.lyricController.automatic },
-          set: workspace.media.lyricController.setAutomatic
-        )
-      )
-      .help("Looks up the playing track’s title, artist, album, and duration on LRCLIB.")
     }
   }
 
   private var focus: some View {
     Group {
-      ForEach(TimerMode.allCases) { mode in
-        timerDuration(mode)
+      SettingsGroup("Timer durations", icon: "timer") {
+        ForEach(TimerMode.allCases) { mode in timerDuration(mode) }
       }
-      Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, 4)
-      toggle("Start short break automatically", value: $workspace.automaticallyStartBreak)
-        .help("Starts the configured short break when a focus session ends.")
+      SettingsGroup("Session behavior", icon: "arrow.clockwise") {
+        toggle("Start short break automatically", value: $workspace.automaticallyStartBreak)
+          .help("Starts the configured short break when a focus session ends.")
+        feature("Focus timer and stopwatch", icon: "stopwatch", tab: .focus)
+      }
     }
   }
 
-  @ViewBuilder private var backgroundSettings: some View {
-    row("Background") {
-      GlassMenu(
-        title: "Background", value: background.style.rawValue, width: 148,
-        choices: BackdropStyle.allCases.map { style in
-          GlassChoice(title: style.rawValue, selected: style == background.style) {
-            if style == .photo, background.photo == nil {
-              background.choosePhoto(report: workspace.announce)
-            } else {
-              background.style = style
-            }
-          }
-        }
-      )
-      .disabled(background.importing)
+  private var tools: some View {
+    Group {
+      SettingsGroup("Privacy", icon: "lock.shield") {
+        toggle("Keep clipboard history", icon: "list.clipboard", value: $workspace.trackClipboard)
+          .help("Keeps recent clipboard items in memory for this Arclet session.")
+        feature("Clipboard history", icon: "list.clipboard", tab: .tools, tool: .clipboard)
+      }
+      SettingsGroup("Open in the notch", icon: "square.grid.2x2") {
+        feature("Shelf and conversion", icon: "tray", tab: .shelf)
+        feature("Notes, Prompter, and other tools", icon: "sparkle", tab: .tools)
+        feature("Coding agent usage", icon: "cpu", tab: .agents)
+      }
     }
-    if background.style == .color {
+  }
+
+  private func feature(
+    _ title: String, icon: String, tab: WorkspaceTab, tool: ToolPage? = nil
+  ) -> some View {
+    Button {
+      openFeature(tab, tool)
+      feedback(.control)
+    } label: {
+      SettingsRow(title, icon: icon) {
+        Image(systemName: "arrow.up.right")
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(Ink.secondary)
       row("Hex color") {
         Circle().fill(background.color.color).frame(width: 12, height: 12)
           .overlay { Circle().strokeBorder(Ink.line) }
