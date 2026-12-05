@@ -51,3 +51,56 @@ func settingsRendersEveryCategoryAtMinimumSize() async throws {
       #expect(bitmap.size == size)
       if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
         let url = URL(fileURLWithPath: directory).appendingPathComponent(
+          "settings-\(scheme)-\(section.id).png")
+        let data = try #require(bitmap.representation(using: .png, properties: [:]))
+        try data.write(to: url)
+      }
+    }
+  }
+}
+
+@Test @MainActor
+func mediaSettingsPreserveExistingDefaultsAndControlPausedArtwork() throws {
+  let suite = "app.arclet.settings-media.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  let date = Date()
+  let track = Track(
+    title: "Nightfall", artist: "Studio A", album: "", player: .music,
+    playing: false, position: 8, duration: 180, artworkReference: "", sampledAt: date)
+  workspace.media.track = track
+  #expect(workspace.compactArtworkTrack == track)
+  #expect(workspace.showMediaOutputPicker)
+  workspace.showPausedTrack = false
+  workspace.showMediaOutputPicker = false
+  #expect(workspace.compactArtworkTrack == nil)
+  let playing = track.settingPlayback(true, at: date)
+  workspace.media.track = playing
+  #expect(workspace.compactArtworkTrack == playing)
+  workspace.showLive = false
+  #expect(workspace.compactArtworkTrack == nil)
+  let restored = Workspace(defaults: defaults)
+  #expect(!restored.showPausedTrack)
+  #expect(!restored.showMediaOutputPicker)
+}
+
+@Test
+func settingsSwitchTracksClicksDragMidpointsAndDirection() {
+  #expect(SettingsSwitchDrag.selection(isOn: false, translation: .zero, rightToLeft: false) == true)
+  #expect(SettingsSwitchDrag.selection(isOn: true, translation: .zero, rightToLeft: false) == false)
+  #expect(
+    SettingsSwitchDrag.selection(
+      isOn: false, translation: CGSize(width: 8, height: 0), rightToLeft: false) == false)
+  #expect(
+    SettingsSwitchDrag.selection(
+      isOn: false, translation: CGSize(width: 11, height: 0), rightToLeft: false) == true)
+  #expect(
+    SettingsSwitchDrag.selection(
+      isOn: true, translation: CGSize(width: -11, height: 0), rightToLeft: false) == false)
+  #expect(
+    SettingsSwitchDrag.selection(
+      isOn: false, translation: CGSize(width: 4, height: 20), rightToLeft: false) == nil)
+  #expect(
+    SettingsSwitchDrag.selection(
+      isOn: false, translation: CGSize(width: -11, height: 0), rightToLeft: true) == true)
