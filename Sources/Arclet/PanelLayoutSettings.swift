@@ -44,11 +44,55 @@ struct PanelLayoutSettings: View {
               GlassChoice(title: "Automatic", selected: workspace.displayID == 0) {
                 workspace.displayID = 0
               }
-            )
+            ]
+              + workspace.screenChoices.map { screen in
+                GlassChoice(
+                  title: screen.name, key: "display-\(screen.id)",
+                  selected: screen.id == workspace.displayID
+                ) { workspace.displayID = screen.id }
+              }
           )
+        }
+        if !layout.hardware {
+          DimensionSetting(
+            title: "Horizontal alignment", icon: "arrow.left.and.right",
+            value: $workspace.horizontalOffset, range: -80...80, accent: accent,
+            report: workspace.announce, appliesDuringDrag: true)
+        }
+      }
+
+      ActionButton(title: "Reset dimensions", icon: "arrow.counterclockwise") {
+        workspace.panelCustomization.dimensions = PanelDimensions()
+        workspace.density = .standard
+        workspace.horizontalOffset = 0
+      }
+    }
+  }
+
+  private var sizeOptions: some View {
+    HStack(spacing: 8) {
+      ForEach(SizeChoice.allCases, id: \.self) { choice in
+        SettingsChoiceTile(
+          title: choice.rawValue, selected: choice == sizeChoice, tint: SettingsSection.layout.tint
+        ) {
+          if choice == .custom {
+            Image(systemName: "slider.horizontal.3")
+              .font(.system(size: 17, weight: .medium))
+          } else {
+            RoundedRectangle(cornerRadius: 4)
+              .strokeBorder(lineWidth: 1.2)
+              .overlay(alignment: .top) {
+                Capsule().fill(.foreground).frame(width: 10, height: 2)
+              }
+              .frame(width: choice == .compact ? 29 : 38, height: choice == .compact ? 14 : 20)
+          }
+        } action: {
+          chooseSize(choice)
         }
       }
     }
+    .padding(12)
+    .animation(
   }
 
   private enum SizeChoice: String, CaseIterable {
