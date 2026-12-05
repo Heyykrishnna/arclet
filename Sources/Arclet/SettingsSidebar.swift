@@ -68,3 +68,73 @@ struct SettingsSidebar: View {
         .onChange(of: dragging) { _, active in
           if !active { clearDrag() }
         }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .scrollIndicators(.never)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Settings categories")
+    }
+    .frame(width: 197)
+    .background {
+      shell.fill(Ink.popover)
+      if !reduceTransparency { shell.fill(.regularMaterial) }
+      shell.fill(
+        LinearGradient(
+          colors: [.white.opacity(scheme == .dark ? 0.04 : 0.38), .clear],
+          startPoint: .topLeading, endPoint: .bottomTrailing)
+      )
+      shell.strokeBorder(.white.opacity(scheme == .dark ? 0.12 : 0.76))
+    }
+    .shadow(color: .black.opacity(scheme == .dark ? 0.25 : 0.10), radius: 9, x: 2, y: 4)
+  }
+
+  @ViewBuilder private func highlight(_ rowFrames: [SettingsSection: CGRect]) -> some View {
+    if let selected = rowFrames[selection] {
+      let center = dragCenter ?? selected.midY
+      let highlighted =
+        dragCenter.flatMap { SettingsSidebarTrack(rows: rowFrames).section(at: $0) }
+        ?? selection
+      RoundedRectangle(cornerRadius: 9, style: .continuous)
+        .fill(highlighted.tint.opacity(scheme == .dark ? 0.23 : 0.14))
+        .frame(width: selected.width, height: selected.height)
+        .offset(x: selected.minX, y: center - selected.height / 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .animation(dragCenter == nil ? motion : nil, value: center)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+  }
+
+  private func navigationGroup(_ title: String, sections: [SettingsSection]) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(title)
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(Ink.secondary)
+        .padding(.leading, 9)
+        .padding(.bottom, 3)
+        .accessibilityAddTraits(.isHeader)
+      ForEach(sections) { item in
+        Button {
+          if dragCenter == nil { select(item) }
+        } label: {
+          HStack(spacing: 9) {
+            SettingsIconBadge(tint: item.tint, size: 25) {
+              Image(systemName: item.icon)
+                .font(.system(size: 12, weight: .semibold))
+            }
+            Text(item.rawValue)
+              .font(.system(size: 13, weight: selection == item ? .semibold : .medium))
+              .foregroundStyle(selection == item ? Ink.text : Ink.secondary)
+            Spacer(minLength: 0)
+            if focused == item {
+              Capsule().fill(item.tint)
+                .frame(width: 3, height: 11)
+                .accessibilityHidden(true)
+            }
+          }
+          .padding(.horizontal, 8)
+          .frame(height: 33)
+          .contentShape(Rectangle())
+          .background {
