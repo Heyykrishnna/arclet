@@ -13,11 +13,13 @@ final class Workspace {
   let mirror = CameraController()
   let speech = SpeechController()
   let audio = AudioOutputs()
+  let appAudioMixer = AppAudioMixer()
   let brightness = DisplayBrightness()
   let converter = ConversionController()
   let agentUsage = AgentUsageController()
 
   var tab: WorkspaceTab = .home
+  var mediaPresentation: MediaPresentation = .player
   var tool: ToolPage = .notes
   var expanded = false
   var dragProgress: CGFloat?
@@ -283,6 +285,7 @@ final class Workspace {
 
   func select(_ newTab: WorkspaceTab, tool: ToolPage? = nil, animated: Bool = true) {
     if newTab != tab {
+      if newTab != .media { mediaPresentation = .player }
       animateTabChange = animated
       if newTab != .settings {
         lastContentSection = newTab
@@ -299,6 +302,11 @@ final class Workspace {
       media.refresh()
       audio.refresh()
     }
+  }
+
+  func showMediaLyrics() {
+    select(.media)
+    mediaPresentation = .split
   }
 
   func stopCapture() {

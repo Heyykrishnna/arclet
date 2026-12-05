@@ -243,11 +243,15 @@ final class LyricsController {
     reload()
   }
 
-  func select(_ track: Track?, localLyrics: (@Sendable () async -> String?)? = nil) {
+  @discardableResult
+  func select(
+    _ track: Track?, localLyrics: (@Sendable () async -> String?)? = nil
+  ) -> Task<Void, Never>? {
     self.track = track
     self.localLyrics = localLyrics
     importError = nil
     reload()
+    return task
   }
 
   func retry() { reload(force: true) }
@@ -305,6 +309,7 @@ final class LyricsController {
 
   private func reload(force: Bool = false) {
     task?.cancel()
+    task = nil
     guard let track else {
       state = .idle
       return
