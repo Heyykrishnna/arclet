@@ -72,8 +72,10 @@ struct MediaPage: View {
           Spacer(minLength: 0)
           if let message = media.message { playbackHelp(message) }
           playerMenu
-          nearbyBluetooth
-          outputMenu
+          if workspace.showMediaOutputPicker {
+            nearbyBluetooth
+            outputMenu
+          }
           mixerButton
         }
         .frame(height: 25)
@@ -144,9 +146,6 @@ struct MediaPage: View {
   }
 
   private var playerMenu: some View {
-    let available = Player.allCases.filter {
-      !$0.isBrowser || media.runningPlayers.contains($0) || media.track?.player == $0
-    }
     return HStack(spacing: 6) {
       if let track = media.track, track.player.isBrowser {
         GlyphButton(
@@ -163,7 +162,7 @@ struct MediaPage: View {
             media.useAutomaticSource()
           }
         ]
-          + available.flatMap { player in
+          + media.availableSources.flatMap { player in
             [
               GlassChoice(
                 title: media.isConnected(player)
