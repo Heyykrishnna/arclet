@@ -198,6 +198,7 @@ final class Workspace {
     automaticallyStartBreak = defaults.bool(forKey: "automaticallyStartBreak")
     reactiveWave = defaults.bool(forKey: "reactiveWave")
     showPausedTrack = defaults.object(forKey: "showPausedTrack") as? Bool ?? true
+    showMediaOutputPicker = defaults.object(forKey: "showMediaOutputPicker") as? Bool ?? true
     trackpadFeedback = defaults.object(forKey: "trackpadFeedback") as? Bool ?? true
     showLive = defaults.object(forKey: "showLive") as? Bool ?? true
     showEventCountdown = defaults.object(forKey: "showEventCountdown") as? Bool ?? true
@@ -234,6 +235,12 @@ final class Workspace {
   }
 
   var compactPower: PowerHUDState? { showsCompact(.power) ? powerHUD : nil }
+
+  var compactArtworkTrack: Track? {
+    guard showsCompact(.playback), let track = media.track, track.playing || showPausedTrack
+    else { return nil }
+    return track
+  }
 
   var compactIndicator: CompactIndicator? {
     guard showLive else { return nil }
@@ -291,10 +298,7 @@ final class Workspace {
     if newTab != tab {
       if newTab != .media { mediaPresentation = .player }
       animateTabChange = animated
-      if newTab != .settings {
-        lastContentSection = newTab
-        if rememberSection { defaults.set(newTab.rawValue, forKey: "lastSection") }
-      }
+      if rememberSection { defaults.set(newTab.rawValue, forKey: "lastSection") }
     }
     if tab == .tools && (newTab != .tools || tool != nil && tool != self.tool) {
       stopCapture()
@@ -306,11 +310,6 @@ final class Workspace {
       media.refresh()
       audio.refresh()
     }
-  }
-
-  func showMediaLyrics() {
-    select(.media)
-    mediaPresentation = .split
   }
 
   func stopCapture() {
