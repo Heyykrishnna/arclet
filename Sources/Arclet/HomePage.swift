@@ -4,9 +4,6 @@ struct HomePage: View {
   let workspace: Workspace
   let accent: Color
   @Environment(\.notchFeedback) private var feedback
-  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
-  @Environment(\.notchReducedMotion) private var reducedMotion
-  @Environment(\.notchSnapshot) private var snapshot
 
   private var media: MediaController { workspace.media }
   private var motionEnabled: Bool { !reducedMotion && !systemReducedMotion }
