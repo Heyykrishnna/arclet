@@ -63,3 +63,79 @@ func monitorRendersMeasuredSeriesAndUnavailableSamples() async throws {
     }
   }
 }
+
+@Test @MainActor
+func systemMonitorControllerMaintainsRollingBackgroundHistoryWithoutReset() throws {
+  let usage = try #require(
+    SystemMemoryUsage(
+      internalPages: 40, wiredPages: 15, compressedPages: 5, purgeablePages: 5, pageSize: 4096,
+      physicalMemory: 409_600))
+  var tick = 0.0
+  let controller = SystemMonitorController {
+    defer { tick += 1 }
+    let cpu = tick == 0 ? nil : min(0.95, 0.1 + tick * 0.01)
+    return SystemMonitorReading(time: tick, cpu: cpu, memory: usage)
+  }
+
+  controller.start(interval: 60)
+  defer { controller.stop() }
+  #expect(controller.isRunning)
+  #expect(controller.readings.count == 1)
+
+  for _ in 1...75 {
+    controller.recordSample()
+  }
+
+  #expect(controller.readings.count == 61)
+  #expect(controller.readings.first?.time == 15)
+  #expect(controller.readings.last?.time == 75)
+
+  let snapshotBeforeDuplicateStart = controller.readings
+  controller.start(interval: 60)
+  #expect(controller.readings == snapshotBeforeDuplicateStart)
+}
+
+@Test @MainActor
+func systemMonitorCardsPreserveBackgroundHistoryAcrossCollapseAndReopen() async throws {
+  let usage = try #require(
+    SystemMemoryUsage(
+      internalPages: 55, wiredPages: 18, compressedPages: 7, purgeablePages: 4, pageSize: 4096,
+      physicalMemory: 409_600))
+  var step = 0.0
+  let controller = SystemMonitorController {
+    defer { step += 1 }
+    return SystemMonitorReading(time: step, cpu: 0.25 + step * 0.02, memory: usage)
+  }
+
+  for _ in 0..<5 {
+    controller.recordSample()
+  }
+  #expect(controller.readings.count == 5)
+
+  let size = CGSize(width: 155, height: 160)
+  let firstOpen = try await renderNotchWidget(
+    SystemMonitorCards(monitor: controller)
+      .background(.black).environment(\.colorScheme, .dark)
+      .environment(\.notchWindowGlassEnabled, false)
+      .environment(\.notchSnapshot, true),
+    size: size)
+  #expect(firstOpen.size == size)
+  #expect(!controller.isRunning)
+  #expect(controller.readings.count == 5)
+
+  for _ in 0..<4 {
+    controller.recordSample()
+  }
+  #expect(controller.readings.count == 9)
+  #expect(controller.readings.first?.time == 0)
+  #expect(controller.readings.last?.time == 8)
+
+  let reopened = try await renderNotchWidget(
+    SystemMonitorCards(monitor: controller)
+      .background(.black).environment(\.colorScheme, .dark)
+      .environment(\.notchWindowGlassEnabled, false)
+      .environment(\.notchSnapshot, true),
+    size: size)
+  #expect(reopened.size == size)
+  #expect(controller.readings.count == 9)
+}
