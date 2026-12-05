@@ -53,3 +53,58 @@ struct SettingsRow<Content: View>: View {
   init(
     _ title: String, icon: String? = nil, detail: String? = nil,
     @ViewBuilder content: @escaping () -> Content
+  ) {
+    self.title = title
+    self.icon = icon
+    self.detail = detail
+    self.content = content
+  }
+
+  var body: some View {
+    HStack(spacing: 8) {
+      if let icon {
+        Image(systemName: icon)
+          .font(.system(size: 12, weight: .medium))
+          .foregroundStyle(Ink.secondary)
+          .frame(width: 17)
+          .accessibilityHidden(true)
+      }
+      VStack(alignment: .leading, spacing: 3) {
+        Text(title).font(.system(size: 13)).lineLimit(2)
+        if let detail {
+          Text(detail).font(.system(size: 11)).foregroundStyle(Ink.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      Spacer(minLength: 8)
+      content()
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 7)
+    .frame(minHeight: 44)
+    .overlay(alignment: .bottom) {
+      Rectangle().fill(Ink.line.opacity(0.58))
+        .frame(height: 1)
+        .padding(.horizontal, 13)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+  }
+}
+
+struct SettingsToggle: View {
+  let title: String
+  var icon: String?
+  var detail: String?
+  @Binding var isOn: Bool
+
+  var body: some View {
+    SettingsRow(title, icon: icon, detail: detail) {
+      Toggle(title, isOn: $isOn)
+        .labelsHidden()
+        .toggleStyle(SettingsSwitchStyle())
+    }
+  }
+}
+
+struct SettingsChoiceTile<Symbol: View>: View {
