@@ -1,25 +1,13 @@
 import SwiftUI
 
 struct SystemMonitorCards: View {
-  let active: Bool
-  @ViewState private var readings: [SystemMonitorReading] = []
+  let monitor: SystemMonitorController
   @Environment(\.notchSnapshot) private var snapshot
 
   var body: some View {
-    SystemMonitorReadings(readings: readings)
-      .task(id: active && !snapshot) {
-        guard active, !snapshot else { return }
-        var sampler = SystemMonitorSampler()
-        while !Task.isCancelled {
-          let reading = sampler.sample()
-          let cutoff = reading.time - SystemMonitorSampler.historyDuration
-          readings = Array(readings.drop(while: { $0.time < cutoff })) + [reading]
-          do {
-            try await Task.sleep(for: .seconds(1))
-          } catch {
-            return
-          }
-        }
+    SystemMonitorReadings(readings: monitor.readings)
+      .onAppear {
+        if !snapshot { monitor.start() }
       }
   }
 }

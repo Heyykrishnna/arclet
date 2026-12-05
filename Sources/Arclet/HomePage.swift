@@ -15,7 +15,7 @@ struct HomePage: View {
           timer
           agenda
         }.frame(maxWidth: .infinity)
-        SystemMonitorCards(active: workspace.expanded && workspace.tab == .home)
+        SystemMonitorCards(monitor: workspace.systemMonitor)
           .frame(width: workspace.density == .standard ? 155 : 174)
       }
       quickActions.frame(height: 32)
