@@ -169,20 +169,21 @@ struct SyncedLyricsView: View {
   }
 
   var body: some View {
-    TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !track.playing || scrub != nil)) {
-      context in
-      let elapsed = scrub ?? track.elapsed(at: context.date)
+    let now = Date()
+    let dates = scrub == nil ? Lyrics.transitionDates(in: lines, for: track, after: now) : []
+    TimelineView(.explicit([now] + dates)) { context in
+      let elapsed = scrub ?? track.elapsed(at: max(context.date, now))
       let active = Lyrics.activeIndex(in: lines, at: elapsed)
       GeometryReader { viewport in
         pauseOnScroll(
           ScrollView {
-            LazyVStack(spacing: 3) {
+            LazyVStack(spacing: focused ? 7 : 3) {
               ForEach(lines.indices, id: \.self) { index in
-                lyricRow(index, active: index == active, elapsed: elapsed)
+                lyricRow(index, active: active, elapsed: elapsed)
               }
             }
             .scrollTargetLayout()
-            .padding(.horizontal, 2)
+            .padding(.horizontal, focused ? 18 : 5)
             .padding(.vertical, viewport.size.height / 2)
           }
           .scrollPosition(id: $scrollIndex, anchor: .center)
@@ -192,8 +193,8 @@ struct SyncedLyricsView: View {
           if follow && contrast != .increased {
             LinearGradient(
               stops: [
-                .init(color: .clear, location: 0), .init(color: .black, location: 0.09),
-                .init(color: .black, location: 0.91), .init(color: .clear, location: 1),
+                .init(color: .clear, location: 0), .init(color: .black, location: 0.14),
+                .init(color: .black, location: 0.86), .init(color: .clear, location: 1),
               ], startPoint: .top, endPoint: .bottom)
           } else {
             Rectangle()
@@ -223,44 +224,40 @@ struct SyncedLyricsView: View {
     }
   }
 
-  private func lyricRow(_ index: Int, active: Bool, elapsed: Double) -> some View {
+  private func lyricRow(_ index: Int, active: Int?, elapsed: Double) -> some View {
     let line = lines[index]
+    let selected = index == active
+    let emphasis =
+      if contrast == .increased || !follow || selected {
+        1.0
+      } else {
+        abs(index - (active ?? 0)) <= 1 ? 0.84 : 0.64
+      }
     return Button {
       follow = true
       seek(line.time)
       center(on: index)
       feedback(.selection)
     } label: {
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Group {
-          if active {
-            PlaybackWave(
-              track: track, theme: nil, fallback: accent, meter: meter,
-              reactive: reactiveWave, paused: scrub != nil)
-          } else {
-            Color.clear
-          }
-        }
-        .frame(width: 12, height: 9)
-        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.bottom] - 1 }
-        .accessibilityHidden(true)
-        lyricLabel(line, active: active, elapsed: elapsed)
-          .font(.system(size: 15, weight: .semibold))
-          .lineSpacing(3)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .padding(.horizontal, 7)
-      .padding(.vertical, 8)
-      .frame(minHeight: 35)
-      .background(
-        active ? accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 8)
-      )
-      .contentShape(Rectangle())
+      lyricLabel(line, active: selected, elapsed: elapsed)
+        .font(.system(size: focused ? 23 : 16, weight: .semibold))
+        .lineSpacing(3)
+        .multilineTextAlignment(.center)
+        .opacity(emphasis)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 7)
+        .padding(.vertical, focused ? 7 : 6)
+        .frame(minHeight: 32)
+        .background(
+          selected ? accent.opacity(focused ? 0.075 : 0.11) : Color.clear,
+          in: RoundedRectangle(cornerRadius: focused ? 13 : 8)
+        )
+        .contentShape(Rectangle())
     }
     .buttonStyle(SurfaceButton(accent: accent, radius: 8, restingGlass: false))
     .accessibilityLabel(line.text)
-    .accessibilityAddTraits(active ? .isSelected : [])
+    .accessibilityAddTraits(selected ? .isSelected : [])
     .accessibilityHint("Seek to this lyric")
   }
 
