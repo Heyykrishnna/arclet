@@ -176,6 +176,7 @@ final class OverlayController {
       showCompactNotice(.sound(workspace.audio.volume, muted: workspace.audio.muted))
     }
     workspace.audio.start()
+    workspace.systemMonitor.start()
     batteryMonitor = BatteryMonitor { [weak self] status, transition in
       self?.handlePowerChange(status: status, transition: transition)
     }
@@ -239,6 +240,7 @@ final class OverlayController {
     if let eventHandler { RemoveEventHandler(eventHandler) }
     workspace.appAudioMixer.stop()
     workspace.audio.stop()
+    workspace.systemMonitor.stop()
     workspace.media.meter.update(
       enabled: false, player: nil, at: ProcessInfo.processInfo.systemUptime)
     workspace.stopCapture()

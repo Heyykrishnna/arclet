@@ -16,6 +16,7 @@ final class Workspace {
   let brightness = DisplayBrightness()
   let converter = ConversionController()
   let agentUsage = AgentUsageController()
+  let systemMonitor = SystemMonitorController()
 
   var tab: WorkspaceTab = .home
   var mediaPresentation: MediaPresentation = .player
