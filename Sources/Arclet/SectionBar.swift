@@ -70,17 +70,69 @@ struct SectionBar: View {
     .frame(height: 30)
   }
 
-  private func lens(width: CGFloat, position: CGFloat) -> some View {
-    GlassControlChrome(shape: Capsule(), tint: accent, strength: dragPosition == nil ? 0.26 : 0.34)
-      .frame(width: max(0, width - 6), height: 24)
-      .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
-      .scaleEffect(
-        x: motion != nil && dragPosition != nil ? 1.07 : 1,
-        y: motion != nil && dragPosition != nil ? 0.94 : 1
-      )
-      .offset(x: 3 + position * width)
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
+  private func dock(
+    _ track: SectionTrack, position: CGFloat?, highlighted: WorkspaceTab?, showsTitle: Bool
+  ) -> some View {
+    ZStack(alignment: .leading) {
+      GlassControlChrome(shape: Capsule(), tint: Ink.secondary, strength: 0.04)
+      if let position {
+        let lens = track.lens(at: position)
+        let stretch = 1 - abs(position.rounded() - position) * 2
+        GlassControlChrome(shape: Capsule(), tint: accent, strength: dragging ? 0.35 : 0.24)
+          .liquidFinish(in: Capsule(), tint: accent.opacity(0.22), clear: true)
+          .frame(width: max(0, lens.width - 4), height: 25)
+          .shadow(color: accent.opacity(dragging ? 0.22 : 0.12), radius: 3)
+          .scaleEffect(
+            x: dragging && motion != nil ? 1.10 - stretch * 0.05 : 1,
+            y: dragging && motion != nil ? 0.89 + stretch * 0.06 : 1
+          )
+          .offset(x: lens.center - lens.width / 2 + 2)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+      HStack(spacing: 0) {
+        ForEach(Array(sections.enumerated()), id: \.element) { index, tab in
+          tabButton(tab, highlighted: highlighted, showTitle: showsTitle && tab == selected)
+            .frame(width: track.widths[index])
+        }
+      }
+    }
+    .frame(width: track.width)
+    .contentShape(Capsule())
+    .animation(dragPosition == nil ? motion : nil, value: position)
+    .animation(dragPosition == nil ? motion : nil, value: selected)
+    .simultaneousGesture(
+      DragGesture(minimumDistance: 8)
+        .updating($dragging) { _, active, _ in active = true }
+        .onChanged { value in
+          guard !sections.isEmpty else { return }
+          let position = track.position(at: value.location.x)
+          dragPosition = position
+          let tab = sections[Int(position.rounded())]
+          if (lastDragTab ?? selected) != tab { feedback(.selection) }
+          lastDragTab = tab
+        }
+        .onEnded { value in
+          guard !sections.isEmpty else { return }
+          let destination = track.position(at: value.location.x)
+          let chosen = sections[Int(destination.rounded())]
+          if selected == chosen {
+            feedback(.snap)
+          } else {
+            activate(chosen)
+          }
+          clearDrag()
+        }
+    )
+    .onChange(of: dragging) { _, active in
+      if !active { clearDrag() }
+    }
+    .onChange(of: sections) { clearDrag() }
+  }
+
+  private func clearDrag() {
+    dragPosition = nil
+    lastDragTab = nil
   }
 
   private func tabButton(_ tab: WorkspaceTab, highlighted: WorkspaceTab?, showTitle: Bool)
@@ -94,7 +146,10 @@ struct SectionBar: View {
           .font(.system(size: 11, weight: .semibold))
           .scaleEffect(motion != nil && tab == highlighted ? 1.08 : 1)
         if showTitle {
-          Text(tab.rawValue).font(.system(size: 10, weight: .medium)).lineLimit(1)
+          Text(tab.rawValue)
+            .font(.system(size: 10, weight: .semibold))
+            .lineLimit(1)
+            .transition(.scale(scale: 0.88).combined(with: .opacity))
         }
       }
       .animation(motion, value: highlighted)
