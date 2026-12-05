@@ -85,8 +85,8 @@ ditto -c -k --keepParent dist/Arclet.app dist/Arclet-app.zip
 
 Click or drag across the bottom dock to change sections. A short underline marks keyboard focus. Use the left and right arrow keys to move between sections. [Liquid Glass tabs reference](https://liquidglass.onemorethink.dev/docs/tabs/)
 
-- **Home** shows live playback, the focus timer, the next Calendar event with one-click meeting join, battery status (plus animated charger connect/disconnect HUD pills with live battery percentage), and quick links to Shelf, Notes, Prompter, Mirror, and Clipboard. The playback card adapts its accent and shadow glow to the current album art or website favicon.
-- **Media** controls Apple Music, Spotify, and supported browsers. Pick a player to control it even when another player is active, or choose **Automatic** to let Arclet follow playback. Switch macOS audio outputs, use 10-second skips, and view lyrics from LRCLIB, Apple Music, or custom .lrc imports. Drag the playback scrubber to preview lyrics, then release to seek. The volume slider previews the level as you drag and applies it on release. With the playback scrubber focused, use the arrow keys to seek in five-second steps. The waveform moves during playback and settles on pause. Enable **Settings → Media → Audio-reactive waveform** to have the bars respond to audio levels.
+- **Home** shows live CPU and memory, playback, the focus timer, the next Calendar event with one-click meeting join, battery status (plus animated charger connect/disconnect HUD pills with live battery percentage), and quick links to Shelf, Notes, Prompter, Mirror, and Clipboard. The playback card adapts its accent and shadow glow to the current album art or website favicon.
+- **Media** controls Apple Music, Spotify, and supported browsers. Pick a player to control it even when another player is active, or choose **Automatic** to let Arclet follow playback. Switch macOS audio outputs, open **Mixer** to adjust apps independently, use 10-second skips, and view lyrics from LRCLIB, Apple Music, or custom .lrc imports. Drag the playback scrubber to preview lyrics, then release to seek. The system volume slider in **Mixer** adjusts the output as you drag. With the playback scrubber focused, use the arrow keys to seek in five-second steps. The waveform moves during playback and settles on pause. Enable **Settings → Media → Audio-reactive waveform** to have the bars respond to audio levels.
 - **Agenda** reads macOS Calendar (with permission), lets you browse any day, and provides one-click **Join** links for Google Meet, Zoom, Microsoft Teams, Webex, and Whereby. An upcoming timed event drops a short reminder below the notch within **five minutes** of its start. The compact notch keeps a live countdown such as **52s** in the final minute.
 - **Focus** shows a countdown above a labelled ruler. Drag or flick it to adjust the duration and settle on a 15-second step. Use the arrow keys for 15-second adjustments or the buttons for one-minute adjustments. Focus also includes presets and automatic break chaining. In **Stopwatch**, drag **Slide to stop** to the end or focus it and press **Return**. **Resume** continues with the saved time and laps. Click a task or its glass checkbox to mark it done. [Time scrubber reference](https://bencho.dev/blocks/time-scrubber)
 - **Shelf** opens automatically when dragging files toward the notch. Drop into **Store** for Quick Look previews, sizes, clipboard copy, Finder reveal, AirDrop share, and drag-out; or drop into **Convert** to convert images (`PNG`, `JPEG`, `HEIC`, `PDF`), video (`MP4`, `M4A`), audio (`M4A`), plain text (`PDF`), or selectable PDFs (`TXT`) without modifying originals.
@@ -100,18 +100,23 @@ Click or drag across the bottom dock to change sections. A short underline marks
 
 - In **Settings → Layout**, choose **Compact** (740 × 326 pt), **Spacious** (852 × 386 pt), or **Custom** for independent width and height. Drag a slider and release to resize, or type an exact size in points and press Return. Arclet remembers your custom dimensions when you switch presets and fits the panel to the selected display.
 - Set the compact notch’s width and height, the expanded panel’s side padding and vertical spacing, and the horizontal position on displays without a cutout. Compact height starts at the display’s minimum. **Reset dimensions** restores the default sizes, spacing, and alignment.
-- Hide dock labels or individual tabs. Home and Settings stay in the dock, and keyboard shortcuts still open hidden tabs.
+- The dock expands the selected icon to show its name. Click, drag, or use the arrow keys to switch sections. You can hide the selected label or individual tabs in Settings. Home and Settings stay in the dock, and keyboard shortcuts still open hidden tabs.
 - In **Appearance**, enter a six-digit hex accent or select a preset. In **Media**, choose which activities appear in the compact notch. The display, size, and activity preferences are saved on this Mac.
 
 ---
 
 ## Notch widgets
 
+- The **Home** monitor shows CPU and memory in separate rows and reads both from macOS once a second while Home is open. Each graph covers the last minute. CPU shows the share of time all cores spent working. Memory in use includes wired and compressed memory and excludes reclaimable caches. Gaps indicate unavailable samples.
 - **Media** identifies available Bluetooth audio outputs and shows the selected device in its output picker. When the Mac switches to or from Bluetooth audio, the compact notch shows the new route.
 - **Controls** in the panel header and **Tools** adjusts the active sound output and the selected display’s brightness when supported. Changes from macOS also update the sliders and show a brief level bar in the compact notch. Displays without native brightness support and audio devices that manage their own volume show an unavailable state. Click a compact reminder or level bar to open its section.
 - In **Settings → Media**, you can toggle the reminder, Bluetooth notice, sound bar, brightness bar, and other compact activities independently.
 
 ---
+
+## Adjust each app’s volume
+
+Open **Media → Mixer** to see the current system output and apps that are producing sound. Drag an app’s slider, or focus it and use the arrow keys. The speaker button toggles mute, and **Reset all app volumes** restores the apps’ original output. Browser tabs share their browser’s row.
 
 ## Follow lyrics in Media
 
