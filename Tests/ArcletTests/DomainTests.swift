@@ -501,33 +501,46 @@ func mediaRendersLongTimestampedLyricsInBothDensities() async throws {
 
   let layout = PanelLayout()
   let geometry = NotchGeometry(
-    screen: CGRect(x: 0, y: 0, width: 1_510, height: 982), left: nil, right: nil, safeTop: 0)
+    screen: CGRect(x: 0, y: 0, width: 1_510, height: 982),
+    left: CGRect(x: 0, y: 945, width: 650, height: 37),
+    right: CGRect(x: 860, y: 945, width: 650, height: 37), safeTop: 37)
   for density in PanelDensity.allCases {
     workspace.density = density
     layout.update(geometry, density: density)
-    let content = OverlayView(
-      workspace: workspace, layout: layout, chipAction: {}, close: {}, pin: {}
-    )
-    .environment(\.notchWindowGlassEnabled, false)
-    .frame(width: layout.width, height: layout.height)
-    let view = NSHostingView(rootView: content)
-    let frame = CGRect(x: 0, y: 0, width: layout.width, height: layout.height)
-    let window = NSWindow(
-      contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
-    window.contentView = view
-    await Task.yield()
-    view.layoutSubtreeIfNeeded()
-    let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: frame))
-    view.cacheDisplay(in: frame, to: bitmap)
-    #expect(bitmap.size == frame.size)
 
-    if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
-      let url = URL(fileURLWithPath: directory).appendingPathComponent(
-        "\(density.rawValue)-Lyrics.png")
-      let data = try #require(bitmap.representation(using: .png, properties: [:]))
-      try data.write(to: url)
+    let compact = layout.expandedSize(for: .media, media: .player)
+    let split = layout.expandedSize(for: .media, media: .split)
+    #expect(compact.width < split.width)
+    #expect(layout.expandedSize(for: .media, media: .focused) == split)
+    for tab in WorkspaceTab.allCases {
+      for mode in MediaPresentation.allCases {
+        #expect(layout.expandedSize(for: tab, media: mode).height == density.height)
+      }
+    }
+
+    for mode in MediaPresentation.allCases {
+      workspace.mediaPresentation = mode
+      let size = layout.expandedSize(for: .media, media: mode)
+      let content = OverlayView(
+        workspace: workspace, layout: layout, chipAction: {}, close: {}, pin: {}
+      )
+      .environment(\.notchWindowGlassEnabled, false)
+      .environment(\.notchSnapshot, true)
+      let bitmap = try await renderNotchWidget(content, size: size)
+      #expect(bitmap.size == size)
+
+      if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+        let url = URL(fileURLWithPath: directory).appendingPathComponent(
+          "\(density.rawValue)-media-\(mode).png")
+        let data = try #require(bitmap.representation(using: .png, properties: [:]))
+        try data.write(to: url)
+      }
     }
   }
+  workspace.select(.home)
+  #expect(workspace.mediaPresentation == .player)
+  #expect(MediaPresentation.focused.previous == .split)
+  #expect(MediaPresentation.split.previous == .player)
 }
 
 private func temporaryFolder() throws -> URL {
