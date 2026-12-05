@@ -30,3 +30,36 @@ func systemMemoryCountsResidentWiredAndCompressedPagesMinusPurgeable() throws {
       physicalMemory: 0) == nil)
 }
 
+@Test @MainActor
+func monitorRendersMeasuredSeriesAndUnavailableSamples() async throws {
+  let usage = try #require(
+    SystemMemoryUsage(
+      internalPages: 50, wiredPages: 20, compressedPages: 10, purgeablePages: 2, pageSize: 4096,
+      physicalMemory: 409_600))
+  let readings: [SystemMonitorReading] = (0...60).map { (tick: Int) in
+    let cpu: Double? = tick == 29 ? nil : Double(tick % 8 + 12) / 100
+    return SystemMonitorReading(time: Double(tick), cpu: cpu, memory: usage)
+  }
+  for (name, series) in [("history", readings), ("waiting", [])] {
+    let size = CGSize(width: 155, height: 160)
+    let bitmap = try await renderNotchWidget(
+      SystemMonitorReadings(readings: series)
+        .background(.black).environment(\.colorScheme, .dark)
+        .environment(\.notchWindowGlassEnabled, false),
+      size: size)
+    #expect(bitmap.size == size)
+    let x = bitmap.pixelsWide / 4
+    let midpoint = bitmap.pixelsHigh / 2
+    let gap = try #require(bitmap.colorAt(x: x, y: midpoint)?.usingColorSpace(.sRGB))
+    let above = try #require(bitmap.colorAt(x: x, y: midpoint - 12)?.usingColorSpace(.sRGB))
+    let below = try #require(bitmap.colorAt(x: x, y: midpoint + 12)?.usingColorSpace(.sRGB))
+    #expect(gap.redComponent == 0)
+    #expect(above.redComponent > gap.redComponent)
+    #expect(below.redComponent > gap.redComponent)
+    if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+      let url = URL(fileURLWithPath: directory).appendingPathComponent("system-monitor-\(name).png")
+      let png = try #require(bitmap.representation(using: .png, properties: [:]))
+      try png.write(to: url)
+    }
+  }
+}
