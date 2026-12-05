@@ -54,6 +54,8 @@ struct OverlayView: View {
     )
     .animation(
       motionEnabled && workspace.expanded ? .spring(NotchMotion.media) : nil, value: expandedSize
+    )
+    .onChange(of: expandedSize) { presentationChanged() }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .preferredColorScheme(workspace.background.appearance)
     .environment(\.colorScheme, workspace.background.appearance)
@@ -443,13 +445,10 @@ struct OverlayView: View {
   }
 
   private var footer: some View {
-    VStack(spacing: 6) {
-      Rectangle().fill(Ink.line).frame(height: 1)
-      SectionBar(
-        selected: workspace.tab, accent: accent, sections: workspace.panelCustomization.dockTabs,
-        showsLabels: workspace.panelCustomization.showsDockLabels
-      ) { workspace.select($0) }
-    }
+    SectionBar(
+      selected: workspace.tab, accent: accent, sections: workspace.panelCustomization.dockTabs,
+      showsLabels: workspace.panelCustomization.showsDockLabels
+    ) { workspace.select($0) }
   }
 
   @ViewBuilder private func page(_ tab: WorkspaceTab) -> some View {
@@ -469,6 +468,7 @@ struct OverlayView: View {
 private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
   let layout: PanelLayout
   let compactSize: CGSize
+  let expandedSize: CGSize
   let background: BackdropPreferences
   var progress: CGFloat
   let expanded: Bool
@@ -487,12 +487,12 @@ private struct NotchSurface<Compact: View, Panel: View>: View, Animatable {
     let phase = NotchPhase(progress: progress)
     let overshoot = motionEnabled ? max(0, progress - 1) : 0
     let shell = ShellShape(hardware: layout.hardware, progress: min(1, phase.progress))
-    let width = phase.width(from: compactSize.width, to: layout.width)
-    let height = phase.height(from: compactSize.height, to: layout.height) + overshoot * 16
+    let width = phase.width(from: compactSize.width, to: expandedSize.width)
+    let height = phase.height(from: compactSize.height, to: expandedSize.height) + overshoot * 16
     ZStack(alignment: .top) {
       if expanded || phase.progress > 0 {
         panel
-          .frame(width: layout.width, height: layout.height)
+          .frame(width: expandedSize.width, height: expandedSize.height)
           .scaleEffect(
             motionEnabled ? phase.contentScale + overshoot * 0.024 : 1, anchor: .top
           )
