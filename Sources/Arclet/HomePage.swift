@@ -19,6 +19,8 @@ struct HomePage: View {
           timer
           agenda
         }.frame(maxWidth: .infinity)
+        SystemMonitorCards(active: workspace.expanded && workspace.tab == .home)
+          .frame(width: workspace.density == .standard ? 155 : 174)
       }
       quickActions.frame(height: 32)
     }
@@ -46,7 +48,7 @@ struct HomePage: View {
                 let wave = (sin(context.date.timeIntervalSinceReferenceDate * 2.1) + 1) * 0.5
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                   .fill(artColor.opacity(0.22 + wave * 0.16))
-                  .frame(width: 90, height: 90)
+                  .frame(width: 74, height: 74)
                   .blur(radius: 10 + wave * 4)
                   .scaleEffect(0.96 + wave * 0.08)
               }
@@ -55,7 +57,7 @@ struct HomePage: View {
             PlayerArt(
               artwork: media.artwork ?? media.favicon,
               badge: media.artwork != nil ? media.favicon : nil,
-              tint: artColor, size: 92)
+              tint: artColor, size: 74)
           }
           .scaleEffect(isPlaying && motionEnabled ? 1.015 : 1)
           .animation(motionEnabled ? .spring(NotchMotion.page) : nil, value: isPlaying)
@@ -89,7 +91,9 @@ struct HomePage: View {
               }
             }
             Text(playerSubtitle)
-              .font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
+              .font(.system(size: 12, weight: .medium))
+              .foregroundStyle(Ink.secondary)
+              .lineLimit(media.track == nil ? 2 : 1)
           }
           Spacer(minLength: 2)
           if let track = media.track {
@@ -101,7 +105,7 @@ struct HomePage: View {
               reactive: workspace.reactiveWave,
               motionEnabled: motionEnabled,
               snapshot: snapshot,
-              openLyrics: { workspace.select(.media) }
+              openLyrics: { workspace.showMediaLyrics() }
             )
           } else {
             ActionButton(
