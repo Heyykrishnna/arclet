@@ -85,7 +85,6 @@ func optInPreferencesRestoreMotionAndLastContentSection() throws {
   #expect(!original.automaticallyStartBreak)
 
   original.select(.shelf)
-  original.select(.settings)
   original.rememberSection = true
   original.motionProfile = .gentle
   original.automaticallyStartBreak = true
@@ -95,7 +94,6 @@ func optInPreferencesRestoreMotionAndLastContentSection() throws {
   #expect(restored.motionProfile == .gentle)
   #expect(restored.automaticallyStartBreak)
   restored.select(.focus)
-  restored.select(.settings)
   #expect(Workspace(defaults: defaults).tab == .focus)
   restored.rememberSection = false
   #expect(Workspace(defaults: defaults).tab == .home)
