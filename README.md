@@ -99,10 +99,10 @@ Click or drag across the bottom dock to change sections. A short underline marks
 
 ## Customize the notch
 
-- In **Settings → Layout**, choose **Compact** (740 × 326 pt), **Spacious** (852 × 386 pt), or **Custom** for independent width and height. Drag a slider and release to resize, or type an exact size in points and press Return. Arclet remembers your custom dimensions when you switch presets and fits the panel to the selected display.
+- In **Settings → Notch & Display**, choose **Compact** (740 × 326 pt), **Spacious** (852 × 386 pt), or **Custom** for independent width and height. Drag a slider and release to resize, or type an exact size in points and press Return. Arclet remembers your custom dimensions when you switch presets and fits the panel to the selected display.
 - Set the compact notch’s width and height, the expanded panel’s side padding and vertical spacing, and the horizontal position on displays without a cutout. Compact height starts at the display’s minimum. **Reset dimensions** restores the default sizes, spacing, and alignment.
-- The dock expands the selected icon to show its name. Click, drag, or use the arrow keys to switch sections. You can hide the selected label or individual tabs in Settings. Home and Settings stay in the dock, and keyboard shortcuts still open hidden tabs.
-- In **Appearance**, enter a six-digit hex accent or select a preset. In **Media**, choose which activities appear in the compact notch. The display, size, and activity preferences are saved on this Mac.
+- The dock expands the selected icon to show its name. Click, drag, or use the arrow keys to switch sections. In **Settings → Dock**, you can hide the selected label or individual tabs. Home stays in the dock, and keyboard shortcuts still open hidden tabs.
+- In **Appearance**, enter a six-digit hex accent or select a preset. In **Live Activities**, choose which activities appear in the compact notch. The display, size, and activity preferences are saved on this Mac. Media Settings includes the official icons for offline display. [Apple Music](https://apps.apple.com/us/app/apple-music/id1108187390), [Spotify](https://developer.spotify.com/documentation/design#using-our-logo).
 
 ---
 
@@ -111,7 +111,7 @@ Click or drag across the bottom dock to change sections. A short underline marks
 - The **Home** monitor shows CPU and memory in separate rows and reads both from macOS once a second while Home is open. Each graph covers the last minute. CPU shows the share of time all cores spent working. Memory in use includes wired and compressed memory and excludes reclaimable caches. Gaps indicate unavailable samples.
 - **Media** identifies available Bluetooth audio outputs and shows the selected device in its output picker. When the Mac switches to or from Bluetooth audio, the compact notch shows the new route.
 - **Controls** in the panel header and **Tools** adjusts the active sound output and the selected display’s brightness when supported. Changes from macOS also update the sliders and show a brief level bar in the compact notch. Displays without native brightness support and audio devices that manage their own volume show an unavailable state. Click a compact reminder or level bar to open its section.
-- In **Settings → Media**, you can toggle the reminder, Bluetooth notice, sound bar, brightness bar, and other compact activities independently.
+- In **Settings → Live Activities**, you can toggle the reminder, Bluetooth notice, sound bar, brightness bar, and other compact activities independently. In **Settings → Media**, choose the active player, whether paused artwork stays in the notch, and whether the expanded player shows the output picker.
 
 ---
 
