@@ -371,12 +371,16 @@ func browserJSMetadataParsesMediaSessionFieldsAndFavicon() throws {
 
 @Test
 func sectionLensTracksBetweenTabsAndSnapsWithinTheDock() {
-  #expect(SectionTrack.position(at: -20, cellWidth: 80, count: 8) == 0)
-  #expect(SectionTrack.position(at: 120, cellWidth: 80, count: 8) == 1)
-  #expect(SectionTrack.position(at: 170, cellWidth: 80, count: 8) == 1.625)
-  #expect(SectionTrack.position(at: 1_000, cellWidth: 80, count: 8) == 7)
-  #expect(SectionTrack.position(at: .nan, cellWidth: 80, count: 8) == 0)
-  #expect(SectionTrack.position(at: 120, cellWidth: 0, count: 0) == 0)
+  let track = SectionTrack(widths: [34, 88, 34, 34])
+  #expect(track.width == 190)
+  #expect(track.position(at: -20) == 0)
+  #expect(track.position(at: 78) == 1)
+  #expect(track.position(at: 108.5) == 1.5)
+  #expect(track.position(at: 1_000) == 3)
+  #expect(track.position(at: .nan) == 0)
+  #expect(SectionTrack(widths: []).position(at: 0) == 0)
+  #expect(track.lens(at: 1.5).center == 108.5)
+  #expect(track.lens(at: 1.5).width == 61)
 }
 
 @Test

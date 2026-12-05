@@ -128,3 +128,29 @@ private actor RequestCounter {
   private(set) var count = 0
   func add() { count += 1 }
 }
+
+@Test
+func lyricTransitionsUsePlayerRateAfterSeekAndStopAtDuration() {
+  let sampledAt = Date(timeIntervalSinceReferenceDate: 1_000)
+  let track = Track(
+    title: "Test", artist: "", album: "", player: .chrome, playing: true,
+    position: 4, duration: 15, artworkReference: "", sampledAt: sampledAt, playbackRate: 2)
+  let lines = [
+    LyricLine(id: 0, time: 1, text: "Earlier"),
+    LyricLine(
+      id: 1, time: 8, text: "First second",
+      segments: [LyricSegment(time: 8, text: "First"), LyricSegment(time: 10, text: " second")]),
+    LyricLine(id: 2, time: 14, text: "Next"),
+    LyricLine(id: 3, time: 16, text: "Beyond track duration"),
+  ]
+  let now = sampledAt.addingTimeInterval(2)
+  #expect(
+    Lyrics.transitionDates(in: lines, for: track, after: now) == [
+      sampledAt.addingTimeInterval(3), sampledAt.addingTimeInterval(5),
+    ])
+  let seek = track.seeking(to: 13, at: now)
+  #expect(Lyrics.transitionDates(in: lines, for: seek, after: now) == [now.addingTimeInterval(0.5)])
+  #expect(
+    Lyrics.transitionDates(in: lines, for: track.settingPlayback(false, at: now), after: now)
+      .isEmpty)
+}
