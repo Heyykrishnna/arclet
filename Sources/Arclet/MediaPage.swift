@@ -197,10 +197,23 @@ struct MediaPage: View {
         }
         .buttonStyle(SurfaceButton(restingGlass: false))
         .help("Focus \(track.player.rawValue)")
-        VStack(alignment: .leading, spacing: 2) {
-          Text(track.title)
-            .font(.system(size: workspace.density == .standard ? 15 : 16, weight: .semibold))
-            .lineLimit(1)
+        VStack(alignment: .leading, spacing: 1) {
+          HStack(spacing: 3) {
+            Text(track.title)
+              .font(.system(size: workspace.density == .standard ? 16 : 18, weight: .semibold))
+              .lineLimit(1)
+              .layoutPriority(1)
+            let expanded = workspace.mediaPresentation != .player
+            GlyphButton(
+              icon: expanded || hasLyrics ? "quote.bubble.fill" : "quote.bubble",
+              title: expanded ? "Hide lyrics" : "Show lyrics",
+              color: Ink.text,
+              size: 25, animatesIcon: true
+            ) {
+              workspace.mediaPresentation = expanded ? .player : .split
+            }
+            .accessibilityAddTraits(expanded ? .isSelected : [])
+          }
           HStack(spacing: 5) {
             if track.player.isBrowser {
               if let favicon = media.favicon {
@@ -220,6 +233,11 @@ struct MediaPage: View {
           .foregroundStyle(Ink.secondary)
         }
         Spacer(minLength: 0)
+      }
+      if seekable {
+        seekBar(track)
+      } else {
+        Color.clear.frame(height: 22).accessibilityHidden(true)
       }
       HStack(spacing: 6) {
         Spacer(minLength: 0)
