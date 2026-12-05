@@ -52,59 +52,20 @@ struct SectionBar: View {
 
   var body: some View {
     GeometryReader { proxy in
-      let width = proxy.size.width / CGFloat(max(1, sections.count))
-      let position = dragPosition ?? sections.firstIndex(of: selected).map { CGFloat($0) }
-      let highlighted = position.flatMap { index in
-        let rounded = Int(index.rounded())
-        return sections.indices.contains(rounded) ? sections[rounded] : nil
+      let selectedIndex = sections.firstIndex(of: selected)
+      let count = CGFloat(max(1, sections.count))
+      let labelWidth: CGFloat =
+        showsLabels && selectedIndex != nil && proxy.size.width >= count * 29 + 54 ? 54 : 0
+      let iconWidth = min(34, max(1, (proxy.size.width - labelWidth) / count))
+      let track = SectionTrack(
+        widths: sections.indices.map { iconWidth + ($0 == selectedIndex ? labelWidth : 0) })
+      let position = dragPosition ?? selectedIndex.map { CGFloat($0) }
+      let highlighted = position.flatMap { position in
+        let index = Int(position.rounded())
+        return sections.indices.contains(index) ? sections[index] : nil
       }
-      ZStack(alignment: .leading) {
-        GlassControlChrome(shape: Capsule(), tint: Ink.secondary, strength: 0.04)
-        if let position {
-          lens(width: width, position: position)
-            .animation(dragPosition == nil ? motion : nil, value: position)
-        }
-        HStack(spacing: 0) {
-          ForEach(sections) { tab in
-            tabButton(tab, highlighted: highlighted, showTitle: showsLabels && width >= 65)
-          }
-        }
-      }
-      .contentShape(Capsule())
-      .simultaneousGesture(
-        DragGesture(minimumDistance: 8)
-          .updating($dragging) { _, active, _ in active = true }
-          .onChanged { value in
-            guard !sections.isEmpty else { return }
-            let next = SectionTrack.position(
-              at: value.location.x, cellWidth: width, count: sections.count)
-            dragPosition = next
-            let tab = sections[Int(next.rounded())]
-            if lastDragTab != nil && lastDragTab != tab {
-              feedback(.selection)
-            }
-            lastDragTab = tab
-          }
-          .onEnded { value in
-            guard !sections.isEmpty else { return }
-            let destination = SectionTrack.position(
-              at: value.location.x, cellWidth: width, count: sections.count)
-            let chosen = sections[Int(destination.rounded())]
-            if selected == chosen {
-              feedback(.snap)
-            } else {
-              activate(chosen)
-            }
-            dragPosition = nil
-            lastDragTab = nil
-          }
-      )
-      .onChange(of: dragging) { _, active in
-        if !active {
-          dragPosition = nil
-          lastDragTab = nil
-        }
-      }
+      dock(track, position: position, highlighted: highlighted, showsTitle: labelWidth > 0)
+        .frame(maxWidth: .infinity)
     }
     .frame(height: 30)
   }
