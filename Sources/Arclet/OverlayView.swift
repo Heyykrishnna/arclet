@@ -13,6 +13,7 @@ struct OverlayView: View {
   var beginDrag: @MainActor @Sendable () -> Void = {}
   var endPullOpen: @MainActor @Sendable (Bool) -> Void = { _ in }
   var endPullClose: @MainActor @Sendable (Bool) -> Void = { _ in }
+  var presentationChanged: () -> Void = {}
   @ViewState private var dropTarget = false
   @ViewState private var headerDropTarget = false
   @ViewState private var pullingOpen = false
@@ -38,14 +39,21 @@ struct OverlayView: View {
       showsPower: workspace.compactPower != nil, showsNotice: workspace.compactNotice != nil)
   }
 
+  private var expandedSize: CGSize {
+    layout.expandedSize(for: workspace.tab, media: workspace.mediaPresentation)
+  }
+
   var body: some View {
     NotchSurface(
-      layout: layout, compactSize: compactSize, background: workspace.background,
+      layout: layout, compactSize: compactSize, expandedSize: expandedSize,
+      background: workspace.background,
       progress: workspace.dragProgress ?? (workspace.expanded ? 1 : 0),
       expanded: workspace.expanded, dropTarget: dropTarget,
       powerHUD: workspace.compactPower,
       motionEnabled: motionEnabled, compact: compact, panel: expanded
     )
+    .animation(
+      motionEnabled && workspace.expanded ? .spring(NotchMotion.media) : nil, value: expandedSize
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .preferredColorScheme(workspace.background.appearance)
     .environment(\.colorScheme, workspace.background.appearance)
