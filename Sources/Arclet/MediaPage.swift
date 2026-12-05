@@ -255,11 +255,6 @@ struct MediaPage: View {
         Spacer(minLength: 0)
       }
       .frame(height: 28)
-      if seekable {
-        seekBar(track)
-      } else {
-        Color.clear.frame(height: 22).accessibilityHidden(true)
-      }
     }
   }
 
@@ -280,8 +275,12 @@ struct MediaPage: View {
           }
         )
         .id(track.signature)
-        Text(Workspace.clockText(Int(track.duration)))
-          .frame(width: 44, alignment: .trailing)
+        let remaining = max(
+          0, Int(ceil(track.duration - (scrub ?? track.elapsed(at: context.date)))))
+        Text("-" + Workspace.clockText(remaining))
+          .lineLimit(1)
+          .frame(width: 48, alignment: .trailing)
+          .accessibilityLabel("\(Workspace.clockText(remaining)) remaining")
       }
       .font(.system(size: 10, design: .monospaced))
       .foregroundStyle(Ink.secondary)
@@ -334,74 +333,65 @@ struct MediaPage: View {
     }.frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private var outputs: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      HStack(spacing: 5) {
-        if let route = workspace.audio.devices.first(where: {
-          $0.isBluetooth && $0.id == workspace.audio.selected
-        }) ?? workspace.audio.devices.first(where: \.isBluetooth) {
-          Image(systemName: route.icon)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(accent)
-            .contentTransition(.symbolEffect(.replace))
-            .transition(.scale(scale: 0.78).combined(with: .opacity))
-            .help(route.name)
-            .accessibilityLabel("\(route.name), Bluetooth audio")
-        }
-        Text("Audio output").font(.system(size: 11)).foregroundStyle(Ink.secondary)
-        Spacer(minLength: 0)
-        if workspace.audio.devices.isEmpty {
-          Text("Unavailable").font(.system(size: 10)).foregroundStyle(Ink.secondary)
-        } else {
-          GlassMenu(
-            title: "Audio output",
-            value: workspace.audio.devices.first { $0.id == workspace.audio.selected }?.name
-              ?? "Choose",
-            width: 140,
-            choices: workspace.audio.devices.map { device in
-              GlassChoice(
-                title: device.name, key: "audio-\(device.id)", icon: device.icon,
-                selected: device.id == workspace.audio.selected
-              ) { workspace.audio.select(device) }
-            }
-          )
-        }
-      }
-      .frame(height: 25)
-      .animation(
-        reducedMotion || systemReducedMotion ? nil : .spring(NotchMotion.control),
-        value: workspace.audio.selectedOutput?.id
-      )
-      .help(workspace.audio.message ?? "Select your Mac’s current sound output.")
-      if workspace.audio.volumeControlSupported {
-        HStack(spacing: 5) {
-          GlyphButton(
-            icon: workspace.audio.muted || workspace.audio.volume < 0.01
-              ? "speaker.slash.fill" : "speaker.wave.2.fill",
-            title: workspace.audio.muted ? "Unmute output" : "Mute output",
-            color: workspace.audio.muted ? accent : Ink.secondary,
-            size: 20
-          ) {
-            workspace.audio.toggleMute()
-          }
-          LiquidSlider(
-            title: "System volume",
-            value: Binding(
-              get: { workspace.audio.muted ? 0 : workspace.audio.volume },
-              set: { workspace.audio.setVolume($0) }),
-            range: 0...1, step: 0.02, readout: .percentage, accent: accent, height: 22,
-            appliesDuringDrag: true
-          )
-          .id(workspace.audio.selected)
-        }
-      } else {
-        Text(
-          workspace.audio.devices.isEmpty
-            ? "No audio output detected." : "Volume is controlled by the output device."
-        )
-        .font(.system(size: 10)).foregroundStyle(Ink.secondary)
-        .lineLimit(1).frame(height: 23)
-      }
+  private var mixerButton: some View {
+    Button {
+      showingMixer.toggle()
+    } label: {
+      Label("Mixer", systemImage: "slider.horizontal.3")
+        .font(.system(size: 10, weight: .medium))
+        .lineLimit(1)
+        .padding(.horizontal, 6)
+        .frame(height: 23)
+        .contentShape(Rectangle())
     }
+    .buttonStyle(SurfaceButton(selected: showingMixer, accent: accent))
+    .accessibilityLabel("App volume mixer")
+    .help("Adjust the volume of individual audio apps")
+    .popover(isPresented: $showingMixer, arrowEdge: .top) {
+      AppAudioMixerPanel(mixer: workspace.appAudioMixer, audio: workspace.audio, accent: accent)
+    }
+    .onChange(of: showingMixer) { _, shown in popoverChanged(shown) }
+    .onDisappear {
+      if showingMixer { popoverChanged(false) }
+    }
+  }
+
+  private var hasLyrics: Bool {
+    switch media.lyricController.state {
+    case .synced, .plain: true
+    default: false
+    }
+  }
+
+  @ViewBuilder private var nearbyBluetooth: some View {
+    let audio = workspace.audio
+    if audio.selectedOutput?.isBluetooth != true,
+      let device = audio.devices.first(where: \.isBluetooth)
+    {
+      Image(systemName: device.icon)
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(accent)
+        .help("\(device.name) connected")
+        .accessibilityLabel("\(device.name), Bluetooth connected")
+        .transition(.scale(scale: 0.85).combined(with: .opacity))
+    }
+  }
+
+  private var outputMenu: some View {
+    let audio = workspace.audio
+    let output = audio.selectedOutput
+    return GlassMenu(
+      title: "Audio output", icon: output?.icon ?? "speaker.wave.2",
+      choices: audio.devices.map { device in
+        GlassChoice(
+          title: device.name, key: "audio-\(device.id)", icon: device.icon,
+          selected: device.id == audio.selected
+        ) { audio.select(device) }
+      }
+    )
+    .disabled(audio.devices.isEmpty)
+    .accessibilityValue(output?.name ?? "Unavailable")
+    .help(audio.message ?? output?.name ?? "Choose an audio output")
+    .animation(motion, value: output?.id)
   }
 }
