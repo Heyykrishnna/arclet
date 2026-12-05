@@ -8,12 +8,12 @@ enum WorkspaceTab: String, CaseIterable, Codable, Identifiable {
   case shelf = "Shelf"
   case tools = "Tools"
   case agents = "Agents"
-  case settings = "Settings"
 
   var id: Self { self }
 
-  static let keyboardOrder: [Self] = [
-    .home, .media, .calendar, .focus, .shelf, .tools, .settings, .agents,
+  static let keyboardShortcuts: [String: Self] = [
+    "1": .home, "2": .media, "3": .calendar, "4": .focus,
+    "5": .shelf, "6": .tools, "8": .agents,
   ]
 
   var icon: String {
@@ -25,7 +25,6 @@ enum WorkspaceTab: String, CaseIterable, Codable, Identifiable {
     case .shelf: "tray"
     case .tools: "sparkle"
     case .agents: "cpu"
-    case .settings: "gearshape"
     }
   }
 }

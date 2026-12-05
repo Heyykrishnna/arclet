@@ -1042,6 +1042,11 @@ final class MediaController {
   }
   var canSkipTracks: Bool { activeCommand == nil && track != nil && browserSetupPlayer == nil }
   var runningPlayers: [Player] = []
+  var availableSources: [Player] {
+    Player.allCases.filter {
+      !$0.isBrowser || runningPlayers.contains($0) || track?.player == $0 || chosenPlayer == $0
+    }
+  }
   private(set) var chosenPlayer: Player?
   private(set) var isSwitchingSource = false
   var autoDetectBrowsers = true {
@@ -1050,7 +1055,6 @@ final class MediaController {
       refresh()
     }
   }
-  var hasConnection: Bool { !connected.isEmpty }
   var shouldPoll: Bool { !connected.isEmpty || autoDetectBrowsers }
 
   init(
