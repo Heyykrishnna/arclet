@@ -108,3 +108,59 @@ struct SettingsToggle: View {
 }
 
 struct SettingsChoiceTile<Symbol: View>: View {
+  let title: String
+  let selected: Bool
+  let tint: Color
+  var symbolHeight: CGFloat = 22
+  @ViewBuilder let symbol: () -> Symbol
+  let action: () -> Void
+  @Environment(\.notchFeedback) private var feedback
+
+  var body: some View {
+    Button {
+      guard !selected else { return }
+      action()
+      feedback(.snap)
+    } label: {
+      VStack(spacing: 6) {
+        symbol().frame(height: symbolHeight).accessibilityHidden(true)
+        Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+      }
+      .foregroundStyle(selected ? tint : Ink.secondary)
+      .frame(maxWidth: .infinity)
+      .padding(.vertical, 10)
+      .background(
+        (selected ? tint : Ink.text).opacity(selected ? 0.19 : 0.055),
+        in: RoundedRectangle(cornerRadius: 9)
+      )
+      .contentShape(RoundedRectangle(cornerRadius: 9))
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+struct SettingsIconBadge<Glyph: View>: View {
+  let tint: Color
+  let size: CGFloat
+  @ViewBuilder let glyph: () -> Glyph
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: size * 0.29, style: .continuous)
+    return glyph()
+      .foregroundStyle(.white)
+      .frame(width: size, height: size)
+      .background {
+        shape.fill(tint)
+        shape.fill(
+          LinearGradient(
+            colors: [.white.opacity(0.21), .clear, .black.opacity(0.15)],
+            startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
+        shape.strokeBorder(.white.opacity(0.20), lineWidth: 0.75)
+      }
+      .shadow(color: tint.opacity(scheme == .dark ? 0.23 : 0.25), radius: 3, y: 1.5)
+      .accessibilityHidden(true)
+  }
+}
