@@ -311,6 +311,7 @@ final class OverlayController {
       else { return }
       self.applyFrame(expanded: false)
       self.pendingCollapse = nil
+      self.workspace.mediaPresentation = .player
     }
     sendFeedback(.close)
   }
@@ -389,7 +390,8 @@ final class OverlayController {
     let track = workspace.media.track
     let compactWaveVisible =
       if !workspace.expanded, case .playback = workspace.compactIndicator { true } else { false }
-    let mediaWaveVisible = workspace.expanded && workspace.tab == .media
+    let mediaWaveVisible =
+      workspace.expanded && workspace.tab == .media && workspace.mediaPresentation != .focused
     let enabled =
       workspace.reactiveWave && !workspace.reduceMotion
       && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -488,7 +490,12 @@ final class OverlayController {
       return false
     }
     if event.keyCode == 53 {
-      close()
+      if workspace.tab == .media && workspace.mediaPresentation != .player {
+        workspace.mediaPresentation = workspace.mediaPresentation.previous
+        sendFeedback(.control)
+      } else {
+        close()
+      }
       return true
     }
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -547,6 +554,30 @@ final class OverlayController {
         || workspace.dragProgress != nil)
   }
 
+  private func resizePresentation() {
+    guard let panel, let geometry, workspace.expanded else { return }
+    presentationResizeTask?.cancel()
+    updateWave()
+    guard !(workspace.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    else {
+      applyFrame(expanded: true)
+      return
+    }
+
+    let next = panelFrames(on: geometry).expanded
+    let envelope = panel.frame.union(next)
+    if panel.frame != envelope { panel.setFrame(envelope, display: false) }
+    presentationResizeTask = Task { [weak self] in
+      do {
+        try await Task.sleep(for: .milliseconds(520))
+      } catch {
+        return
+      }
+      guard let self, workspace.expanded else { return }
+      applyFrame(expanded: true)
+    }
+  }
+
   private func applyFrame(expanded: Bool, display: Bool = true) {
     guard let panel, let geometry else { return }
     let frames = panelFrames(on: geometry)
@@ -564,11 +595,17 @@ final class OverlayController {
   }
 
   private func panelFrames(on geometry: NotchGeometry) -> (compact: CGRect, expanded: CGRect) {
-    geometry.alignedFrames(
+    let frames = geometry.alignedFrames(
       compact: layout.compactSize(
         showsPower: workspace.compactPower != nil, showsNotice: workspace.compactNotice != nil),
       expanded: CGSize(width: layout.width, height: layout.height),
       offset: geometry.cutoutWidth == nil ? lastOffset : 0
+    )
+    let size = layout.expandedSize(for: workspace.tab, media: workspace.mediaPresentation)
+    return (
+      frames.compact,
+      geometry.frame(
+        width: size.width, height: size.height, offset: frames.expanded.midX - geometry.center)
     )
   }
 
