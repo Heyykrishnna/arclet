@@ -199,6 +199,10 @@ struct SurfaceButton: ButtonStyle {
   var radius: CGFloat = 8
   var restingGlass = true
 
+  nonisolated static func hoverScale(for length: CGFloat) -> CGFloat {
+    length > 0 ? min(1.03, 1 + 3.0 / length) : 1.03
+  }
+
   func makeBody(configuration: Configuration) -> some View {
     SurfaceButtonBody(
       configuration: configuration, selected: selected, accent: accent, radius: radius,
@@ -212,6 +216,7 @@ struct SurfaceButton: ButtonStyle {
     let radius: CGFloat
     let restingGlass: Bool
     @ViewState private var hover = false
+    @ViewState private var buttonSize: CGSize = .zero
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
     @Environment(\.notchReducedMotion) private var reducedMotion
