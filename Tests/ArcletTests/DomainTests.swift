@@ -501,6 +501,24 @@ func homeMusicCardRendersTheSameMetadataDuringPlaybackAndSeeking() async throws 
     lyrics.setAutomatic(false)
     lyrics.select(nil)
     let idle = try render()
+    let loaded = lyrics.select(track) { "[00:30.00]A lyric for the active playback position" }
+    await loaded?.value
+    guard case .synced = lyrics.state else {
+      Issue.record("Expected a synced lyric during the Home render")
+      return
+    }
+    workspace.media.track = track.seeking(to: 38, at: date).settingPlayback(true, at: date)
+    let playing = try render()
+    #expect(playing == idle)
+    if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+      let url = URL(fileURLWithPath: directory).appendingPathComponent(
+        "\(density.rawValue)-home-track.png")
+      try playing.write(to: url)
+    }
+  }
+}
+
+@Test @MainActor
 func mediaRendersLongTimestampedLyricsInBothDensities() async throws {
   let suite = "app.arclet.lyric-render.\(UUID())"
   let defaults = try #require(UserDefaults(suiteName: suite))
