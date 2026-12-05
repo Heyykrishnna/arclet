@@ -30,6 +30,12 @@ final class PanelLayout {
         - 2 * sectionSpacing - Self.bottomInset)
   }
 
+  func expandedSize(for tab: WorkspaceTab, media: MediaPresentation) -> CGSize {
+    let mediaPlayer = tab == .media && media == .player
+    let expandedWidth = mediaPlayer ? min(width, max(compactWidth, 490, width - 190)) : width
+    return CGSize(width: expandedWidth, height: height)
+  }
+
   func compactSize(showsPower: Bool, showsNotice: Bool = false) -> CGSize {
     let width = max(compactWidth + (showsPower ? 68 : 0), showsNotice ? 306 : 0)
     return CGSize(
@@ -129,6 +135,7 @@ final class OverlayController {
   private var agendaRefreshTick = 0
   private var lastUpcomingEventID: String?
   private var batteryMonitor: BatteryMonitor?
+  private var presentationResizeTask: Task<Void, Never>?
   private var powerHUDTask: Task<Void, Never>?
   private var pendingPowerCollapse: UUID?
   private var noticeTask: Task<Void, Never>?
@@ -148,7 +155,8 @@ final class OverlayController {
         requestKeyboard: { [weak self] in self?.requestKeyboard() },
         beginDrag: { [weak self] in self?.beginInteractiveDrag() },
         endPullOpen: { [weak self] commit in self?.endPullOpen(commit: commit) },
-        endPullClose: { [weak self] commit in self?.endPullClose(commit: commit) }
+        endPullClose: { [weak self] commit in self?.endPullClose(commit: commit) },
+        presentationChanged: { [weak self] in self?.resizePresentation() }
       ))
     hosting.sizingOptions = []
     panel = NotchPanel(view: hosting)
@@ -185,6 +193,7 @@ final class OverlayController {
     appTimer = repeating(0.5) { [weak self] in
       guard let self else { return }
       workspace.tick()
+      workspace.appAudioMixer.refresh(output: workspace.audio.selected)
       if workspace.showLive, let upcoming = workspace.upcomingEventCountdown {
         if lastUpcomingEventID != upcoming.event.id {
           lastUpcomingEventID = upcoming.event.id
@@ -217,6 +226,7 @@ final class OverlayController {
     appTimer?.invalidate()
     refreshTimer?.invalidate()
     powerHUDTask?.cancel()
+    presentationResizeTask?.cancel()
     noticeTask?.cancel()
     batteryMonitor?.stop()
     pendingOpen = nil
@@ -225,6 +235,7 @@ final class OverlayController {
     if let globalPointerEvents { NSEvent.removeMonitor(globalPointerEvents) }
     if let hotKey { UnregisterEventHotKey(hotKey) }
     if let eventHandler { RemoveEventHandler(eventHandler) }
+    workspace.appAudioMixer.stop()
     workspace.audio.stop()
     workspace.media.meter.update(
       enabled: false, player: nil, at: ProcessInfo.processInfo.systemUptime)
@@ -282,6 +293,7 @@ final class OverlayController {
     guard workspace.expanded else { return }
     hover.closed(manually: !hoverInitiated)
     workspace.pinned = false
+    presentationResizeTask?.cancel()
     workspace.popoverOpen = false
     workspace.stopCapture()
     pendingOpen = nil
