@@ -6,7 +6,6 @@ struct HomePage: View {
   @Environment(\.notchFeedback) private var feedback
 
   private var media: MediaController { workspace.media }
-  private var motionEnabled: Bool { !reducedMotion && !systemReducedMotion }
 
   var body: some View {
     VStack(spacing: 9) {
@@ -24,93 +23,34 @@ struct HomePage: View {
   }
 
   private var player: some View {
-    let artColor = media.albumTheme?.primary.color ?? accent
-    let secondaryColor = media.albumTheme?.secondary.color ?? artColor
-    let isPlaying = media.track?.playing == true
-    return Card(
-      tint: accent, padding: 13, albumTheme: media.albumTheme, playing: isPlaying
-    ) {
-      HStack(spacing: 15) {
-        Button {
-          feedback(.selection)
-          if media.track != nil {
-            media.focusSource()
-          } else {
-            workspace.select(.media)
-          }
-        } label: {
-          ZStack {
-            if isPlaying && motionEnabled && !snapshot {
-              TimelineView(.animation(minimumInterval: 1.0 / 24, paused: false)) { context in
-                let wave = (sin(context.date.timeIntervalSinceReferenceDate * 2.1) + 1) * 0.5
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                  .fill(artColor.opacity(0.22 + wave * 0.16))
-                  .frame(width: 74, height: 74)
-                  .blur(radius: 10 + wave * 4)
-                  .scaleEffect(0.96 + wave * 0.08)
-              }
-              .allowsHitTesting(false)
+    let track = media.track
+    let albumTheme = media.artwork == nil ? nil : media.albumTheme
+    let artworkSize: CGFloat = workspace.density == .standard ? 74 : 86
+    let title = track?.title ?? (media.isSwitchingSource ? "Switching player…" : "Nothing playing")
+    return Button {
+      feedback(.selection)
+      workspace.select(.media)
+    } label: {
+      Card(tint: accent, padding: 13, albumTheme: albumTheme) {
+        HStack(spacing: 14) {
+          PlayerArt(
+            artwork: media.artwork, tint: albumTheme?.primary.color ?? accent, size: artworkSize)
+          VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+              .font(.system(size: 20, weight: .bold))
+              .tracking(-0.35)
+              .lineLimit(2)
+              .minimumScaleFactor(0.82)
+            if let artist = track?.artist, !artist.isEmpty {
+              Text(artist)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Ink.secondary)
+                .lineLimit(2)
             }
-            PlayerArt(
-              artwork: media.artwork ?? media.favicon,
-              badge: media.artwork != nil ? media.favicon : nil,
-              tint: artColor, size: 74)
           }
-          .scaleEffect(isPlaying && motionEnabled ? 1.015 : 1)
-          .animation(motionEnabled ? .spring(NotchMotion.page) : nil, value: isPlaying)
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(SurfaceButton(restingGlass: false))
-        .help(media.track.map { "Open \($0.player.rawValue)" } ?? "Open media")
-        VStack(alignment: .leading, spacing: 4) {
-          HStack(alignment: .top) {
-            Text(
-              media.track?.title
-                ?? (media.isSwitchingSource ? "Switching player…" : "Nothing playing")
-            )
-            .font(.system(size: 22, weight: .bold)).tracking(-0.45)
-            .lineLimit(1).minimumScaleFactor(0.72)
-            Spacer(minLength: 0)
-            GlyphButton(icon: "arrow.up.right", title: "Open media", size: 23) {
-              workspace.select(.media)
-            }
-          }
-          HStack(spacing: 5) {
-            if let track = media.track, track.player.isBrowser {
-              if let favicon = media.favicon {
-                Image(nsImage: favicon)
-                  .resizable()
-                  .interpolation(.high)
-                  .scaledToFit()
-                  .frame(width: 11, height: 11)
-                  .clipShape(RoundedRectangle(cornerRadius: 2.5))
-              } else {
-                Image(systemName: track.player.icon).font(.system(size: 10))
-              }
-            }
-            Text(playerSubtitle)
-              .font(.system(size: 12, weight: .medium))
-              .foregroundStyle(Ink.secondary)
-              .lineLimit(media.track == nil ? 2 : 1)
-          }
-          Spacer(minLength: 2)
-          if let track = media.track {
-            HomePlaybackStage(
-              track: track,
-              media: media,
-              primary: artColor,
-              secondary: secondaryColor,
-              reactive: workspace.reactiveWave,
-              motionEnabled: motionEnabled,
-              snapshot: snapshot,
-              openLyrics: { workspace.showMediaLyrics() }
-            )
-          } else {
-            ActionButton(
-              title: media.hasConnection ? "Open media" : "Connect player",
-              icon: "play.circle", tint: accent
-            ) { workspace.select(.media) }
-          }
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
       .animation(.spring(NotchMotion.page), value: media.track?.signature)
     }
