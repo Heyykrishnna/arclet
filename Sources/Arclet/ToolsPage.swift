@@ -14,7 +14,7 @@ struct ToolsPage: View {
 
   var body: some View {
     HStack(spacing: 9) {
-      Card(padding: 7) {
+      Card(padding: 2) {
         ScrollView {
           VStack(spacing: 3) {
             ForEach(ToolPage.allCases) { tool in
@@ -35,6 +35,7 @@ struct ToolsPage: View {
               .accessibilityAddTraits(active ? .isSelected : [])
             }
           }
+          .padding(5)
         }
         .scrollIndicators(.hidden)
       }.frame(width: 116)
@@ -174,6 +175,8 @@ struct ToolsPage: View {
               }
             }
           }
+          .padding(.horizontal, 4)
+          .padding(.vertical, 3)
         }
       }
     }
@@ -235,6 +238,8 @@ struct ToolsPage: View {
                 .help("Copy \(item.hex)")
               }
             }
+            .padding(.horizontal, 3)
+            .padding(.vertical, 3)
           }
           .scrollIndicators(.hidden)
         }
@@ -291,6 +296,8 @@ struct ToolsPage: View {
               }
             }
           }
+          .padding(.horizontal, 4)
+          .padding(.vertical, 3)
         }
       }
       HStack(spacing: 6) {
