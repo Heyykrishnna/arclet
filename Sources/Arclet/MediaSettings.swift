@@ -61,3 +61,67 @@ struct MediaSettings: View {
       HStack(spacing: 8) {
         sourceTile("Automatic", icon: "sparkle", player: nil)
         sourceTile(Player.music.rawValue, icon: Player.music.icon, player: .music)
+        sourceTile(Player.spotify.rawValue, icon: Player.spotify.icon, player: .spotify)
+      }
+      if !browserSources.isEmpty {
+        let selected = media.chosenPlayer.flatMap { $0.isBrowser ? $0 : nil }
+        SettingsRow("Browser", icon: "globe") {
+          GlassMenu(
+            title: "Browser source", value: selected?.rawValue ?? "Choose",
+            choices: browserSources.map { player in
+              GlassChoice(title: player.rawValue, icon: player.icon, selected: selected == player) {
+                media.connect(player)
+              }
+            })
+        }
+      }
+    }
+    .padding(12)
+    .animation(
+      workspace.reduceMotion || systemReducedMotion ? nil : .spring(NotchMotion.control),
+      value: media.chosenPlayer)
+  }
+
+  private func sourceTile(_ title: String, icon: String, player: Player?) -> some View {
+    SettingsChoiceTile(
+      title: title, selected: media.chosenPlayer == player, tint: SettingsSection.media.tint,
+      symbolHeight: 30
+    ) {
+      sourceSymbol(for: player, fallback: icon)
+    } action: {
+      if let player { media.connect(player) } else { media.useAutomaticSource() }
+    }
+  }
+
+  @ViewBuilder private func sourceSymbol(for player: Player?, fallback icon: String) -> some View {
+    if player == .music, let image = MediaSourceBranding.musicIcon {
+      Image(nsImage: image)
+        .resizable()
+        .interpolation(.high)
+        .scaledToFit()
+        .frame(width: 30, height: 30)
+    } else if player == .spotify, let image = MediaSourceBranding.spotifyMark {
+      Image(nsImage: image)
+        .resizable()
+        .interpolation(.high)
+        .scaledToFit()
+        .frame(width: 22, height: 22)
+        .frame(width: 30, height: 30)
+        .background(.black, in: RoundedRectangle(cornerRadius: 7))
+    } else {
+      Image(systemName: icon).font(.system(size: 17, weight: .medium))
+    }
+  }
+}
+
+@MainActor
+enum MediaSourceBranding {
+  static let spotifyMark = load("SpotifyMark")
+  static let musicIcon = load("AppleMusic")
+
+  private static func load(_ name: String) -> NSImage? {
+    let resources = Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main : Bundle.module
+    return resources.url(forResource: name, withExtension: "png")
+      .flatMap { NSImage(contentsOf: $0) }
+  }
+}
