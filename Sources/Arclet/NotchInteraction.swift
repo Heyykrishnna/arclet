@@ -6,6 +6,7 @@ enum NotchMotion {
   static let control = Spring(mass: 0.56, stiffness: 500, damping: 29)
   static let micro = Spring(mass: 0.50, stiffness: 520, damping: 27)
   static let pill = Spring(mass: 0.62, stiffness: 530, damping: 33)
+  static let media = Spring(mass: 0.62, stiffness: 425, damping: 25)
   static let page = Spring(mass: 0.68, stiffness: 420, damping: 28)
 }
 

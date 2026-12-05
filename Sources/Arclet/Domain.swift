@@ -335,6 +335,20 @@ struct LyricSegment: Equatable, Sendable {
 enum Lyrics {
   static let timeTolerance = 0.000_001
 
+  static func transitionDates(in lines: [LyricLine], for track: Track, after now: Date) -> [Date] {
+    guard track.playing, let rate = track.playbackRate, rate.isFinite, rate > 0 else { return [] }
+    let current = track.elapsed(at: now)
+    let timestamps = lines.flatMap { [$0.time] + $0.segments.compactMap(\.time) }
+    return Set(timestamps).sorted().compactMap { time in
+      guard time.isFinite, time > current + timeTolerance,
+        track.duration <= 0 || time <= track.duration
+      else { return nil }
+      let interval = (time - track.position) / rate
+      guard interval.isFinite else { return nil }
+      return track.sampledAt.addingTimeInterval(interval)
+    }
+  }
+
   static func activeIndex(in lines: [LyricLine], at time: Double) -> Int? {
     var lower = 0
     var upper = lines.count
