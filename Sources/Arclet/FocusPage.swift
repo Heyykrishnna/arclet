@@ -393,6 +393,8 @@ struct FocusPage: View {
               }
             }
           }
+          .padding(.horizontal, 4)
+          .padding(.vertical, 3)
         }
       }
       HStack(spacing: 6) {

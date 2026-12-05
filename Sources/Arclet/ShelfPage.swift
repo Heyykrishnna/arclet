@@ -55,6 +55,8 @@ struct ShelfPage: View {
                   fileRow(item).transition(.opacity)
                 }
               }
+              .padding(.horizontal, 4)
+              .padding(.vertical, 3)
             }
           }
         }
