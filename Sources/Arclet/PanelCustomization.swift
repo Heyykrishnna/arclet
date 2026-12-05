@@ -85,8 +85,9 @@ struct PanelCustomization: Codable, Equatable {
     compactItems =
       try saved.decodeIfPresent(Set<CompactItem>.self, forKey: .compactItems) ?? compactItems
   }
+
   var dockTabs: [WorkspaceTab] {
-    WorkspaceTab.allCases.filter { $0 == .home || $0 == .settings || !hiddenDockTabs.contains($0) }
+    WorkspaceTab.allCases.filter { $0 == .home || !hiddenDockTabs.contains($0) }
   }
 }
 
