@@ -52,23 +52,11 @@ struct HomePage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
-      .animation(.spring(NotchMotion.page), value: media.track?.signature)
+      .contentShape(RoundedRectangle(cornerRadius: 16))
     }
-  }
-
-  private var playerSubtitle: String {
-    guard let track = media.track else {
-      return media.chosenPlayer?.rawValue ?? "Apple Music, Spotify, or Chrome"
-    }
-    if !track.artist.isEmpty {
-      if track.player.isBrowser, let site = track.siteName,
-        track.artist.caseInsensitiveCompare(site) != .orderedSame
-      {
-        return "\(track.artist) · \(site)"
-      }
-      return track.artist
-    }
-    return track.siteName ?? track.player.rawValue
+    .buttonStyle(.plain)
+    .help("Open Media")
+    .accessibilityHint("Opens Media")
   }
 
   private var timer: some View {
@@ -191,38 +179,6 @@ struct HomePage: View {
     }.buttonStyle(SurfaceButton(radius: 8, restingGlass: false))
   }
 }
-
-private struct HomePlaybackStage: View {
-  let track: Track
-  let media: MediaController
-  let primary: Color
-  let secondary: Color
-  let reactive: Bool
-  let motionEnabled: Bool
-  let snapshot: Bool
-  let openLyrics: () -> Void
-
-  @ViewState private var dragProgress: Double?
-  @ViewState private var lastDetent: Int?
-  @ViewState private var hoveringProgress = false
-  @Environment(\.notchFeedback) private var feedback
-
-  var body: some View {
-    let animated = track.playing && !snapshot && motionEnabled
-    TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !animated)) { context in
-      let elapsed = dragProgress.map { $0 * track.duration } ?? track.elapsed(at: context.date)
-      let liveLyric = activeLyric(at: elapsed)
-
-      VStack(alignment: .leading, spacing: 6) {
-        if let liveLyric {
-          Button(action: openLyrics) {
-            Text(liveLyric)
-              .font(.system(size: 11, weight: .medium))
-              .foregroundStyle(Ink.text.opacity(0.88))
-              .lineLimit(1)
-              .contentTransition(.opacity)
-              .animation(motionEnabled ? .easeOut(duration: 0.20) : nil, value: liveLyric)
-              .frame(maxWidth: .infinity, alignment: .leading)
               .contentShape(Rectangle())
           }
           .buttonStyle(SurfaceButton(restingGlass: false))
