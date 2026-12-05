@@ -93,6 +93,8 @@ struct PanelLayoutSettings: View {
     }
     .padding(12)
     .animation(
+      workspace.reduceMotion || systemReducedMotion ? nil : .spring(NotchMotion.control),
+      value: sizeChoice)
   }
 
   private enum SizeChoice: String, CaseIterable {
@@ -114,10 +116,6 @@ struct PanelLayoutSettings: View {
     }
     workspace.panelCustomization.dimensions.setCustomSize(
       choice == .custom, startingFrom: workspace.density)
-  }
-
-  private var divider: some View {
-    Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, 4)
   }
 
   private func dimension(
