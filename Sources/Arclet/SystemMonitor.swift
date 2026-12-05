@@ -45,3 +45,51 @@ struct SystemMonitorSampler {
   static let historyDuration: TimeInterval = 60
 
   private var previous: (time: TimeInterval, ticks: SystemCPUTicks)?
+
+  mutating func sample() -> SystemMonitorReading {
+    let time = ProcessInfo.processInfo.systemUptime
+    let host = mach_host_self()
+    defer { mach_port_deallocate(mach_task_self_, host) }
+    let ticks = Self.cpuTicks(on: host)
+    let usage = previous.flatMap { old in
+      time - old.time < 5 ? ticks?.usage(since: old.ticks) : nil
+    }
+    previous = ticks.map { (time, $0) }
+    return SystemMonitorReading(time: time, cpu: usage, memory: Self.memoryUsage(on: host))
+  }
+
+  private static func cpuTicks(on host: host_t) -> SystemCPUTicks? {
+    var info = host_cpu_load_info_data_t()
+    let expected = MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size
+    var count = mach_msg_type_number_t(expected)
+    let result = withUnsafeMutablePointer(to: &info) { pointer in
+      pointer.withMemoryRebound(to: integer_t.self, capacity: expected) {
+        host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count)
+      }
+    }
+    guard result == KERN_SUCCESS, count == expected else { return nil }
+    let (user, system, idle, nice) = info.cpu_ticks
+    return SystemCPUTicks(user: user, system: system, idle: idle, nice: nice)
+  }
+
+  private static func memoryUsage(on host: host_t) -> SystemMemoryUsage? {
+    var stats = vm_statistics64_data_t()
+    let capacity = MemoryLayout<vm_statistics64_data_t>.stride / MemoryLayout<integer_t>.size
+    var count = mach_msg_type_number_t(capacity)
+    let result = withUnsafeMutablePointer(to: &stats) { pointer in
+      pointer.withMemoryRebound(to: integer_t.self, capacity: capacity) {
+        host_statistics64(host, HOST_VM_INFO64, $0, &count)
+      }
+    }
+    var pageSize: vm_size_t = 0
+    guard result == KERN_SUCCESS,
+      host_page_size(host, &pageSize) == KERN_SUCCESS,
+      let lastField = MemoryLayout<vm_statistics64_data_t>.offset(of: \.internal_page_count),
+      Int(count) * MemoryLayout<integer_t>.size >= lastField + MemoryLayout<natural_t>.size
+    else { return nil }
+    return SystemMemoryUsage(
+      internalPages: stats.internal_page_count, wiredPages: stats.wire_count,
+      compressedPages: stats.compressor_page_count, purgeablePages: stats.purgeable_count,
+      pageSize: UInt64(pageSize), physicalMemory: ProcessInfo.processInfo.physicalMemory)
+  }
+}
