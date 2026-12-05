@@ -17,7 +17,7 @@ struct SettingsPage: View {
 
   var body: some View {
     HStack(spacing: 9) {
-      Card(padding: 7) {
+      Card(padding: 2) {
         ScrollView {
           VStack(spacing: 3) {
             ForEach(SettingsSection.allCases) { item in
@@ -40,6 +40,7 @@ struct SettingsPage: View {
               .accessibilityAddTraits(section == item ? .isSelected : [])
             }
           }
+          .padding(5)
         }
         .scrollIndicators(.hidden)
         .accessibilityElement(children: .contain)
@@ -52,6 +53,7 @@ struct SettingsPage: View {
           ScrollView {
             VStack(alignment: .leading, spacing: 2) { sectionContent }
               .padding(.horizontal, 4)
+              .padding(.vertical, 3)
           }
           .scrollIndicators(.automatic)
           .id(section)
