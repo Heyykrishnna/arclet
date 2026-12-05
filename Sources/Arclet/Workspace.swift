@@ -80,6 +80,12 @@ final class Workspace {
   var panelCustomization = PanelCustomization() {
     didSet { save(panelCustomization, "panelCustomization") }
   }
+  var mirrorCustomization = MirrorCustomization() {
+    didSet {
+      save(mirrorCustomization, "mirrorCustomization")
+      mirror.customization = mirrorCustomization
+    }
+  }
   var density: PanelDensity = .standard {
     didSet { defaults.set(density.rawValue, forKey: "density") }
   }
@@ -178,6 +184,9 @@ final class Workspace {
     customAccent = defaults.string(forKey: "customAccent").flatMap(BackdropRGB.init(hex:))
     panelCustomization =
       Self.load(PanelCustomization.self, "panelCustomization", defaults) ?? PanelCustomization()
+    mirrorCustomization =
+      Self.load(MirrorCustomization.self, "mirrorCustomization", defaults) ?? MirrorCustomization()
+    mirror.customization = mirrorCustomization
     density = defaults.string(forKey: "density").flatMap(PanelDensity.init(rawValue:)) ?? .standard
     surface = defaults.string(forKey: "glassFinish").flatMap(Surface.init(rawValue:)) ?? .frosted
     trigger = defaults.string(forKey: "trigger").flatMap(Trigger.init(rawValue:)) ?? .hover
