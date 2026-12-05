@@ -23,7 +23,7 @@ func customizationRestoresExactSizesAndRetainsThemWhenChangingPresets() throws {
   workspace.panelCustomization.dimensions.setCustomSize(false, startingFrom: .standard)
   workspace.density = .standard
   workspace.panelCustomization.showsDockLabels = false
-  workspace.panelCustomization.hiddenDockTabs = [.media, .tools, .settings, .home]
+  workspace.panelCustomization.hiddenDockTabs = [.media, .tools, .home]
   workspace.panelCustomization.compactItems = [.timer, .volume]
   workspace.customAccent = BackdropRGB(hex: "#46A7E1")
 
@@ -38,9 +38,30 @@ func customizationRestoresExactSizesAndRetainsThemWhenChangingPresets() throws {
   #expect(restored.panelCustomization.dimensions[.padding] == 17)
   #expect(!restored.panelCustomization.showsDockLabels)
   #expect(
-    restored.panelCustomization.dockTabs == [.home, .calendar, .focus, .shelf, .agents, .settings])
+    restored.panelCustomization.dockTabs == [.home, .calendar, .focus, .shelf, .agents])
   #expect(restored.panelCustomization.compactItems == [.timer, .volume])
   #expect(restored.customAccent?.hex == "#46A7E1")
+}
+
+@Test @MainActor
+func legacySettingsDockTabDoesNotDiscardSavedCustomization() throws {
+  let suite = "app.arclet.legacy-settings-dock.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  var previous = PanelCustomization()
+  previous.dimensions.setCustomSize(true, startingFrom: .standard)
+  previous.dimensions[.width] = 915
+  previous.showsDockLabels = false
+  previous.compactItems = [.timer]
+  let encoded = try JSONEncoder().encode(previous)
+  var legacy = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+  legacy["hiddenDockTabs"] = ["Settings", "Media"]
+  defaults.set(try JSONSerialization.data(withJSONObject: legacy), forKey: "panelCustomization")
+  let restored = Workspace(defaults: defaults).panelCustomization
+  #expect(restored.dimensions[.width] == 915)
+  #expect(restored.hiddenDockTabs == [.media])
+  #expect(!restored.showsDockLabels)
+  #expect(restored.compactItems == [.timer])
 }
 
 @Test @MainActor
