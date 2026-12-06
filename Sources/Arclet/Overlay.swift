@@ -682,6 +682,29 @@ final class OverlayController {
     }
   }
 
+  private func showLowBatteryAlert(_ level: LowBatteryLevel) {
+    lowBatteryTask?.cancel()
+    if !workspace.expanded, workspace.dragProgress == nil, pendingCollapse == nil,
+      workspace.visibleCompactNotice == nil
+    {
+      workspace.lowBatteryAlert = level
+      applyFrame(expanded: false, display: false)
+      workspace.lowBatteryAlert = nil
+    }
+    withAnimation(openMotion) { workspace.lowBatteryAlert = level }
+    sendFeedback(.boundary)
+    let duration = workspace.lowBatteryNotice?.duration ?? .seconds(5)
+    lowBatteryTask = Task { [weak self] in
+      do { try await Task.sleep(for: duration) } catch { return }
+      self?.dismissLowBatteryAlert()
+    }
+  }
+
+  private func dismissLowBatteryAlert() {
+    lowBatteryTask?.cancel()
+    workspace.lowBatteryAlert = nil
+  }
+
   private func handlePowerChange(status: BatteryStatus?, transition: PowerTransition?) {
     workspace.battery = status
     guard let transition, let status, workspace.showLive else { return }
