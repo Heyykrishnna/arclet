@@ -50,3 +50,29 @@ func lowBatteryNoticeTakesPrecedenceAndTracksLivePercentages() throws {
   workspace.battery = .init(percent: 9, charging: false, onACPower: true)
   #expect(workspace.visibleCompactNotice == .brightness(0.42))
 }
+
+@Test @MainActor
+func lowBatteryAlertsRenderAtTheBrightnessNoticeDimensions() throws {
+  let layout = PanelLayout()
+  let width = layout.compactSize(showsPower: false, showsNotice: true).width
+  let notices: [NotchNotice] = [
+    .brightness(0.62), .lowBattery(.low, percent: 15),
+    .lowBattery(.veryLow, percent: 10), .lowBattery(.critical, percent: 5),
+  ]
+  let view = VStack(spacing: 0) {
+    ForEach(notices.indices, id: \.self) { index in
+      NotchNoticeRow(notice: notices[index], accent: .cyan, now: Date())
+    }
+  }
+  .frame(width: width)
+  .background(.black)
+  let image = try #require(ImageRenderer(content: view).cgImage)
+  #expect(image.width == Int(width))
+  #expect(image.height == Int(PanelLayout.noticeHeight) * notices.count)
+  if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+    let png = try #require(
+      NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+    let url = URL(fileURLWithPath: directory).appendingPathComponent("low-battery-alerts.png")
+    try png.write(to: url)
+  }
+}
