@@ -31,9 +31,11 @@ for (type, pixels) in representations {
       space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
     )
   else { fatalError("Cannot create icon canvas") }
+  let bounds = CGRect(x: 0, y: 0, width: pixels, height: pixels)
+  let padding = (bounds.width * 0.075).rounded()
   NSGraphicsContext.saveGraphicsState()
   NSGraphicsContext.current = NSGraphicsContext(cgContext: canvas, flipped: false)
-  artwork.draw(in: CGRect(x: 0, y: 0, width: pixels, height: pixels))
+  artwork.draw(in: bounds.insetBy(dx: padding, dy: padding))
   NSGraphicsContext.restoreGraphicsState()
 
   let png = NSMutableData()
