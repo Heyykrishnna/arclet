@@ -18,3 +18,19 @@ func lowBatteryAlertsFireOnceAtEachThresholdWhileDischarging() {
   #expect(alerts.update(.init(percent: 5, charging: false)) == .critical)
   #expect(alerts.update(.init(percent: 4, charging: false)) == nil)
 }
+
+@Test
+func lowBatteryAlertsUseMostUrgentLevelAndRearmOnlyAfterChargeRecovery() {
+  var alerts = LowBatteryAlerts()
+  #expect(alerts.update(.init(percent: 4, charging: true)) == nil)
+  #expect(alerts.update(.init(percent: 4, charging: false)) == .critical)
+  #expect(alerts.update(.init(percent: 8, charging: false)) == nil)
+  #expect(alerts.update(.init(percent: 6, charging: false, onACPower: true)) == nil)
+  #expect(alerts.update(.init(percent: 5, charging: false)) == nil)
+  #expect(alerts.update(.init(percent: 8, charging: true)) == nil)
+  #expect(alerts.update(.init(percent: 8, charging: false)) == nil)
+  #expect(alerts.update(.init(percent: 5, charging: false)) == .critical)
+  #expect(alerts.update(.init(percent: 17, charging: true)) == nil)
+  #expect(alerts.update(.init(percent: 13, charging: false)) == .low)
+  #expect(alerts.update(.init(percent: 9, charging: false)) == .veryLow)
+}
