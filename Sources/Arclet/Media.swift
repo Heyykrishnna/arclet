@@ -5,6 +5,14 @@ import Observation
 enum Player: String, CaseIterable, Identifiable, Sendable {
   case music = "Apple Music"
   case spotify = "Spotify"
+  case tv = "Apple TV"
+  case quickTime = "QuickTime Player"
+  case vlc = "VLC"
+  case iina = "IINA"
+  case potPlayer = "PotPlayerX"
+  case infuse = "Infuse"
+  case elmedia = "Elmedia Player"
+  case mpv = "mpv"
   case chrome = "Google Chrome"
   case safari = "Safari"
   case arc = "Arc"
@@ -15,6 +23,14 @@ enum Player: String, CaseIterable, Identifiable, Sendable {
     switch self {
     case .music: "com.apple.Music"
     case .spotify: "com.spotify.client"
+    case .tv: "com.apple.TV"
+    case .quickTime: "com.apple.QuickTimePlayerX"
+    case .vlc: "org.videolan.vlc"
+    case .iina: "com.colliderli.iina"
+    case .potPlayer: "com.mac.utility.video.player.PotPlayerX"
+    case .infuse: "com.firecore.infuse"
+    case .elmedia: "com.eltima.elmediaplayer"
+    case .mpv: "io.mpv"
     case .chrome: "com.google.Chrome"
     case .safari: "com.apple.Safari"
     case .arc: "company.thebrowser.Browser"
@@ -25,13 +41,32 @@ enum Player: String, CaseIterable, Identifiable, Sendable {
 
   var isBrowser: Bool {
     switch self {
-    case .music, .spotify: false
     case .chrome, .safari, .arc, .brave, .edge: true
+    default: false
+    }
+  }
+
+  var isLocalPlayer: Bool {
+    switch self {
+    case .tv, .quickTime, .vlc, .iina, .potPlayer, .infuse, .elmedia, .mpv: true
+    default: false
+    }
+  }
+
+  var isPrimaryMusicPlayer: Bool {
+    self == .music || self == .spotify
+  }
+
+  var supportsTransportCommands: Bool {
+    switch self {
+    case .iina, .potPlayer, .infuse, .elmedia, .mpv: false
+    default: true
     }
   }
 
   var appName: String {
     switch self {
+    case .tv: "TV"
     case .brave: "Brave Browser"
     default: rawValue
     }
@@ -41,6 +76,13 @@ enum Player: String, CaseIterable, Identifiable, Sendable {
     switch self {
     case .music: "music.note"
     case .spotify: "waveform"
+    case .tv: "tv"
+    case .quickTime: "play.rectangle.fill"
+    case .vlc: "play.rectangle"
+    case .iina, .mpv: "film"
+    case .potPlayer: "film.stack"
+    case .infuse: "play.tv"
+    case .elmedia: "play.square"
     case .safari: "safari"
     case .chrome, .arc, .brave, .edge: "globe"
     }
@@ -50,7 +92,11 @@ enum Player: String, CaseIterable, Identifiable, Sendable {
     switch self {
     case .music: #""/System/Applications/Music.app""#
     case .spotify: #"id "com.spotify.client""#
+    case .tv: #"id "com.apple.TV""#
+    case .quickTime: #"id "com.apple.QuickTimePlayerX""#
+    case .vlc: #"id "org.videolan.vlc""#
     case .chrome, .safari, .arc, .brave, .edge: #""\#(appName)""#
+    case .iina, .potPlayer, .infuse, .elmedia, .mpv: #"id "\#(id)""#
     }
   }
 
