@@ -145,6 +145,40 @@ enum AppAudioInventory {
     }
   }
 
+  @MainActor
+  static func isOutputtingAudio(bundleIdentifier: String) -> Bool {
+    guard #available(macOS 14.2, *),
+      let objects = MixerHAL.identifiers(MixerHAL.system, kAudioHardwarePropertyProcessObjectList)
+    else { return false }
+    let apps = AppAudioIdentity.running().filter { $0.id == bundleIdentifier }
+    let pids = Set(apps.map(\.pid))
+    for object in objects where object != kAudioObjectUnknown {
+      var pid: pid_t = 0
+      guard MixerHAL.read(object, kAudioProcessPropertyPID, into: &pid), pid > 0,
+        pid != ProcessInfo.processInfo.processIdentifier
+      else { continue }
+      var matched = pids.contains(pid)
+      if !matched {
+        var bundle: CFString?
+        if MixerHAL.read(object, kAudioProcessPropertyBundleID, into: &bundle), let bundle {
+          let value = bundle as String
+          if value == bundleIdentifier || value.hasPrefix(bundleIdentifier + ".") {
+            matched = true
+          }
+        }
+      }
+      if !matched, !apps.isEmpty, ownerByExecutable(pid, apps: apps) != nil {
+        matched = true
+      }
+      guard matched else { continue }
+      var running: UInt32 = 0
+      if MixerHAL.read(object, kAudioProcessPropertyIsRunningOutput, into: &running), running != 0 {
+        return true
+      }
+    }
+    return false
+  }
+
   private static func ownerByExecutable(_ pid: pid_t, apps: [AppAudioIdentity]) -> AppAudioIdentity?
   {
     var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
