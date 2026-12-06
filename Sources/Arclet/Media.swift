@@ -323,7 +323,12 @@ enum BrowserMediaSite {
     return true
   }
 
+  static func isSupportedBrowserURL(_ url: URL) -> Bool {
+    isSupportedWebURL(url) || (url.isFileURL && !url.path.isEmpty)
+  }
+
   static func isKnownMediaPage(url: URL) -> Bool {
+    if url.isFileURL { return LocalMediaFile.isMediaFileURL(url) }
     guard isSupportedWebURL(url), let host = url.host?.lowercased() else { return false }
     guard let rule = matchingRule(for: host) else { return false }
     if rule.hostSuffix == "youtube.com" {
@@ -334,6 +339,7 @@ enum BrowserMediaSite {
   }
 
   static func siteName(for url: URL) -> String {
+    if url.isFileURL { return "Local File" }
     guard let host = url.host?.lowercased() else { return "Web" }
     if let rule = matchingRule(for: host) { return rule.name }
     return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
@@ -362,6 +368,7 @@ enum BrowserMediaSite {
 
   static func artworkURL(for url: URL, jsArtwork: URL?) -> URL? {
     if let jsArtwork, isAllowedMediaURL(jsArtwork) { return jsArtwork }
+    if url.isFileURL, LocalMediaFile.isMediaFileURL(url) { return url }
     if let id = youTubeVideoID(from: url) {
       return URL(string: "https://i.ytimg.com/vi/\(id)/hqdefault.jpg")
     }
@@ -370,6 +377,9 @@ enum BrowserMediaSite {
 
   static func cleanTitle(_ rawTitle: String, url: URL) -> String {
     var title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    if url.isFileURL {
+      return LocalMediaFile.cleanTitle(title, fileURL: url)
+    }
     if title.hasPrefix("("), let closing = title.firstIndex(of: ")") {
       let badge = title[title.index(after: title.startIndex)..<closing]
       if badge.allSatisfy(\.isNumber) {
@@ -396,7 +406,7 @@ enum BrowserMediaSite {
     now: Date = Date(),
     retainPaused: Bool = false
   ) -> Track? {
-    guard isSupportedWebURL(url) else { return nil }
+    guard isSupportedBrowserURL(url) else { return nil }
     let knownMedia = isKnownMediaPage(url: url)
     let playing = jsMetadata?.playing ?? audioActive
     guard playing || knownMedia || retainPaused && jsMetadata?.playbackRate != nil else {
@@ -1463,8 +1473,23 @@ final class MediaController {
   }
 
   private func fetchArtworkData(for track: Track) async -> Data? {
-    if track.player == .music {
+    if track.player == .music || track.player == .tv {
       return try? await scripts.musicArtwork(matching: track)
+    }
+    let fileURL = track.sourceURL?.isFileURL == true ? track.sourceURL : nil
+    let localURL =
+      fileURL
+      ?? URL(string: track.artworkReference).flatMap { $0.isFileURL ? $0 : nil }
+    if let localURL {
+      if let cached = localArtworkCache[localURL.path] { return cached }
+      let loaded = await LocalMediaArtwork.load(for: localURL).artwork
+      if let loaded {
+        if localArtworkCache.count >= 16, let firstKey = localArtworkCache.keys.first {
+          localArtworkCache.removeValue(forKey: firstKey)
+        }
+        localArtworkCache[localURL.path] = loaded
+      }
+      return loaded
     }
     guard let url = URL(string: track.artworkReference) else { return nil }
     if track.player == .spotify {
