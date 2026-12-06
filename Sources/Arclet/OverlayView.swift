@@ -173,7 +173,7 @@ struct OverlayView: View {
       Group {
         if workspace.showLive, dropTarget {
           Image(systemName: "tray.and.arrow.down.fill")
-        } else if workspace.compactNotice != nil {
+        } else if workspace.visibleCompactNotice != nil {
           Color.clear.accessibilityHidden(true)
         } else {
           switch workspace.compactIndicator {
