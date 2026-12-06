@@ -86,19 +86,26 @@ struct NotchNoticeRow: View {
     return seconds >= 60 ? "\(Int(ceil(Double(seconds) / 60)))m" : "\(seconds)s"
   }
 
-  private func level(_ title: String, icon: String, value: Double) -> some View {
+  private func level(
+    _ title: String, icon: String, value: Double, warning: Color? = nil
+  ) -> some View {
     HStack(spacing: 7) {
-      Label(title, systemImage: icon).font(.system(size: 11, weight: .medium))
+      Image(systemName: icon)
+        .foregroundStyle(warning ?? .white)
+        .frame(width: 18)
+        .accessibilityHidden(true)
+      Text(title)
+        .font(.system(size: 11, weight: .medium))
       Spacer(minLength: 5)
       Capsule().fill(.white.opacity(0.18))
         .overlay(alignment: .leading) {
-          Capsule().fill(accent)
+          Capsule().fill(warning ?? accent)
             .scaleEffect(x: min(1, max(0, value)), anchor: .leading)
         }
         .frame(width: 88, height: 4)
       Text("\(Int((value * 100).rounded()))%")
         .font(.system(size: 9, design: .monospaced))
-        .foregroundStyle(.white.opacity(0.72))
+        .foregroundStyle(warning ?? .white.opacity(0.72))
         .frame(width: 27, alignment: .trailing)
     }
   }
