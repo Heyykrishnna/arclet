@@ -5,10 +5,11 @@ enum NotchNotice: Equatable {
   case audioRoute(AudioOutput)
   case sound(Double, muted: Bool)
   case brightness(Double)
+  case lowBattery(LowBatteryLevel, percent: Int)
 
   var duration: Duration {
     switch self {
-    case .calendar: .seconds(5)
+    case .calendar, .lowBattery: .seconds(5)
     case .audioRoute: .seconds(3)
     case .sound, .brightness: .milliseconds(1_650)
     }
