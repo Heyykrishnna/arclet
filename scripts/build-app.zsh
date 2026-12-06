@@ -25,7 +25,7 @@ install -m 755 "$binary_dir/Arclet" "$bundle/Contents/MacOS/Arclet"
 cp Resources/Info.plist "$bundle/Contents/Info.plist"
 cp Resources/Coastal.jpg "$bundle/Contents/Resources/Coastal.jpg"
 cp Sources/Arclet/MediaBrandAssets/{AppleMusic,SpotifyMark}.png "$bundle/Contents/Resources/"
-swift scripts/icon.swift "$bundle/Contents/Resources/Arclet.icns"
+swift scripts/icon.swift Resources/ArcletMark.svg "$bundle/Contents/Resources/Arclet.icns"
 codesign --force --sign "${ARCLET_SIGN_IDENTITY:--}" --entitlements Resources/Arclet.entitlements "$bundle"
 codesign --verify --strict --verbose=2 "$bundle"
 
