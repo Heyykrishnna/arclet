@@ -37,7 +37,7 @@ struct OverlayView: View {
 
   private var compactSize: CGSize {
     layout.compactSize(
-      showsPower: workspace.compactPower != nil, showsNotice: workspace.compactNotice != nil)
+      showsPower: workspace.compactPower != nil, showsNotice: workspace.visibleCompactNotice != nil)
   }
 
   private var expandedSize: CGSize {
@@ -89,7 +89,7 @@ struct OverlayView: View {
     .animation(motionEnabled ? .spring(NotchMotion.pill) : nil, value: compactSize)
     .onHover { chipHover = $0 }
     .accessibilityLabel("Open Arclet")
-    .accessibilityValue(workspace.compactNotice?.summary ?? "")
+    .accessibilityValue(workspace.visibleCompactNotice?.summary ?? "")
     .gesture(
       DragGesture(minimumDistance: 6, coordinateSpace: .global)
         .onChanged { value in
