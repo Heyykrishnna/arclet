@@ -620,7 +620,8 @@ final class OverlayController {
   private func panelFrames(on geometry: NotchGeometry) -> (compact: CGRect, expanded: CGRect) {
     let frames = geometry.alignedFrames(
       compact: layout.compactSize(
-        showsPower: workspace.compactPower != nil, showsNotice: workspace.compactNotice != nil),
+        showsPower: workspace.compactPower != nil,
+        showsNotice: workspace.visibleCompactNotice != nil),
       expanded: CGSize(width: layout.width, height: layout.height),
       offset: geometry.cutoutWidth == nil ? lastOffset : 0
     )
@@ -657,6 +658,7 @@ final class OverlayController {
 
   private func showCompactNotice(_ notice: NotchNotice) {
     guard !workspace.expanded, workspace.dragProgress == nil, pendingCollapse == nil,
+      workspace.lowBatteryNotice == nil,
       workspace.compactNotice?.isCalendar != true || notice.isCalendar
     else { return }
     noticeTask?.cancel()
