@@ -73,7 +73,7 @@ struct OverlayView: View {
       VStack(spacing: 0) {
         compactChip
           .frame(height: layout.compactHeight)
-        if let notice = workspace.compactNotice {
+        if let notice = workspace.visibleCompactNotice {
           NotchNoticeRow(notice: notice, accent: compactAccent, now: Date())
             .transition(motionEnabled ? .offset(y: -7).combined(with: .opacity) : .identity)
         }
