@@ -15,9 +15,9 @@ Arclet is a native macOS utility that turns the space around the MacBook camera 
 
 ### Install a prebuilt app
 
-1. Open [GitHub Releases](https://github.com/Heyykrishnna/arclet/releases). If the release has an `Arclet-*.zip` app asset, download it. The **Source code (zip)** archive contains the project files for the build instructions below.
-2. Double-click the app ZIP in Finder to extract **Arclet.app**. Drag the extracted app into **Applications** and open that copy.
-3. For updates, quit Arclet from its menu bar menu before dragging in the new app. Choose **Replace** in Finder, then launch the updated copy. Arclet reads your existing preferences and local data from your user account.
+1. Download [Arclet for Apple silicon](https://github.com/Heyykrishnna/arclet/releases/latest/download/Arclet-macOS-arm64.dmg) from [GitHub Releases](https://github.com/Heyykrishnna/arclet/releases). You need macOS 14 or later.
+2. Open **Arclet-macOS-arm64.dmg**, drag **Arclet.app** onto **Applications**, then eject the disk image. If you already use Arclet, quit it from the menu bar before replacing it.
+3. Open **Arclet** from Applications. Look for its menu bar icon or press **⇧⌥Space** to open the notch. If macOS blocks the first launch, see the first-launch instructions below.
 
 ### Build from Git or a source ZIP
 
@@ -42,25 +42,27 @@ The build script compiles the release executable, generates the icon, bundles re
 
 | Symptom                                                                            | What to do                                                                                                                                                                                                                                                                                                             |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The ZIP only contains files such as `Package.swift`, `Sources/`, and `scripts/`.   | Build the source using the steps above. A prebuilt archive extracts to **Arclet.app**.                                                                                                                                                                                                                                 |
-| The download is incomplete, or Archive Utility cannot expand it.                   | Download the asset again from the release page. For a prebuilt ZIP, run `ditto -x -k ~/Downloads/Arclet-VERSION.zip .` from the folder where you want to extract it, substituting the downloaded filename.                                                                                                             |
+| The ZIP only contains files such as `Package.swift`, `Sources/`, and `scripts/`.   | Use **Arclet-macOS-arm64.dmg** in the release assets for the prebuilt app, or build the source using the steps above.                                                                                                                                                                                                                                 |
+| The disk image fails to mount or the download is incomplete.                   | Download the DMG again. For an integrity check, download the matching `.sha256` file and run `shasum -a 256 -c Arclet-macOS-arm64.dmg.sha256` from the download folder.                                                                                                             |
 | Terminal reports `invalid active developer path`, or `swift` is missing.           | Run `xcode-select --install` and finish the installer. Check `xcode-select -p` and `swift --version`. If you use full Xcode, select it in **Xcode → Settings → Locations → Command Line Tools**. [Apple's command-line tools guide](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools) |
 | The build cannot find `glassEffect` or `GlassEffectContainer`.                     | Run `xcrun --sdk macosx --show-sdk-version` to check the active SDK. Select tools with the macOS 26 SDK or later. If your Mac can run Arclet but cannot run those tools, use a prebuilt app or build on a Mac with a compatible toolchain.                                                                             |
 | `./scripts/build-app.zsh` reports `Permission denied` after extracting the source. | From the project root, run `zsh scripts/build-app.zsh`. If the shell reports that the script is missing, open the extracted repository folder first.                                                                                                                                                                   |
 | Finder asks for administrator credentials to copy to **Applications**.             | Use an **Applications** folder inside your home folder (`~/Applications`). The Claude Code integration expects `/Applications/Arclet.app`.                                                                                                                                                                             |
-| macOS cannot verify a local or trusted build.                                      | Attempt to open Arclet once, then go to **System Settings → Privacy & Security → Open Anyway**. Local builds are signed ad hoc by default. [Apple's Gatekeeper instructions](https://support.apple.com/en-us/102445)                                                                                                   |
-| macOS says Arclet is damaged, or `codesign --verify` reports a failure.            | Download the archive again or rebuild from a clean source copy. Verify the extracted app's signature before attempting another launch.                                                                                                                                                                                 |
+| macOS cannot verify a local or trusted build.                                      | The GitHub build is signed ad hoc. After downloading from the official release, try to open Arclet once, then use **System Settings → Privacy & Security → Open Anyway** if macOS blocks it. [Apple's Gatekeeper instructions](https://support.apple.com/en-us/102445)                                                                                                   |
+| macOS says Arclet is damaged, or `codesign --verify` reports a failure.            | Download the DMG again or rebuild from a clean source copy. Verify the installed app with `codesign --verify --strict /Applications/Arclet.app` before trying to open it again.                                                                                                                                          |
 | Arclet launched but no window appeared.                                            | Arclet opens as a menu bar utility. Click its menu bar icon or press **⇧⌥Space**. On an external display, look for the virtual notch at the top edge.                                                                                                                                                                  |
 | Media controls or the calendar are unavailable after installation.                 | In **System Settings → Privacy & Security**, check **Automation** for Arclet's access to your player and **Calendars** for Agenda.                                                                                                                                                                                     |
 | Arclet shows **Browser setup** for Chrome.                                         | In Chrome, choose **View → Developer → Allow JavaScript from Apple Events**. Return to Arclet and click **Check again**. Apple Music uses macOS Automation permission. [Chromium's AppleScript guide](https://chromium.googlesource.com/experimental/website/+/HEAD/site/developers/applescript.md)                    |
 
 ### Package a build for sharing
 
-Use `ditto` to preserve the app bundle's structure. For public distribution, sign with Developer ID and notarize the app before making the final ZIP. [Apple's distribution guidance](https://support.apple.com/en-us/102445)
+Build a drag-to-Applications disk image and SHA-256 file on an Apple silicon Mac.
 
 ```zsh
-ditto -c -k --keepParent dist/Arclet.app dist/Arclet-app.zip
+./scripts/build-dmg.zsh
 ```
+
+The script writes `dist/Arclet-macOS-arm64.dmg` and its matching `.sha256` file. For Gatekeeper to verify a public build automatically, use Developer ID signing and Apple notarization. [Apple’s distribution guidance](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)
 
 ---
 
