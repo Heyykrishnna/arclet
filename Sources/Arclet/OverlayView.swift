@@ -279,7 +279,17 @@ struct OverlayView: View {
     .padding(.bottom, PanelLayout.bottomInset)
     .foregroundStyle(Ink.text)
     .overlay(alignment: .bottom) {
-      if let message = workspace.notification {
+      if let notice = workspace.lowBatteryNotice {
+        NotchNoticeRow(notice: notice, accent: compactAccent, now: Date())
+          .frame(maxWidth: 306)
+          .background(.black.opacity(0.92), in: RoundedRectangle(cornerRadius: 12))
+          .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
+          .padding(.horizontal, layout.horizontalPadding)
+          .padding(.bottom, PanelLayout.footerHeight + PanelLayout.bottomInset)
+          .transition(motionEnabled ? .offset(y: 6).combined(with: .opacity) : .identity)
+          .allowsHitTesting(false)
+          .accessibilityAddTraits(.updatesFrequently)
+      } else if let message = workspace.notification {
         Text(message)
           .font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.text)
           .padding(.horizontal, 12).padding(.vertical, 7)
