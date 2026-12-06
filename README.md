@@ -108,7 +108,8 @@ Click or drag across the bottom dock to change sections. A short underline marks
 
 ## Notch widgets
 
-- The **Home** monitor shows CPU and memory in separate rows and reads both from macOS once a second while Home is open. Each graph covers the last minute. CPU shows the share of time all cores spent working. Memory in use includes wired and compressed memory and excludes reclaimable caches. Gaps indicate unavailable samples.
+- **Low battery** shows a notch alert with the current charge when the Mac reaches 15%, 10%, or 5% on battery power. The alert clears when you plug in, and a warned threshold rearms after the battery charges two percentage points above it.
+- The **Home** monitor shows CPU and memory in separate rows and reads both from macOS once a second while Arclet runs (including in the background when the notch is collapsed). Each graph covers the last minute. CPU shows the share of time all cores spent working. Memory in use includes wired and compressed memory and excludes reclaimable caches. Gaps indicate unavailable samples.
 - **Media** identifies available Bluetooth audio outputs and shows the selected device in its output picker. When the Mac switches to or from Bluetooth audio, the compact notch shows the new route.
 - **Controls** in the panel header and **Tools** adjusts the active sound output and the selected display’s brightness when supported. Changes from macOS also update the sliders and show a brief level bar in the compact notch. Displays without native brightness support and audio devices that manage their own volume show an unavailable state. Click a compact reminder or level bar to open its section.
 - In **Settings → Live Activities**, you can toggle the reminder, Bluetooth notice, sound bar, brightness bar, and other compact activities independently. In **Settings → Media**, choose the active player, whether paused artwork stays in the notch, and whether the expanded player shows the output picker.
