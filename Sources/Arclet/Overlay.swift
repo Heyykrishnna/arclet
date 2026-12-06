@@ -136,6 +136,8 @@ final class OverlayController {
   private var agendaRefreshTick = 0
   private var lastUpcomingEventID: String?
   private var batteryMonitor: BatteryMonitor?
+  private var lowBatteryAlerts = LowBatteryAlerts()
+  private var lowBatteryTask: Task<Void, Never>?
   private var presentationResizeTask: Task<Void, Never>?
   private var powerHUDTask: Task<Void, Never>?
   private var pendingPowerCollapse: UUID?
@@ -232,6 +234,7 @@ final class OverlayController {
     presentationResizeTask?.cancel()
     noticeTask?.cancel()
     batteryMonitor?.stop()
+    lowBatteryTask?.cancel()
     pendingOpen = nil
     displayObservers.forEach(NotificationCenter.default.removeObserver)
     if let localEvents { NSEvent.removeMonitor(localEvents) }
