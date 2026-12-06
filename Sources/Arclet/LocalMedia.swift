@@ -124,3 +124,173 @@ enum LocalMediaArtwork {
   }
 }
 
+enum LocalMediaParser {
+  static func parseQuickTime(
+    _ raw: String,
+    now: Date = Date()
+  ) -> Track? {
+    guard !raw.isEmpty else { return nil }
+    let fields = raw.components(separatedBy: "\u{1f}")
+    guard fields.count == 6 else { return nil }
+    let fileURL = LocalMediaFile.fileURL(fromPathOrURL: fields[1])
+    let title = LocalMediaFile.cleanTitle(
+      fields[0], fileURL: fileURL, playerName: Player.quickTime.rawValue)
+    guard !title.isEmpty else { return nil }
+    let playing = fields[2].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "true"
+    let position = parseNumber(fields[3]) ?? 0
+    let duration = parseNumber(fields[4]) ?? 0
+    let rateValue = parseNumber(fields[5])
+    let playbackRate =
+      rateValue.flatMap { (0...16).contains($0) ? $0 : nil } ?? (playing ? 1.0 : 0.0)
+    let folderArtist = fileURL.map { $0.deletingLastPathComponent().lastPathComponent }
+      .flatMap { $0.isEmpty ? nil : $0 }
+    return Track(
+      title: title,
+      artist: folderArtist ?? Player.quickTime.rawValue,
+      album: "",
+      player: .quickTime,
+      playing: playing,
+      position: min(604_800, max(0, position)),
+      duration: min(604_800, max(0, duration)),
+      artworkReference: fileURL?.absoluteString ?? "",
+      sampledAt: now,
+      sourceURL: fileURL,
+      siteName: Player.quickTime.rawValue,
+      playbackRate: playbackRate
+    )
+  }
+
+  static func parseVLC(
+    _ raw: String,
+    now: Date = Date()
+  ) -> Track? {
+    guard !raw.isEmpty else { return nil }
+    let fields = raw.components(separatedBy: "\u{1f}")
+    guard fields.count == 5 else { return nil }
+    let fileURL = LocalMediaFile.fileURL(fromPathOrURL: fields[1])
+    let title = LocalMediaFile.cleanTitle(
+      fields[0], fileURL: fileURL, playerName: Player.vlc.rawValue)
+    guard !title.isEmpty else { return nil }
+    let playing = fields[2].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "true"
+    let position = parseNumber(fields[3]) ?? 0
+    let duration = parseNumber(fields[4]) ?? 0
+    return Track(
+      title: title,
+      artist: Player.vlc.rawValue,
+      album: "",
+      player: .vlc,
+      playing: playing,
+      position: min(604_800, max(0, position)),
+      duration: min(604_800, max(0, duration)),
+      artworkReference: fileURL?.absoluteString ?? "",
+      sampledAt: now,
+      sourceURL: fileURL,
+      siteName: Player.vlc.rawValue,
+      playbackRate: playing ? 1 : 0
+    )
+  }
+
+  static func trackForAudioPlayer(
+    player: Player,
+    audioActive: Bool,
+    windowTitle: String?,
+    documentURL: URL?,
+    duration: Double = 0,
+    hint: Track?,
+    now: Date = Date()
+  ) -> Track? {
+    let rawTitle = windowTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let resolvedTitle = LocalMediaFile.cleanTitle(
+      rawTitle, fileURL: documentURL, playerName: player.rawValue)
+    let fallbackTitle =
+      hint.map { LocalMediaFile.cleanTitle($0.title, fileURL: $0.sourceURL) } ?? ""
+    let title: String
+    if !resolvedTitle.isEmpty, resolvedTitle != player.rawValue {
+      title = resolvedTitle
+    } else if !fallbackTitle.isEmpty, fallbackTitle != player.rawValue {
+      title = fallbackTitle
+    } else if audioActive {
+      title = player.rawValue
+    } else {
+      return nil
+    }
+
+    let sourceURL = documentURL ?? (title == fallbackTitle ? hint?.sourceURL : nil)
+    let resolvedDuration =
+      duration > 0 ? duration : (title == fallbackTitle ? (hint?.duration ?? 0) : 0)
+    let isSameTrack =
+      hint?.player == player && (hint?.title == title || hint?.title == player.rawValue)
+    let position: Double
+    if isSameTrack, let hint {
+      position = hint.elapsed(at: now)
+    } else {
+      position = 0
+    }
+
+    if !audioActive {
+      let hasLocalMediaDocument = documentURL.map(LocalMediaFile.isMediaFileURL) ?? false
+      guard isSameTrack || hasLocalMediaDocument else { return nil }
+      if rawTitle == player.rawValue, documentURL == nil, hint == nil { return nil }
+    }
+
+    return Track(
+      title: title,
+      artist: player.rawValue,
+      album: "",
+      player: player,
+      playing: audioActive,
+      position: min(604_800, max(0, position)),
+      duration: min(604_800, max(0, resolvedDuration)),
+      artworkReference: sourceURL?.absoluteString ?? "",
+      sampledAt: now,
+      sourceURL: sourceURL,
+      siteName: "Local Player",
+      playbackRate: audioActive ? 1 : 0
+    )
+  }
+
+  private static func parseNumber(_ raw: String) -> Double? {
+    let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+      .replacingOccurrences(of: ",", with: ".")
+    guard let value = Double(cleaned), value.isFinite else { return nil }
+    return value
+  }
+}
+
+enum LocalWindowInspector {
+  @MainActor
+  static func readWindowMetadata(bundleIdentifier: String) -> (title: String?, documentURL: URL?) {
+    guard AXIsProcessTrusted(),
+      let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
+        .first(where: { !$0.isTerminated })
+    else { return (nil, nil) }
+
+    let axApp = AXUIElementCreateApplication(app.processIdentifier)
+    var candidateWindow =
+      copyWindow(axApp, kAXFocusedWindowAttribute)
+      ?? copyWindow(axApp, kAXMainWindowAttribute)
+    if candidateWindow == nil,
+      let list = copyAttribute(axApp, kAXWindowsAttribute) as? [AXUIElement]
+    {
+      candidateWindow = list.first
+    }
+    guard let window = candidateWindow else { return (nil, nil) }
+    let title = copyAttribute(window, kAXTitleAttribute) as? String
+    let docRaw = copyAttribute(window, kAXDocumentAttribute) as? String
+    let docURL = docRaw.flatMap(LocalMediaFile.fileURL(fromPathOrURL:))
+    return (title, docURL)
+  }
+
+  private static func copyWindow(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+    guard let value = copyAttribute(element, attribute),
+      CFGetTypeID(value) == AXUIElementGetTypeID()
+    else { return nil }
+    return (value as! AXUIElement)
+  }
+
+  private static func copyAttribute(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    let status = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+    return status == .success ? value : nil
+  }
+}
