@@ -34,3 +34,19 @@ func lowBatteryAlertsUseMostUrgentLevelAndRearmOnlyAfterChargeRecovery() {
   #expect(alerts.update(.init(percent: 13, charging: false)) == .low)
   #expect(alerts.update(.init(percent: 9, charging: false)) == .veryLow)
 }
+
+@Test @MainActor
+func lowBatteryNoticeTakesPrecedenceAndTracksLivePercentages() throws {
+  let suite = "app.arclet.low-battery-alerts.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  workspace.compactNotice = .brightness(0.42)
+  workspace.battery = .init(percent: 10, charging: false)
+  workspace.lowBatteryAlert = .veryLow
+  #expect(workspace.visibleCompactNotice == .lowBattery(.veryLow, percent: 10))
+  workspace.battery = .init(percent: 9, charging: false)
+  #expect(workspace.visibleCompactNotice?.summary == "Low battery, 9% remaining")
+  workspace.battery = .init(percent: 9, charging: false, onACPower: true)
+  #expect(workspace.visibleCompactNotice == .brightness(0.42))
+}
