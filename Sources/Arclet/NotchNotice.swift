@@ -72,6 +72,14 @@ struct NotchNoticeRow: View {
           value: muted ? 0 : value)
       case .brightness(let value):
         level("Brightness", icon: "sun.max.fill", value: value)
+      case .lowBattery(let level, let percent):
+        let tint =
+          level == .critical
+          ? Color(red: 1, green: 0.42, blue: 0.38)
+          : Color(red: 1, green: 0.74, blue: 0.39)
+        self.level(
+          "Low Battery", icon: level == .critical ? "battery.0" : "battery.25",
+          value: Double(percent) / 100, warning: tint)
       }
     }
     .font(.system(size: 13, weight: .medium))
