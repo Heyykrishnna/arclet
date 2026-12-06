@@ -493,7 +493,7 @@ enum FaviconResolver {
 }
 
 
-private struct BrowserTabCandidate {
+struct BrowserTabCandidate: Equatable {
   let windowIndex: Int
   let tabIndex: Int
   let active: Bool
@@ -501,10 +501,57 @@ private struct BrowserTabCandidate {
   let title: String
 }
 
+enum BrowserTabSelection {
+  static func prioritize(
+    tabs: [BrowserTabCandidate], audioActive: Bool, retaining track: Track?
+  ) -> (retained: BrowserTabCandidate?, knownCount: Int, ordered: [BrowserTabCandidate]) {
+    var retainedTab: BrowserTabCandidate?
+    if let track, let url = track.sourceURL {
+      let matching = tabs.filter { $0.url == url }
+      retainedTab =
+        matching.first {
+          $0.windowIndex == track.tabWindowIndex && $0.tabIndex == track.tabIndex
+        } ?? matching.first
+    }
+    let knownTabs = tabs.filter { BrowserMediaSite.isKnownMediaPage(url: $0.url) }
+    var ordered: [BrowserTabCandidate] = []
+    func appendUnique(_ candidate: BrowserTabCandidate) {
+      guard
+        !ordered.contains(where: {
+          $0.windowIndex == candidate.windowIndex && $0.tabIndex == candidate.tabIndex
+        })
+      else { return }
+      ordered.append(candidate)
+    }
+
+    if let retainedTab {
+      appendUnique(retainedTab)
+    }
+    let sortedKnown = knownTabs.sorted { lhs, rhs in
+      if lhs.active != rhs.active { return lhs.active && !rhs.active }
+      return lhs.windowIndex < rhs.windowIndex
+    }
+    for candidate in sortedKnown {
+      appendUnique(candidate)
+    }
+    if audioActive {
+      let activeTabs = tabs.filter(\.active).sorted { $0.windowIndex < $1.windowIndex }
+      for candidate in activeTabs {
+        appendUnique(candidate)
+      }
+      if ordered.isEmpty, let firstTab = tabs.first {
+        appendUnique(firstTab)
+      }
+    }
+    return (retainedTab, knownTabs.count, ordered)
+  }
+}
+
 private actor MusicScripts {
   private static let mediaElementJS = """
     const media = [...document.querySelectorAll('video, audio')];
-    const a = media.find(e => !e.paused && !e.ended)
+    const a = media.find(e => !e.paused && !e.ended && !e.muted && e.volume > 0)
+      || media.find(e => !e.paused && !e.ended)
       || media.find(e => Number.isFinite(e.duration) && e.duration > 0) || media[0];
     """
 
@@ -517,7 +564,8 @@ private actor MusicScripts {
       const artist = ms?.artist || '';
       const album = ms?.album || '';
       const art = ms?.artwork?.at(-1)?.src || '';
-      const playing = a ? !a.paused && !a.ended : navigator.mediaSession?.playbackState === 'playing';
+      const hasAudible = a && !a.paused && !a.ended && ((!a.muted && a.volume > 0) || Boolean(ms));
+      const playing = Boolean(hasAudible || navigator.mediaSession?.playbackState === 'playing');
       const hasPosition = a && Number.isFinite(a.currentTime);
       const pos = hasPosition ? a.currentTime : 0;
       const dur = a && Number.isFinite(a.duration) ? a.duration : 0;
@@ -700,45 +748,21 @@ private actor MusicScripts {
     let tabs = try browserTabs(player)
     guard !tabs.isEmpty else { return nil }
 
-    var retainedTab: BrowserTabCandidate?
-    if let track, let url = track.sourceURL {
-      let matching = tabs.filter { $0.url == url }
-      retainedTab =
-        matching.first {
-          $0.windowIndex == track.tabWindowIndex && $0.tabIndex == track.tabIndex
-        } ?? matching.first
-    }
-    let knownTabs = tabs.filter { BrowserMediaSite.isKnownMediaPage(url: $0.url) }
-    let prioritized: [BrowserTabCandidate]
-    if !knownTabs.isEmpty {
-      prioritized = knownTabs.sorted { lhs, rhs in
-        if lhs.active != rhs.active { return lhs.active && !rhs.active }
-        return lhs.windowIndex < rhs.windowIndex
-      }
-    } else if audioActive {
-      let activeTabs = tabs.filter(\.active).sorted { $0.windowIndex < $1.windowIndex }
-      prioritized = activeTabs.isEmpty ? Array(tabs.prefix(1)) : activeTabs
-    } else if retainedTab != nil {
-      prioritized = []
-    } else {
-      return nil
-    }
+    let selection = BrowserTabSelection.prioritize(
+      tabs: tabs, audioActive: audioActive, retaining: track)
+    let retainedTab = selection.retained
+    let knownCount = selection.knownCount
+    let candidates = selection.ordered
+    guard !candidates.isEmpty else { return nil }
 
-    let candidates =
-      if let retainedTab {
-        [retainedTab]
-          + prioritized.filter {
-            $0.windowIndex != retainedTab.windowIndex || $0.tabIndex != retainedTab.tabIndex
-          }
-      } else {
-        prioritized
-      }
+    var retainedFallback: Track?
     var fallbackTrack: Track?
     var inspectionFailure: (any Error)?
-    for candidate in candidates.prefix(3) {
+    for candidate in candidates.prefix(5) {
       let retaining =
         candidate.windowIndex == retainedTab?.windowIndex
         && candidate.tabIndex == retainedTab?.tabIndex
+      let knownMedia = BrowserMediaSite.isKnownMediaPage(url: candidate.url)
       let js: BrowserJSMetadata?
       let needsBrowserSetup: Bool
       do {
@@ -759,26 +783,36 @@ private actor MusicScripts {
         blockedTrack.tabIndex = candidate.tabIndex
         blockedTrack.playbackRate = nil
         blockedTrack.needsBrowserSetup = true
-        return blockedTrack
+        if audioActive || knownMedia {
+          return blockedTrack
+        }
       }
-      var track = BrowserMediaSite.buildTrack(
+      let allowAudioFallback =
+        audioActive
+        && (retaining
+          || (knownMedia && (candidate.active || knownCount == 1))
+          || (!needsBrowserSetup && candidate.active)
+          || (needsBrowserSetup && knownCount == 0 && retainedTab == nil && candidate.active))
+      var built = BrowserMediaSite.buildTrack(
         rawTitle: candidate.title,
         url: candidate.url,
         player: player,
         jsMetadata: js,
-        audioActive: audioActive && (candidate.active || knownTabs.count == 1),
+        audioActive: allowAudioFallback,
         windowIndex: candidate.windowIndex,
         tabIndex: candidate.tabIndex,
         retainPaused: retaining
       )
-      track?.needsBrowserSetup = needsBrowserSetup
-      if let track {
-        if retaining || track.playing { return track }
-        if fallbackTrack == nil { fallbackTrack = track }
+      built?.needsBrowserSetup = needsBrowserSetup
+      if let built {
+        if built.playing { return built }
+        if retaining, retainedFallback == nil { retainedFallback = built }
+        if fallbackTrack == nil { fallbackTrack = built }
       }
     }
-    if fallbackTrack == nil, let inspectionFailure { throw inspectionFailure }
-    return fallbackTrack
+    if let preserved = retainedFallback ?? fallbackTrack { return preserved }
+    if let inspectionFailure { throw inspectionFailure }
+    return nil
   }
 
   private func browserTabs(_ player: Player) throws -> [BrowserTabCandidate] {
