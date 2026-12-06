@@ -1,5 +1,4 @@
 import AppKit
-import CoreAudio
 import Observation
 
 enum Player: String, CaseIterable, Identifiable, Sendable {
@@ -493,71 +492,6 @@ enum FaviconResolver {
   }
 }
 
-private enum BrowserAudioProbe {
-  static func isOutputtingAudio(bundleIdentifier: String) -> Bool {
-    guard #available(macOS 14.2, *) else { return false }
-    let system = AudioObjectID(kAudioObjectSystemObject)
-    var listAddress = address(kAudioHardwarePropertyProcessObjectList)
-    var byteCount: UInt32 = 0
-    guard AudioObjectGetPropertyDataSize(system, &listAddress, 0, nil, &byteCount) == noErr,
-      byteCount > 0
-    else { return false }
-    var ids = [AudioObjectID](
-      repeating: kAudioObjectUnknown, count: Int(byteCount) / MemoryLayout<AudioObjectID>.stride)
-    let status = ids.withUnsafeMutableBytes { access in
-      guard let storage = access.baseAddress else {
-        return OSStatus(kAudioHardwareBadPropertySizeError)
-      }
-      return AudioObjectGetPropertyData(system, &listAddress, 0, nil, &byteCount, storage)
-    }
-    guard status == noErr else { return false }
-    let pids = Set(
-      NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).map(
-        \.processIdentifier))
-    for id in ids where id != kAudioObjectUnknown {
-      var matched = false
-      var pid: pid_t = 0
-      var pidSize = UInt32(MemoryLayout<pid_t>.size)
-      var pidAddress = address(kAudioProcessPropertyPID)
-      if AudioObjectGetPropertyData(id, &pidAddress, 0, nil, &pidSize, &pid) == noErr,
-        pids.contains(pid)
-      {
-        matched = true
-      }
-      if !matched {
-        var bundleAddress = address(kAudioProcessPropertyBundleID)
-        var bundleSize = UInt32(MemoryLayout<CFString?>.size)
-        var bundle: CFString?
-        let bundleStatus = withUnsafeMutablePointer(to: &bundle) { pointer in
-          AudioObjectGetPropertyData(id, &bundleAddress, 0, nil, &bundleSize, pointer)
-        }
-        if bundleStatus == noErr, let bundle {
-          let value = bundle as String
-          if value == bundleIdentifier || value.hasPrefix(bundleIdentifier + ".") {
-            matched = true
-          }
-        }
-      }
-      guard matched else { continue }
-      var running: UInt32 = 0
-      var runningSize = UInt32(MemoryLayout<UInt32>.size)
-      var outputAddress = address(kAudioProcessPropertyIsRunningOutput)
-      if AudioObjectGetPropertyData(id, &outputAddress, 0, nil, &runningSize, &running) == noErr,
-        running != 0
-      {
-        return true
-      }
-    }
-    return false
-  }
-
-  private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress
-  {
-    AudioObjectPropertyAddress(
-      mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain)
-  }
-}
 
 private struct BrowserTabCandidate {
   let windowIndex: Int
@@ -593,9 +527,24 @@ private actor MusicScripts {
     })()
     """
 
-  func metadata(_ player: Player, retaining track: Track? = nil) throws -> Track? {
+  func metadata(_ player: Player, retaining track: Track? = nil) async throws -> Track? {
     try Task.checkCancellation()
-    if player.isBrowser { return try browserMetadata(player, retaining: track) }
+    if player.isBrowser { return try await browserMetadata(player, retaining: track) }
+    switch player {
+    case .music, .spotify, .tv:
+      return try appleTrackMetadata(player)
+    case .quickTime:
+      return try quickTimeMetadata()
+    case .vlc:
+      return try vlcMetadata()
+    case .iina, .potPlayer, .infuse, .elmedia, .mpv:
+      return await audioPlayerMetadata(player, retaining: track)
+    case .chrome, .safari, .arc, .brave, .edge:
+      return nil
+    }
+  }
+
+  private func appleTrackMetadata(_ player: Player) throws -> Track? {
     let script = """
       with timeout of 4 seconds
         tell application \(player.scriptTarget)
@@ -633,8 +582,121 @@ private actor MusicScripts {
     )
   }
 
-  private func browserMetadata(_ player: Player, retaining track: Track?) throws -> Track? {
-    let audioActive = BrowserAudioProbe.isOutputtingAudio(bundleIdentifier: player.id)
+  private func quickTimeMetadata() throws -> Track? {
+    let script = """
+      with timeout of 4 seconds
+        tell application id "com.apple.QuickTimePlayerX"
+          if (count of documents) is 0 then return ""
+          set chosenDoc to missing value
+          repeat with d in documents
+            set isPlaying to false
+            set docDur to 0
+            set docFile to ""
+            try
+              set isPlaying to playing of d
+            end try
+            try
+              set docDur to duration of d
+            end try
+            try
+              set docFile to POSIX path of (file of d as alias)
+            end try
+            if isPlaying or docFile is not "" or docDur > 0 then
+              set chosenDoc to d
+              if isPlaying then exit repeat
+            end if
+          end repeat
+          if chosenDoc is missing value then return ""
+          set docName to name of chosenDoc as text
+          set docTime to 0
+          set docDur to 0
+          set docRate to 0
+          set isPlaying to false
+          set docFile to ""
+          try
+            set isPlaying to playing of chosenDoc
+          end try
+          try
+            set docTime to current time of chosenDoc
+          end try
+          try
+            set docDur to duration of chosenDoc
+          end try
+          try
+            set docRate to rate of chosenDoc
+          end try
+          try
+            set docFile to POSIX path of (file of chosenDoc as alias)
+          end try
+          set fieldSeparator to character id 31
+          return docName & fieldSeparator & docFile & fieldSeparator & (isPlaying as text) & fieldSeparator & (docTime as text) & fieldSeparator & (docDur as text) & fieldSeparator & (docRate as text)
+        end tell
+      end timeout
+      """
+    return LocalMediaParser.parseQuickTime(try run(script))
+  }
+
+  private func vlcMetadata() throws -> Track? {
+    let script = """
+      with timeout of 4 seconds
+        tell application id "org.videolan.vlc"
+          set itemName to ""
+          try
+            set itemName to name of current item as text
+          end try
+          if itemName is "" then return ""
+          set itemPath to ""
+          try
+            set itemPath to path of current item as text
+          end try
+          set isPlaying to false
+          try
+            set isPlaying to playing
+          end try
+          set pos to 0
+          try
+            set pos to current time
+          end try
+          set dur to 0
+          try
+            set dur to duration of current item
+          end try
+          set fieldSeparator to character id 31
+          return itemName & fieldSeparator & itemPath & fieldSeparator & (isPlaying as text) & fieldSeparator & (pos as text) & fieldSeparator & (dur as text)
+        end tell
+      end timeout
+      """
+    return LocalMediaParser.parseVLC(try run(script))
+  }
+
+  private func audioPlayerMetadata(_ player: Player, retaining track: Track?) async -> Track? {
+    let audioActive = await AppAudioInventory.isOutputtingAudio(bundleIdentifier: player.id)
+    let windowInfo = await LocalWindowInspector.readWindowMetadata(bundleIdentifier: player.id)
+    let documentURL = windowInfo.documentURL
+    let duration: Double
+    if let documentURL {
+      if let hintDuration = track?.sourceURL == documentURL ? track?.duration : nil,
+        hintDuration > 0
+      {
+        duration = hintDuration
+      } else {
+        duration = await LocalMediaArtwork.duration(for: documentURL)
+      }
+    } else {
+      duration = 0
+    }
+    return LocalMediaParser.trackForAudioPlayer(
+      player: player,
+      audioActive: audioActive,
+      windowTitle: windowInfo.title,
+      documentURL: documentURL,
+      duration: duration,
+      hint: track
+    )
+  }
+
+  private func browserMetadata(_ player: Player, retaining track: Track?) async throws -> Track? {
+    let audioActive = await AppAudioInventory.isOutputtingAudio(bundleIdentifier: player.id)
     let tabs = try browserTabs(player)
     guard !tabs.isEmpty else { return nil }
 
@@ -813,7 +875,7 @@ private actor MusicScripts {
       let cols = row.components(separatedBy: "\u{1f}")
       guard cols.count == 5,
         let wIdx = Int(cols[0]), let tIdx = Int(cols[1]),
-        let url = URL(string: cols[3]), BrowserMediaSite.isSupportedWebURL(url)
+        let url = URL(string: cols[3]), BrowserMediaSite.isSupportedBrowserURL(url)
       else { return nil }
       return BrowserTabCandidate(
         windowIndex: wIdx, tabIndex: tIdx, active: cols[2] == "1", url: url, title: cols[4])
@@ -852,7 +914,105 @@ private actor MusicScripts {
     return output
   }
 
-  private func performNative(_ action: MediaAction, player: Player) throws -> PlaybackSample? {
+  private func performQuickTime(_ action: MediaAction, track: Track) throws -> PlaybackSample? {
+    let targetSelector =
+      track.sourceURL.map {
+        let escaped = $0.path.replacingOccurrences(of: "\\", with: "\\\\")
+          .replacingOccurrences(of: "\"", with: "\\\"")
+        return """
+          set chosenDoc to front document
+          repeat with d in documents
+            try
+              if (POSIX path of (file of d as alias)) is "\(escaped)" then
+                set chosenDoc to d
+                exit repeat
+              end if
+            end try
+          end repeat
+          """
+      } ?? "set chosenDoc to front document"
+    let commandBlock: String
+    switch action {
+    case .setPlaying(let playing):
+      let verb = playing ? "play chosenDoc" : "pause chosenDoc"
+      commandBlock = """
+        if (playing of chosenDoc) is not \(playing) then
+          \(verb)
+          if (playing of chosenDoc) is not \(playing) then
+            delay 0.08
+          end if
+        end if
+        set stateText to "paused"
+        if playing of chosenDoc then set stateText to "playing"
+        return stateText & (character id 31) & (current time of chosenDoc as text)
+        """
+    case .seek(let seconds):
+      let target = max(0, seconds.isFinite ? seconds : 0)
+      commandBlock = "set current time of chosenDoc to \(target)\nreturn \"\""
+    case .next, .previous:
+      let delta = action == .next ? 15.0 : -15.0
+      commandBlock = """
+        set nextPos to (current time of chosenDoc) + (\(delta))
+        set maxDur to duration of chosenDoc
+        if nextPos < 0 then set nextPos to 0
+        if maxDur > 0 and nextPos > maxDur then set nextPos to maxDur
+        set current time of chosenDoc to nextPos
+        return ""
+        """
+    }
+    let output = try run(
+      """
+      with timeout of 4 seconds
+        tell application id "com.apple.QuickTimePlayerX"
+          if (count of documents) is 0 then error number -1728
+          \(targetSelector)
+          \(commandBlock)
+        end tell
+      end timeout
+      """)
+    guard case .setPlaying = action else { return nil }
+    return try playbackSample(from: output)
+  }
+
+  private func performVLC(_ action: MediaAction) throws -> PlaybackSample? {
+    let body: String
+    switch action {
+    case .setPlaying(let playing):
+      body = """
+        if playing is not \(playing) then
+          play
+          if playing is not \(playing) then
+            delay 0.08
+          end if
+        end if
+        set stateText to "paused"
+        if playing then set stateText to "playing"
+        return stateText & (character id 31) & (current time as text)
+        """
+    case .seek(let seconds):
+      body = "set current time to \(max(0, seconds.isFinite ? seconds : 0))\nreturn \"\""
+    case .next:
+      body = "next\nreturn \"\""
+    case .previous:
+      body = "previous\nreturn \"\""
+    }
+    let output = try run(
+      """
+      with timeout of 4 seconds
+        tell application id "org.videolan.vlc"
+          \(body)
+        end tell
+      end timeout
+      """)
+    guard case .setPlaying = action else { return nil }
+    return try playbackSample(from: output)
+  }
+
+  private func performNative(_ action: MediaAction, track: Track) throws -> PlaybackSample? {
+    let player = track.player
+    if player == .quickTime { return try performQuickTime(action, track: track) }
+    if player == .vlc { return try performVLC(action) }
+    guard player.supportsTransportCommands else { return nil }
     let body: String
     if case .setPlaying(let playing) = action {
       body = """
@@ -893,7 +1053,7 @@ private actor MusicScripts {
 
   func perform(_ action: MediaAction, on track: Track) throws -> PlaybackSample? {
     try Task.checkCancellation()
-    guard track.player.isBrowser else { return try performNative(action, player: track.player) }
+    guard track.player.isBrowser else { return try performNative(action, track: track) }
 
     guard let wIdx = track.tabWindowIndex, let tIdx = track.tabIndex, let url = track.sourceURL
     else {
@@ -1007,13 +1167,14 @@ private actor MusicScripts {
   }
 
   func musicArtwork(matching track: Track) throws -> Data? {
+    guard track.player == .music || track.player == .tv else { return nil }
     let target = FileManager.default.temporaryDirectory.appendingPathComponent(
       "arclet-art-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: target) }
     let script = """
       on run argv
         with timeout of 4 seconds
-          tell application "/System/Applications/Music.app"
+          tell application \(track.player.scriptTarget)
             if player state is stopped then return ""
             if (name of current track as text) is not (item 2 of argv) then return ""
             if (item 3 of argv) is not "" and (persistent ID of current track as text) is not (item 3 of argv) then return ""
