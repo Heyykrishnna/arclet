@@ -146,6 +146,12 @@ final class Workspace {
   var volumeHUDVisible = false
   var powerHUD: PowerHUDState?
   var compactNotice: NotchNotice?
+  var lowBatteryAlert: LowBatteryLevel?
+
+  var lowBatteryNotice: NotchNotice? {
+    guard let lowBatteryAlert, let battery, !battery.pluggedIn else { return nil }
+    return .lowBattery(lowBatteryAlert, percent: battery.percent)
+  }
   var onSoundChanged: (@MainActor () -> Void)?
   private var clipboardChange = NSPasteboard.general.changeCount
   private var noticeTask: Task<Void, Never>?
