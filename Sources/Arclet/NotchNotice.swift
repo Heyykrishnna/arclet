@@ -23,6 +23,7 @@ enum NotchNotice: Equatable {
     case .sound(let value, let muted):
       muted ? "Sound muted" : "Sound \(Int((value * 100).rounded()))%"
     case .brightness(let value): "Brightness \(Int((value * 100).rounded()))%"
+    case .lowBattery(_, let percent): "Low battery, \(percent)% remaining"
     }
   }
 
