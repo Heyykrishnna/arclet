@@ -714,7 +714,9 @@ final class OverlayController {
   }
 
   private func handlePowerChange(status: BatteryStatus?, transition: PowerTransition?) {
+    if status?.pluggedIn != false { dismissLowBatteryAlert() }
     workspace.battery = status
+    if let level = lowBatteryAlerts.update(status) { showLowBatteryAlert(level) }
     guard let transition, let status, workspace.showLive else { return }
     powerHUDTask?.cancel()
     pendingPowerCollapse = nil
