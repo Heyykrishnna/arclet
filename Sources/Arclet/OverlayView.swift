@@ -143,11 +143,11 @@ struct OverlayView: View {
   }
 
   private func openCompactActivity() {
-    switch workspace.compactNotice {
+    switch workspace.visibleCompactNotice {
     case .calendar: workspace.select(.calendar, animated: false)
     case .audioRoute: workspace.select(.media, animated: false)
     case .sound, .brightness: workspace.select(.tools, tool: .controls, animated: false)
-    case nil: break
+    case .lowBattery, nil: break
     }
     chipAction()
   }
