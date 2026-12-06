@@ -1,0 +1,20 @@
+import AppKit
+import SwiftUI
+import Testing
+
+@testable import Arclet
+
+@Test
+func lowBatteryAlertsFireOnceAtEachThresholdWhileDischarging() {
+  var alerts = LowBatteryAlerts()
+
+  #expect(alerts.update(.init(percent: 16, charging: false)) == nil)
+  #expect(alerts.update(.init(percent: 15, charging: false)) == .low)
+  #expect(alerts.update(.init(percent: 15, charging: false)) == nil)
+  #expect(alerts.update(nil) == nil)
+  #expect(alerts.update(.init(percent: 14, charging: false)) == nil)
+  #expect(alerts.update(.init(percent: 10, charging: false)) == .veryLow)
+  #expect(alerts.update(.init(percent: 9, charging: false)) == nil)
+  #expect(alerts.update(.init(percent: 5, charging: false)) == .critical)
+  #expect(alerts.update(.init(percent: 4, charging: false)) == nil)
+}
