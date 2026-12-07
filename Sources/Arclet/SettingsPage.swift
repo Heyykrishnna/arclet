@@ -140,6 +140,22 @@ struct SettingsPage: View {
             ) {
               quitApp()
             }
+          }
+        }
+      }
+    }
+  }
+
+  private static var versionSummary: String {
+    let info = Bundle.main.infoDictionary
+    let version = info?["CFBundleShortVersionString"] as? String ?? "1.8.3"
+    let build = info?["CFBundleVersion"] as? String ?? "22"
+    return "v\(version) (\(build))"
+  }
+
+  private func quitApp() {
+    feedback(.boundary)
+    quit()
   }
 
   private func shortcut(_ title: String, spoken: String) -> some View {
