@@ -277,6 +277,24 @@ enum AgentUsageLogs {
       ].compactMap { id, label, value in
         AgentRateWindow(id: id, label: label, usedPercent: value, resetsAt: nil)
       }
+      if !windows.isEmpty {
+        return AgentSessionUsage(
+          model: nil, modelID: nil, effort: nil, sampledAt: timestamp, tokens: nil,
+          contextCapacity: nil, contextRemaining: nil, contextRemainingPercent: nil,
+          windows: windows)
+      }
+    }
+    return nil
+  }
+}
+
+private struct ClaudeDesktopHistory: Decodable {
+  let samples: [Sample]
+
+  struct Sample: Decodable {
+    let t: Double
+    let u: [String: Double]
+  }
 }
 
 private struct CodexEvent: Decodable {
