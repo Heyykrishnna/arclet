@@ -131,3 +131,21 @@ struct AgentRateWindowMeter: View {
       + segment.rawValue.lowercased()
   }
 
+  private func resetLabel(_ reset: Date) -> some View {
+    Text("Resets \(countdown(to: reset))")
+      .font(.system(size: 9, weight: .medium))
+      .foregroundStyle(resetColor(window.resetLevel(at: now)))
+      .monospacedDigit()
+      .lineLimit(1)
+      .frame(height: 17)
+      .help(reset.formatted(date: .abbreviated, time: .standard))
+  }
+
+  private func resetColor(_ level: ResetCountdownLevel?) -> Color {
+    switch (level, colorScheme == .dark) {
+    case (.freshGreen, true): Color(red: 0.22, green: 0.86, blue: 0.52)
+    case (.freshGreen, false): Color(red: 0.08, green: 0.58, blue: 0.30)
+    case (.softGreen, true): Color(red: 0.48, green: 0.90, blue: 0.44)
+    case (.softGreen, false): Color(red: 0.20, green: 0.62, blue: 0.18)
+    case (.warmYellow, true): Color(red: 0.97, green: 0.84, blue: 0.32)
+    case (.warmYellow, false): Color(red: 0.66, green: 0.48, blue: 0.04)
