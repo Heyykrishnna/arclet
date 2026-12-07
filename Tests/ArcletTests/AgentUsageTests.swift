@@ -55,19 +55,23 @@ func rateWindowMeterRendersDifferentDisplaysAtBothPanelDensities() throws {
     var images: [Data] = []
     for style in ["bar", "dots"] {
       defaults.set(style, forKey: "agentContextDisplay")
-      let view = AgentContextMeter(session: fixture, tint: .blue)
-        .frame(width: (density.width - 57) / 2 - 22)
-        .padding(11)
-        .background(.white)
-        .environment(\.colorScheme, .light)
-        .defaultAppStorage(defaults)
+      let view = VStack(alignment: .leading, spacing: 9) {
+        ForEach(windows) { window in
+          AgentRateWindowMeter(window: window, now: now, tint: .blue)
+        }
+      }
+      .frame(width: (density.width - 57) / 2 - 22)
+      .padding(11)
+      .background(.white)
+      .environment(\.colorScheme, .light)
+      .defaultAppStorage(defaults)
       let image = try #require(ImageRenderer(content: view).cgImage)
       let data = try #require(
         NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
       images.append(data)
       if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
         let url = URL(fileURLWithPath: directory).appendingPathComponent(
-          "\(density.rawValue)-Context-\(style).png")
+          "\(density.rawValue)-Window-\(style).png")
         try data.write(to: url)
       }
     }
