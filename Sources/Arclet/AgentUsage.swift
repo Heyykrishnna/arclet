@@ -75,6 +75,19 @@ struct AgentRateWindow: Codable, Equatable, Identifiable, Sendable {
     case .weekly:
       if remaining >= 5 * 86_400 { return .freshGreen }
       if remaining >= 3.5 * 86_400 { return .softGreen }
+      if remaining >= 2 * 86_400 { return .warmYellow }
+      if remaining >= 86_400 { return .amberYellow }
+      if remaining >= 6 * 3_600 { return .coralRed }
+      return .urgentRed
+    case .custom(let duration):
+      let fraction = remaining / max(1, duration)
+      if fraction >= 0.70 { return .freshGreen }
+      if fraction >= 0.50 { return .softGreen }
+      if fraction >= 0.30 { return .warmYellow }
+      if fraction >= 0.15 { return .amberYellow }
+      if fraction >= 0.05 { return .coralRed }
+      return .urgentRed
+    }
 }
 
 struct AgentTokenUsage: Codable, Equatable, Sendable {
