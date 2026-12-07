@@ -21,6 +21,21 @@ final class AgentUsageController {
   private(set) var accountUnavailable = false
   private(set) var claudeState: ClaudeUsageBridge.State = .unavailable
   private(set) var claudeError: String?
+  private var bridgeObserver: NSObjectProtocol?
+
+  init(defaults: UserDefaults = .standard) {
+    let webClient = ClaudeWebClient(defaults: defaults)
+    claudeWebClient = webClient
+    claudeConnected = webClient.isMarkedConnected
+    bridgeObserver = DistributedNotificationCenter.default().addObserver(
+      forName: ClaudeUsageBridge.updatedNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      Task { @MainActor [weak self] in
+        guard let self else { return }
+        await self.refreshLocal()
+      }
+    }
+  }
 
   var bridgePipeline: String? {
     ClaudeUsageBridge(paths: paths, executable: executable).pipeline
