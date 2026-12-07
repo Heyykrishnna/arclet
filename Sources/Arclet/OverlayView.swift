@@ -6,7 +6,6 @@ struct OverlayView: View {
   let layout: PanelLayout
   let chipAction: () -> Void
   let close: () -> Void
-  let pin: () -> Void
   var feedback: @MainActor @Sendable (NotchFeedback) -> Void = { _ in }
   var revealFileTargets: () -> Void = {}
   var requestKeyboard: @MainActor @Sendable () -> Void = {}
