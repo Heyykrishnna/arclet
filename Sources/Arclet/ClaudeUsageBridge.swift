@@ -2,6 +2,7 @@ import Foundation
 
 struct ClaudeUsageBridge: Sendable {
   static let argument = "--claude-usage-statusline"
+  static let updatedNotification = Notification.Name("local.arclet.workspace.claudeUsageUpdated")
   private static let maximumBytes = 1_048_576
 
   enum State: Equatable, Sendable {
