@@ -13,9 +13,15 @@ struct AgentsPage: View {
     }
     .task {
       await refresh()
+      var tick = 0
       while !Task.isCancelled {
-        do { try await Task.sleep(for: .seconds(15)) } catch { return }
-        await refresh()
+        do { try await Task.sleep(for: .seconds(3)) } catch { return }
+        tick += 1
+        await controller.refreshLocal()
+        if tick >= 15 {
+          tick = 0
+          await controller.refreshAccount()
+        }
       }
     }
   }
