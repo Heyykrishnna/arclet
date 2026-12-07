@@ -100,6 +100,16 @@ struct ClaudeUsageBridge: Sendable {
       } else {
         config.values["statusLine"] = ["type": "command", "command": command]
       }
+    } else if existing != nil {
+      if let unwrapped = existingCommand.flatMap({ unwrappedCommand($0, matching: command) }) {
+        config.values["statusLine"] = ["type": "command", "command": unwrapped]
+      } else if existingCommand == command
+        || existingCommand?.contains(Self.argument) == true
+      {
+        config.values.removeValue(forKey: "statusLine")
+      } else {
+        throw ConfigurationError.custom
+      }
     }
     let current = try configuration()
     guard current.raw == config.raw else { throw ConfigurationError.changed }
