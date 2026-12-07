@@ -74,6 +74,9 @@ struct ClaudeUsageBridge: Sendable {
     guard let command, isInstalled else {
       throw ConfigurationError.unavailable
     }
+    try FileManager.default.createDirectory(
+      at: paths.claudeHome, withIntermediateDirectories: true,
+      attributes: [.posixPermissions: 0o700])
     var config = try configuration()
     if let existing = config.values["statusLine"],
       (existing as? [String: Any])?["command"] as? String != command
