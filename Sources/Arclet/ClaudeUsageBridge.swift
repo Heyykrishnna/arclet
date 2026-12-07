@@ -60,11 +60,18 @@ struct ClaudeUsageBridge: Sendable {
       let config = try? configuration()
     else { return .unavailable }
     guard let raw = config.values["statusLine"] else { return .ready }
-    return (raw as? [String: Any])?["command"] as? String == command ? .connected : .custom
+    guard let currentCommand = (raw as? [String: Any])?["command"] as? String else {
+      return .custom
+    }
+    if currentCommand == command || isWrappedCommand(currentCommand, matching: command) {
+      return .connected
+    }
+    if currentCommand.contains(Self.argument) { return .ready }
+    return .custom
   }
 
-  func setEnabled(_ enabled: Bool) throws {
-    guard let command, FileManager.default.fileExists(atPath: paths.claudeHome.path) else {
+  func setEnabled(_ enabled: Bool, wrapCustom: Bool = false) throws {
+    guard let command, isInstalled else {
       throw ConfigurationError.unavailable
     }
     var config = try configuration()
