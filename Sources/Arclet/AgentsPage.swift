@@ -48,7 +48,7 @@ struct AgentsPage: View {
     let tint = provider == .codex ? accent : Color(red: 0.91, green: 0.61, blue: 0.45)
     return Card(tint: tint, padding: 11) {
       VStack(alignment: .leading, spacing: 7) {
-        header(provider, session: session, plan: account?.plan)
+        header(provider, session: session, plan: plan)
         Rectangle().fill(Ink.line).frame(height: 1)
         ScrollView {
           VStack(alignment: .leading, spacing: 9) {
