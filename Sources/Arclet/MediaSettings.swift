@@ -34,6 +34,12 @@ struct MediaSettings: View {
           isOn: Binding(
             get: { media.autoDetectBrowsers },
             set: { media.autoDetectBrowsers = $0 }))
+        SettingsToggle(
+          title: "Detect local players", icon: "film",
+          detail: "Follow QuickTime, Apple TV, VLC, IINA, and other local players.",
+          isOn: Binding(
+            get: { media.autoDetectLocalPlayers },
+            set: { media.autoDetectLocalPlayers = $0 }))
         if #available(macOS 14.2, *) {
           SettingsToggle(
             title: "Audio-reactive waveform", icon: "waveform",
@@ -57,11 +63,24 @@ struct MediaSettings: View {
 
   private var sourceOptions: some View {
     let browserSources = media.availableSources.filter(\.isBrowser)
+    let localSources = media.availableSources.filter(\.isLocalPlayer)
     return VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
         sourceTile("Automatic", icon: "sparkle", player: nil)
         sourceTile(Player.music.rawValue, icon: Player.music.icon, player: .music)
         sourceTile(Player.spotify.rawValue, icon: Player.spotify.icon, player: .spotify)
+      }
+      if !localSources.isEmpty {
+        let selected = media.chosenPlayer.flatMap { $0.isLocalPlayer ? $0 : nil }
+        SettingsRow("Local player", icon: "film") {
+          GlassMenu(
+            title: "Local player source", value: selected?.rawValue ?? "Choose",
+            choices: localSources.map { player in
+              GlassChoice(title: player.rawValue, icon: player.icon, selected: selected == player) {
+                media.connect(player)
+              }
+            })
+        }
       }
       if !browserSources.isEmpty {
         let selected = media.chosenPlayer.flatMap { $0.isBrowser ? $0 : nil }
