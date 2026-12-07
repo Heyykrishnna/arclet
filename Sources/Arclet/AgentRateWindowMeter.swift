@@ -180,3 +180,17 @@ private struct UsageTrack: View, Animatable {
     set { fraction = newValue }
   }
 
+  var body: some View {
+    let track = Ink.secondary.opacity(focused == .used ? 0.14 : 0.36)
+    let fill = tint.opacity(focused == .available ? 0.42 : 1)
+    Canvas { context, size in
+      let usedWidth = min(1, max(0, fraction)) * size.width
+      switch display {
+      case .bar:
+        let height: CGFloat = 10
+        let rail = CGRect(x: 0, y: (size.height - height) / 2, width: size.width, height: height)
+        let rounded = Path(roundedRect: rail, cornerRadius: height / 2)
+        context.clip(to: rounded)
+        context.fill(rounded, with: .color(track))
+        context.fill(
+          Path(CGRect(x: 0, y: rail.minY, width: usedWidth, height: height)), with: .color(fill))
