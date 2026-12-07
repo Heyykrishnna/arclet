@@ -153,7 +153,6 @@ final class OverlayController {
         workspace: workspace, layout: layout,
         chipAction: { [weak self] in self?.open(.pointer) },
         close: { [weak self] in self?.close() },
-        pin: { [weak self] in self?.togglePin() },
         feedback: { [weak self] in self?.sendFeedback($0) },
         revealFileTargets: { [weak self] in self?.revealFileTargets() },
         requestKeyboard: { [weak self] in self?.requestKeyboard() },
