@@ -95,19 +95,28 @@ struct AgentsPage: View {
         Text(provider.rawValue)
           .font(.system(size: 13, weight: .semibold))
           .accessibilityAddTraits(.isHeader)
-        Text(session?.model ?? (plan.map { "\($0.capitalized) plan" } ?? "No recent model"))
-          .font(.system(size: 10, weight: .medium))
-          .foregroundStyle(Ink.secondary)
-          .lineLimit(1)
-          .help(session?.modelID ?? session?.model ?? provider.rawValue)
+        Text(
+          session?.model
+            ?? (plan.map { "\($0.capitalized) plan" }
+              ?? (provider == .claude
+                ? (controller.claudeConnected ? "Connected account" : "Claude account")
+                : "No recent model"))
+        )
+        .font(.system(size: 10, weight: .medium))
+        .foregroundStyle(Ink.secondary)
+        .lineLimit(1)
+        .help(session?.modelID ?? session?.model ?? provider.rawValue)
       }
       Spacer(minLength: 3)
       if provider == .codex {
+        if let plan, session?.model != nil {
+          badge(plan.capitalized, color: Ink.secondary)
+        }
         if controller.readingAccount {
           ProgressView().controlSize(.small).accessibilityLabel("Refreshing Codex usage")
         } else {
-          GlyphButton(icon: "arrow.clockwise", title: "Refresh agent usage", size: 23) {
-            Task { await refresh(force: true) }
+          GlyphButton(icon: "arrow.clockwise", title: "Refresh Codex usage", size: 23) {
+            Task { await controller.refreshCodexAccount(force: true) }
           }
         }
       }
