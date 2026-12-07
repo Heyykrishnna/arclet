@@ -48,17 +48,7 @@ struct AgentsPage: View {
             } else {
               rateRows(reported, tint: tint)
             }
-            AgentUsageChart(days: controller.history[provider] ?? [], tint: tint)
-            if session != nil || account != nil {
-              DisclosureGroup {
-                if let session { sessionMetrics(session) }
-                if let account { accountMetrics(account) }
-              } label: {
-                Text("Token details").font(.system(size: 10, weight: .medium))
-                  .foregroundStyle(Ink.secondary)
-              }
-            }
-            if let sample = account?.sampledAt ?? session?.sampledAt {
+            if let sample = sampledAt {
               let updated = sample.formatted(date: .abbreviated, time: .shortened)
               Text(
                 provider == .claude && reported.isEmpty
