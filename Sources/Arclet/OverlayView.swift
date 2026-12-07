@@ -447,10 +447,6 @@ struct OverlayView: View {
       }
       Rectangle().fill(Ink.line).frame(width: 1, height: 13).padding(.leading, 4)
       GlyphButton(icon: "gearshape", title: "Open Settings", size: 24, action: showSettings)
-      GlyphButton(
-        icon: workspace.pinned ? "pin.fill" : "pin",
-        title: workspace.pinned ? "Unpin panel" : "Pin panel",
-        color: workspace.pinned ? accent : Ink.secondary, size: 24, action: pin)
       GlyphButton(icon: "xmark", title: "Collapse Arclet", size: 24, action: close)
     }
   }
