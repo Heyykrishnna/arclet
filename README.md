@@ -141,7 +141,7 @@ Media opens as a narrower player at the same height as the other sections. Click
 Open **Agents** (`⌘8`) from the bottom dock:
 
 - **Codex:** Reads recent local session counters and read-only account queries from the installed Codex app-server using your existing CLI sign-in.
-- **Claude Code:** Move **Arclet.app** into **/Applications** first, then click **Connect Claude Code**, restart Claude Code, and send a prompt. Arclet registers its bridge status-line command only if no custom status line is set (or lets you pipe its output into an existing Zsh/Bash status-line script per the [Claude Code statusline docs](https://code.claude.com/docs/en/statusline)). Only model, token, rate-limit, and timestamp counters are saved in `~/Library/Application Support/Arclet/AgentUsage/Claude.json` — no prompts, paths, or credentials are read or stored.
+- **Claude:** Click **Connect Claude** to sign in to your Claude account directly inside Arclet and sync live 5-hour and weekly usage limits alongside reset countdowns. Arclet also reads local Claude Code snapshots and sessions when available, keeping only model, token, rate-limit, and timestamp counters in `~/Library/Application Support/Arclet/AgentUsage/Claude.json`.
 
 ---
 
