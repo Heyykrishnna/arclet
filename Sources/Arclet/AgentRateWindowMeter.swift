@@ -194,3 +194,18 @@ private struct UsageTrack: View, Animatable {
         context.fill(rounded, with: .color(track))
         context.fill(
           Path(CGRect(x: 0, y: rail.minY, width: usedWidth, height: height)), with: .color(fill))
+      case .dots:
+        let columns = max(1, Int(size.width / 7))
+        let pitch = size.width / CGFloat(columns)
+        for column in 0..<columns {
+          let center = (CGFloat(column) + 0.5) * pitch
+          for row in 0..<3 {
+            let y = (CGFloat(row) + 0.5) * size.height / 3
+            let dot = CGRect(x: center - 1.6, y: y - 1.6, width: 3.2, height: 3.2)
+            context.fill(Path(ellipseIn: dot), with: .color(center <= usedWidth ? fill : track))
+          }
+        }
+      }
+    }
+  }
+}
