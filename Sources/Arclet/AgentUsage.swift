@@ -167,6 +167,25 @@ struct ClaudeAccountUsage: Equatable, Sendable {
       let chatScore = caps.contains("chat") ? 100 : 0
       return (chatScore + tierScore, Organization(uuid: uuid, plan: plan))
     }
+    return ranked.max { $0.score < $1.score }?.org
+  }
+
+  static func parseUsage(_ data: Data, plan: String?, sampledAt: Date = .now) -> ClaudeAccountUsage?
+  {
+    let decoder = JSONDecoder()
+    decoder.keyDecodingStrategy = .convertFromSnakeCase
+    guard let payload = try? decoder.decode(UsagePayload.self, from: data) else { return nil }
+    let parser = ISO8601DateFormatter()
+    let pairs: [(id: String, label: String, window: UsagePayload.Window?)] = [
+      ("claude-5h", "5-hour", payload.fiveHour),
+      ("claude-week", "Weekly", payload.sevenDay),
+    ]
+    let windows: [AgentRateWindow] = pairs.compactMap { id, label, entry in
+      guard let entry else { return nil }
+      let resetsAt = entry.resetsAt?.timestamp(using: parser)
+      return AgentRateWindow(
+        id: id, label: label, usedPercent: entry.utilization, resetsAt: resetsAt)
+    }
 enum AgentUsageText {
   static func clean(_ value: String?) -> String? {
     guard let value else { return nil }
