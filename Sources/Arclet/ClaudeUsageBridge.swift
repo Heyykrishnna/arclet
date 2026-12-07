@@ -303,5 +303,20 @@ private struct StatusInput: Decodable {
 
   struct Effort: Decodable {
     let level: String?
+
+    init(from decoder: any Decoder) throws {
+      if let container = try? decoder.singleValueContainer(),
+        let scalar = try? container.decode(String.self)
+      {
+        level = scalar
+        return
+      }
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      level = try container.decodeIfPresent(String.self, forKey: .level)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+      case level
+    }
   }
 }
