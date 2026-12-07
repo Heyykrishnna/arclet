@@ -61,3 +61,23 @@ final class ClaudeWebClient: NSObject {
     let webView = WKWebView(
       frame: NSRect(x: 0, y: 0, width: 480, height: 680), configuration: configuration)
     webView.customUserAgent = Self.safariUserAgent
+    webView.navigationDelegate = self
+    webView.uiDelegate = self
+    loginWebView = webView
+
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 480, height: 680),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable],
+      backing: .buffered, defer: false)
+    window.title = "Connect Claude"
+    window.isReleasedWhenClosed = false
+    window.contentMinSize = NSSize(width: 400, height: 520)
+    window.contentView = webView
+    window.delegate = self
+    window.center()
+    loginWindow = window
+
+    NSApp.activate()
+    window.makeKeyAndOrderFront(nil)
+    webView.load(URLRequest(url: Self.loginURL))
+
