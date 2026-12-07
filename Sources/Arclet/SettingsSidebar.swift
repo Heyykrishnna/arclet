@@ -20,6 +20,7 @@ struct SettingsSidebarTrack {
 struct SettingsSidebar: View {
   @Binding var selection: SettingsSection
   let friction: MotionFriction
+  var quit: @MainActor @Sendable () -> Void = {}
   @Namespace private var navigationSpace
   @ViewState private var rows: [SettingsSection: CGRect] = [:]
   @ViewState private var dragCenter: CGFloat?
