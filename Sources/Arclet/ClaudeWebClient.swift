@@ -103,3 +103,26 @@ final class ClaudeWebClient: NSObject {
       let loaded = await navigate(webView, to: Self.organizationsURL)
       guard loaded else { return .unavailable }
     }
+    let result = await evaluateUsageFetch(on: webView)
+    if case .unavailable = result {
+      let reloaded = await navigate(webView, to: Self.organizationsURL)
+      guard reloaded else { return .unavailable }
+      return await evaluateUsageFetch(on: webView)
+    }
+    if case .unauthorized = result {
+      defaults.set(false, forKey: Self.connectedKey)
+    }
+    return result
+  }
+
+  func disconnect() async {
+    defaults.set(false, forKey: Self.connectedKey)
+    cleanupLoginWindow()
+    backgroundWebView?.stopLoading()
+    backgroundWebView = nil
+    let store = WKWebsiteDataStore.default()
+    let records = await store.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
+    let claudeRecords = records.filter { record in
+      let name = record.displayName.lowercased()
+      return name.contains("claude.ai") || name.contains("anthropic")
+    }
