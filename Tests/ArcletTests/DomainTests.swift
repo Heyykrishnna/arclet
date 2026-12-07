@@ -249,7 +249,7 @@ func powerTransitionsDetectChargerConnectAndDisconnectCleanly() throws {
   layout.update(geometry, density: .standard)
 
   let view = OverlayView(
-    workspace: workspace, layout: layout, chipAction: {}, close: {}, pin: {}
+    workspace: workspace, layout: layout, chipAction: {}, close: {}
   )
   .frame(width: layout.compactWidth + 68, height: layout.compactHeight)
   let renderer = ImageRenderer(
