@@ -27,6 +27,10 @@ struct ArcletApp {
     settings.target = delegate
     appMenu.addItem(
       withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+    appMenu.addItem(.separator())
+    let quitItem = appMenu.addItem(
+      withTitle: "Quit Arclet", action: #selector(ArcletDelegate.quit), keyEquivalent: "q")
+    quitItem.target = delegate
     let edit = NSMenu(title: "Edit")
     let item = NSMenuItem()
     item.submenu = edit
