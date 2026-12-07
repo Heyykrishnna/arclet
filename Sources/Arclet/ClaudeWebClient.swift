@@ -126,3 +126,24 @@ final class ClaudeWebClient: NSObject {
       let name = record.displayName.lowercased()
       return name.contains("claude.ai") || name.contains("anthropic")
     }
+    if !claudeRecords.isEmpty {
+      await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: claudeRecords)
+    }
+    let cookies = await store.httpCookieStore.allCookies()
+    for cookie in cookies where cookie.domain.lowercased().contains("claude.ai") {
+      await store.httpCookieStore.deleteCookie(cookie)
+    }
+  }
+
+  private func ensureBackgroundWebView() -> WKWebView {
+    if let backgroundWebView { return backgroundWebView }
+    let configuration = WKWebViewConfiguration()
+    configuration.websiteDataStore = .default()
+    let webView = WKWebView(
+      frame: NSRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
+    webView.customUserAgent = Self.safariUserAgent
+    webView.navigationDelegate = self
+    backgroundWebView = webView
+    return webView
+  }
+
