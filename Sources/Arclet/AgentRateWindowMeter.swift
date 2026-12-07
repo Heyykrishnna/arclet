@@ -56,3 +56,20 @@ struct AgentRateWindowMeter: View {
       }
       .frame(height: 19)
 
+      if elapsed {
+        Text("Awaiting reset data")
+          .font(.system(size: 10))
+          .foregroundStyle(Ink.secondary)
+          .padding(.top, 2)
+          .help(window.resetsAt?.formatted(date: .abbreviated, time: .standard) ?? "")
+      } else {
+        meter
+        HStack(spacing: 4) {
+          ForEach(UsageSegment.allCases) { segment in
+            legend(segment)
+          }
+          Spacer(minLength: 4)
+          if let reset = window.resetsAt {
+            resetLabel(reset)
+          }
+        }
