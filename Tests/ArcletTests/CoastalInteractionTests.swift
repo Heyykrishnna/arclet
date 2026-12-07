@@ -101,7 +101,7 @@ func liquidGlassOpticalParametersAdaptToThemeFinishAndProgress() throws {
     workspace.background.syncSystemAppearance(isDark)
     #expect(workspace.background.appearance == (isDark ? .dark : .light))
     let view = OverlayView(
-      workspace: workspace, layout: layout, chipAction: {}, close: {}, pin: {}
+      workspace: workspace, layout: layout, chipAction: {}, close: {}
     )
     .frame(width: layout.width, height: layout.height)
     let renderer = ImageRenderer(
