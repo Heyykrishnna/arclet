@@ -149,3 +149,13 @@ struct AgentRateWindowMeter: View {
     case (.softGreen, false): Color(red: 0.20, green: 0.62, blue: 0.18)
     case (.warmYellow, true): Color(red: 0.97, green: 0.84, blue: 0.32)
     case (.warmYellow, false): Color(red: 0.66, green: 0.48, blue: 0.04)
+    case (.amberYellow, true): Color(red: 0.99, green: 0.68, blue: 0.26)
+    case (.amberYellow, false): Color(red: 0.74, green: 0.38, blue: 0.04)
+    case (.coralRed, true): Color(red: 0.99, green: 0.48, blue: 0.36)
+    case (.coralRed, false): Color(red: 0.80, green: 0.26, blue: 0.16)
+    case (.urgentRed, true): Color(red: 0.98, green: 0.32, blue: 0.36)
+    case (.urgentRed, false): Color(red: 0.78, green: 0.14, blue: 0.18)
+    case (nil, _): Ink.secondary
+    }
+  }
+
