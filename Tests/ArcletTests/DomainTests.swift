@@ -440,7 +440,7 @@ func panelCanRenderEveryPageInBothDensities() throws {
     for tab in WorkspaceTab.allCases {
       workspace.select(tab)
       let view = OverlayView(
-        workspace: workspace, layout: panel, chipAction: {}, close: {}, pin: {}
+        workspace: workspace, layout: panel, chipAction: {}, close: {}
       )
       .frame(width: panel.width, height: panel.height)
       let renderer = ImageRenderer(
