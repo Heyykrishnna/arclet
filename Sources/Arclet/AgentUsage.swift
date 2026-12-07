@@ -39,6 +39,19 @@ struct AgentRateWindow: Codable, Equatable, Identifiable, Sendable {
   var remaining: Double { min(100, max(0, 100 - usedPercent)) }
 
   func elapsed(at now: Date) -> Bool { resetsAt.map { $0 <= now } ?? false }
+
+  var classification: AgentWindowClassification {
+    let lower = label.lowercased()
+    let identifier = id.lowercased()
+    if lower.contains("5-hour") || identifier.contains("5h") {
+      return .fiveHour
+    }
+    if lower.contains("weekly") || lower.contains("week") || identifier.contains("week") {
+      return .weekly
+    }
+    if lower.contains("daily") {
+      return .custom(duration: 86_400)
+    }
 }
 
 struct AgentTokenUsage: Codable, Equatable, Sendable {
