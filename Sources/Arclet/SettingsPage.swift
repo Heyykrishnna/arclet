@@ -122,7 +122,24 @@ struct SettingsPage: View {
           shortcut("⌘,", spoken: "Command Comma")
         }
       }
-    }
+      SettingsGroup("Application", icon: "app.badge") {
+        row("Version", icon: "info.circle") {
+          Text(Self.versionSummary)
+            .font(.system(size: 12, weight: .medium, design: .monospaced))
+            .foregroundStyle(Ink.secondary)
+        }
+        SettingsRow(
+          "Quit Arclet", icon: "power",
+          detail: "Close the notch overlay and stop background tracking."
+        ) {
+          HStack(spacing: 8) {
+            shortcut("⌘Q", spoken: "Command Q")
+            ActionButton(
+              title: "Quit Arclet", icon: "power",
+              tint: Color(red: 0.96, green: 0.35, blue: 0.34)
+            ) {
+              quitApp()
+            }
   }
 
   private func shortcut(_ title: String, spoken: String) -> some View {
