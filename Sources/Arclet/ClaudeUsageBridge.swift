@@ -194,8 +194,22 @@ struct ClaudeUsageBridge: Sendable {
       label: "Last response", input: inputTokens, output: outputTokens,
       cached: usage?.cacheReadInputTokens, total: AgentTokenUsage.sum(inputTokens, outputTokens))
     let capacity = AgentTokenUsage.count(context?.contextWindowSize).flatMap { $0 > 0 ? $0 : nil }
-    let percent = context?.remainingPercentage.flatMap { (0...100).contains($0) ? $0 : nil }
-    let remaining = capacity.flatMap { limit in inputTokens.map { max(0, limit - $0) } }
+    let rawPercent =
+      context?.remainingPercentage
+      ?? context?.usedPercentage.map { 100 - $0 }
+    let percent = rawPercent.flatMap { (0...100).contains($0) ? $0 : nil }
+    let currentContextTokens = AgentTokenUsage.sum(
+      usage?.inputTokens, usage?.cacheReadInputTokens, usage?.cacheCreationInputTokens)
+    let remaining: Int?
+    if let capacity, let percent {
+      remaining = min(capacity, max(0, Int((Double(capacity) * percent / 100).rounded())))
+    } else if let capacity, let currentContextTokens {
+      remaining = max(0, capacity - currentContextTokens)
+    } else if let capacity, let inputTokens {
+      remaining = max(0, capacity - inputTokens)
+    } else {
+      remaining = nil
+    }
     let windows: [AgentRateWindow] = [
       ("claude-5h", "5-hour", payload.rateLimits?.fiveHour),
       ("claude-week", "Weekly", payload.rateLimits?.sevenDay),
