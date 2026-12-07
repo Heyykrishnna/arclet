@@ -187,42 +187,23 @@ struct AgentsPage: View {
   }
 
   @ViewBuilder private var claudeControls: some View {
-    if let error = controller.claudeError { status(error) }
-    switch controller.claudeState {
-    case .ready:
-      ActionButton(
-        title: "Connect Claude Code", icon: "link", tint: accent,
-        pendingTitle: controller.configuringClaude ? "Connecting…" : nil
-      ) {
-        Task { await controller.configureClaude(enabled: true) }
-      }
-      .help("Adds an Arclet status line to your local Claude Code settings.")
-    case .connected:
-      ActionButton(
-        title: "Disconnect", icon: "link.badge.minus", tint: accent,
-        pendingTitle: controller.configuringClaude ? "Disconnecting…" : nil
-      ) {
-        Task { await controller.configureClaude(enabled: false) }
-      }
-      .help("Removes the Arclet status line from your local Claude Code settings.")
-    case .custom:
-      if let pipeline = controller.bridgePipeline {
-        ActionButton(title: "Copy bridge command", icon: "doc.on.doc") { copy(pipeline) }
-          .help("Feeds usage to Arclet while preserving the JSON for your existing status line.")
-      }
-    case .unavailable:
-      EmptyView()
+    if let error = controller.claudeAccountError, controller.claudeAccount != nil {
+      status(error)
     }
-  }
-
-  private func metric(_ label: String, _ value: String) -> some View {
-    HStack(spacing: 6) {
-      Text(label).foregroundStyle(Ink.secondary)
-      Spacer(minLength: 2)
-      Text(value).foregroundStyle(Ink.text).monospacedDigit().lineLimit(1)
+    if controller.claudeConnected {
+      ActionButton(title: "Disconnect Claude", icon: "link.badge.minus", tint: accent) {
+        Task { await controller.disconnectClaudeAccount() }
+      }
+      .help("Signs out of your connected Claude account in Arclet.")
+    } else {
+      ActionButton(
+        title: "Connect Claude", icon: "link", tint: accent,
+        pendingTitle: controller.connectingClaude ? "Signing in…" : nil
+      ) {
+        Task { await controller.connectClaudeAccount() }
+      }
+      .help("Signs in to your Claude account so Arclet can sync live 5-hour and weekly limits.")
     }
-    .font(.system(size: 10, weight: .medium))
-    .accessibilityElement(children: .combine)
   }
 
   private func status(_ text: String) -> some View {
