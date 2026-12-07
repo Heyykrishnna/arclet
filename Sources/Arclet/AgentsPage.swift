@@ -33,8 +33,18 @@ struct AgentsPage: View {
   }
 
   private func agentCard(_ provider: AgentProvider, session: AgentSessionUsage?) -> some View {
-    let account = provider == .codex ? controller.account : nil
-    let reported = account?.windows ?? session?.windows ?? []
+    let codexAccount = provider == .codex ? controller.account : nil
+    let claudeAccount = provider == .claude ? controller.claudeAccount : nil
+    let plan = provider == .codex ? codexAccount?.plan : claudeAccount?.plan
+    let reported: [AgentRateWindow] = {
+      if provider == .codex { return codexAccount?.windows ?? session?.windows ?? [] }
+      if let live = claudeAccount?.windows, !live.isEmpty { return live }
+      return session?.windows ?? []
+    }()
+    let sampledAt =
+      provider == .codex
+      ? (codexAccount?.sampledAt ?? session?.sampledAt)
+      : (claudeAccount?.sampledAt ?? session?.sampledAt)
     let tint = provider == .codex ? accent : Color(red: 0.91, green: 0.61, blue: 0.45)
     return Card(tint: tint, padding: 11) {
       VStack(alignment: .leading, spacing: 7) {
