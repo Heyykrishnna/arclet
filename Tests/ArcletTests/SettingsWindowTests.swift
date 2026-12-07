@@ -170,3 +170,14 @@ func settingsQuitActionRendersCleanlyAndInvokesTerminationHandler() async throws
     workspace: workspace, layout: PanelLayout(), feedback: { _ in }, openFeature: { _, _ in },
     quit: { terminated = true })
   #expect(controller.window?.contentView != nil)
+  let page = SettingsPage(workspace: workspace, layout: PanelLayout(), quit: { terminated = true })
+  let bitmap = try await renderNotchWidget(
+    page
+      .environment(\.colorScheme, .dark)
+      .environment(\.notchSnapshot, true)
+      .environment(\.notchWindowGlassEnabled, false),
+    size: CGSize(width: 690, height: 460))
+  #expect(bitmap.size == CGSize(width: 690, height: 460))
+  page.quit()
+  #expect(terminated)
+}
