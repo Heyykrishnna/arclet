@@ -120,3 +120,14 @@ struct AgentRateWindowMeter: View {
     .onHover { inside in
       if inside { legendHover = segment } else if legendHover == segment { legendHover = nil }
     }
+    .accessibilityLabel("\(window.label) \(segment.rawValue)")
+    .accessibilityValue(detail(segment))
+    .accessibilityAddTraits(selected == segment ? .isSelected : [])
+  }
+
+  private func detail(_ segment: UsageSegment) -> String {
+    let fraction = segment == .used ? usedFraction : remainingFraction
+    return fraction.formatted(.percent.precision(.fractionLength(0...1))) + " "
+      + segment.rawValue.lowercased()
+  }
+
