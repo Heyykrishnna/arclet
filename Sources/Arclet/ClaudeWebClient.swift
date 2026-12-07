@@ -209,3 +209,26 @@ final class ClaudeWebClient: NSObject {
       const response = await fetch('/api/organizations/' + encodeURIComponent(orgId) + '/usage', {
         credentials: 'include',
         cache: 'no-store'
+      });
+      const body = await response.text();
+      return { status: response.status, body };
+      """
+    guard
+      let rawUsage = try? await webView.callAsyncJavaScript(
+        usageScript, arguments: ["orgId": organization.uuid], in: nil, contentWorld: .page)
+        as? [String: Any],
+      let usageStatus = rawUsage["status"] as? Int
+    else {
+      return .unavailable
+    }
+    if usageStatus == 401 { return .unauthorized }
+    guard (200...299).contains(usageStatus), let usageBody = rawUsage["body"] as? String else {
+      return .unavailable
+    }
+    let parsed = ClaudeAccountUsage.parseUsage(
+      Data(usageBody.utf8), plan: organization.plan, sampledAt: .now)
+    defaults.set(true, forKey: Self.connectedKey)
+    return .connected(
+      parsed ?? ClaudeAccountUsage(sampledAt: .now, windows: [], plan: organization.plan))
+  }
+
