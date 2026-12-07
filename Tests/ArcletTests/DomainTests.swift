@@ -570,7 +570,7 @@ func mediaRendersLongTimestampedLyricsInBothDensities() async throws {
       workspace.mediaPresentation = mode
       let size = layout.expandedSize(for: .media, media: mode)
       let content = OverlayView(
-        workspace: workspace, layout: layout, chipAction: {}, close: {}, pin: {}
+        workspace: workspace, layout: layout, chipAction: {}, close: {}
       )
       .environment(\.notchWindowGlassEnabled, false)
       .environment(\.notchSnapshot, true)
