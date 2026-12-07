@@ -104,3 +104,19 @@ struct AgentRateWindowMeter: View {
     } label: {
       HStack(spacing: 4) {
         Circle()
+          .fill(segment == .used ? tint : Ink.secondary.opacity(0.58))
+          .frame(width: 5, height: 5)
+        Text(segment.rawValue).lineLimit(1)
+        Text(fraction, format: .percent.precision(.fractionLength(0...1)))
+          .monospacedDigit()
+      }
+      .padding(.horizontal, 6)
+      .frame(height: 17)
+      .foregroundStyle(active ? Ink.text : Ink.secondary)
+      .font(.system(size: 9, weight: .medium))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(SurfaceButton(selected: active, accent: tint, radius: 5, restingGlass: false))
+    .onHover { inside in
+      if inside { legendHover = segment } else if legendHover == segment { legendHover = nil }
+    }
