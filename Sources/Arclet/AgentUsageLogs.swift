@@ -4,6 +4,7 @@ struct AgentUsagePaths: Sendable {
   let codexHome: URL
   let claudeHome: URL
   let claudeSnapshot: URL
+  let claudeDesktopUsage: URL
 
   init(
     home: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -19,6 +20,7 @@ struct AgentUsagePaths: Sendable {
     codexHome = configuration("CODEX_HOME", fallback: ".codex")
     claudeHome = configuration("CLAUDE_CONFIG_DIR", fallback: ".claude")
     claudeSnapshot = support.appendingPathComponent("Arclet/AgentUsage/Claude.json")
+    claudeDesktopUsage = support.appendingPathComponent("Claude/plan-usage-history.json")
   }
 }
 
