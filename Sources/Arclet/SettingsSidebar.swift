@@ -99,6 +99,20 @@ struct SettingsSidebar: View {
               .font(.system(size: 11, weight: .medium, design: .monospaced))
               .foregroundStyle(Ink.secondary)
           }
+          .padding(.horizontal, 8)
+          .frame(height: 34)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(
+          SurfaceButton(
+            accent: Color(red: 0.96, green: 0.35, blue: 0.34), radius: 10, restingGlass: false)
+        )
+        .accessibilityLabel("Quit Arclet")
+        .accessibilityHint("Closes the Arclet app and stops background monitors")
+        .help("Quit Arclet (⌘Q)")
+      }
+      .padding(.horizontal, 8)
+      .padding(.bottom, 10)
     }
     .frame(width: 197)
     .background {
