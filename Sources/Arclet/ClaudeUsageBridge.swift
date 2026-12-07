@@ -81,9 +81,16 @@ struct ClaudeUsageBridge: Sendable {
     let existing = config.values["statusLine"]
     let existingCommand = (existing as? [String: Any])?["command"] as? String
     if enabled {
-      config.values["statusLine"] = ["type": "command", "command": command]
-    } else {
-      config.values.removeValue(forKey: "statusLine")
+      if existing != nil {
+        if let existingCommand,
+          existingCommand == command || isWrappedCommand(existingCommand, matching: command)
+        {
+          return
+        }
+        if let existingCommand, existingCommand.contains(Self.argument) {
+          config.values["statusLine"] = ["type": "command", "command": command]
+        } else if wrapCustom, let existingCommand, !existingCommand.isEmpty {
+          config.values["statusLine"] = [
     }
     let current = try configuration()
     guard current.raw == config.raw else { throw ConfigurationError.changed }
