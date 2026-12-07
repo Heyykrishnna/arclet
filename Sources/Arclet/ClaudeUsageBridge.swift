@@ -42,6 +42,19 @@ struct ClaudeUsageBridge: Sendable {
 
   var pipeline: String? { command.map { "tee >(\($0) >/dev/null)" } }
 
+  var isInstalled: Bool {
+    let manager = FileManager.default
+    if manager.fileExists(atPath: paths.claudeHome.path) { return true }
+    let homeCLI = manager.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/claude")
+    let localCLI = paths.claudeHome.appendingPathComponent("local/claude")
+    return [
+      "/opt/homebrew/bin/claude",
+      "/usr/local/bin/claude",
+      homeCLI.path,
+      localCLI.path,
+    ].contains { manager.isExecutableFile(atPath: $0) }
+  }
+
   func state() -> State {
     guard let command, FileManager.default.fileExists(atPath: paths.claudeHome.path),
       let config = try? configuration()
