@@ -232,3 +232,22 @@ final class ClaudeWebClient: NSObject {
       parsed ?? ClaudeAccountUsage(sampledAt: .now, windows: [], plan: organization.plan))
   }
 
+  private func cleanupLoginWindow() {
+    loginPollTask?.cancel()
+    loginPollTask = nil
+    loginFinishRequested = false
+    for popup in popupWindows.values {
+      popup.delegate = nil
+      popup.close()
+    }
+    popupWindows.removeAll()
+    loginWebView?.stopLoading()
+    loginWebView?.navigationDelegate = nil
+    loginWebView?.uiDelegate = nil
+    loginWebView = nil
+    loginWindow?.delegate = nil
+    loginWindow?.close()
+    loginWindow = nil
+  }
+}
+
