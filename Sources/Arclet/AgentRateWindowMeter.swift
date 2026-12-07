@@ -43,3 +43,16 @@ struct AgentRateWindowMeter: View {
           .lineLimit(1)
         Spacer(minLength: 3)
         if !elapsed {
+          Text(detail(focused ?? .available))
+            .font(.system(size: 9, weight: .medium, design: .monospaced))
+            .foregroundStyle(Ink.secondary)
+            .lineLimit(1)
+            .accessibilityHidden(true)
+          GlyphButton(
+            icon: display.alternate.icon,
+            title: display == .bar ? "Show usage as dots" : "Show usage as a bar", size: 19
+          ) { display = display.alternate }
+        }
+      }
+      .frame(height: 19)
+
