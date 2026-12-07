@@ -88,6 +88,17 @@ struct SettingsSidebar: View {
         } label: {
           HStack(spacing: 9) {
             SettingsIconBadge(tint: Color(red: 0.96, green: 0.35, blue: 0.34), size: 25) {
+              Image(systemName: "power")
+                .font(.system(size: 12, weight: .semibold))
+            }
+            Text("Quit Arclet")
+              .font(.system(size: 13, weight: .medium))
+              .foregroundStyle(Ink.text)
+            Spacer(minLength: 0)
+            Text("⌘Q")
+              .font(.system(size: 11, weight: .medium, design: .monospaced))
+              .foregroundStyle(Ink.secondary)
+          }
     }
     .frame(width: 197)
     .background {
