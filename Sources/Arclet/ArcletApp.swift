@@ -116,7 +116,7 @@ final class ArcletDelegate: NSObject, NSApplicationDelegate {
 
   @objc private func openArclet() { overlay?.open(.command) }
   @objc func openSettings() { overlay?.openSettings() }
-  @objc private func quit() { NSApp.terminate(nil) }
+  @objc func quit() { NSApp.terminate(nil) }
 
   private func setUpMenu() {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
