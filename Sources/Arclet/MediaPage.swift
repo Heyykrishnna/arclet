@@ -225,6 +225,8 @@ struct MediaPage: View {
               } else {
                 Image(systemName: track.player.icon).font(.system(size: 9))
               }
+            } else if track.player.isLocalPlayer {
+              Image(systemName: track.player.icon).font(.system(size: 9))
             }
             Text(track.artist.isEmpty ? track.siteName ?? track.player.rawValue : track.artist)
               .font(.system(size: 11)).lineLimit(1)
@@ -240,15 +242,22 @@ struct MediaPage: View {
       }
       HStack(spacing: 6) {
         Spacer(minLength: 0)
-        if seekable {
-          GlyphButton(icon: "gobackward.10", title: "Back 10 seconds", size: 23) {
-            media.action(.seek(max(0, track.elapsed(at: Date()) - 10)))
+        if track.player.supportsTransportCommands {
+          if seekable {
+            GlyphButton(icon: "gobackward.10", title: "Back 10 seconds", size: 23) {
+              media.action(.seek(max(0, track.elapsed(at: Date()) - 10)))
+            }
           }
-        }
-        PlaybackButtons(media: media, tint: accent)
-        if seekable {
-          GlyphButton(icon: "goforward.10", title: "Forward 10 seconds", size: 23) {
-            media.action(.seek(min(track.duration, track.elapsed(at: Date()) + 10)))
+          PlaybackButtons(media: media, tint: accent)
+          if seekable {
+            GlyphButton(icon: "goforward.10", title: "Forward 10 seconds", size: 23) {
+              media.action(.seek(min(track.duration, track.elapsed(at: Date()) + 10)))
+            }
+          }
+        } else {
+          ActionButton(title: "Open \(track.player.rawValue)", icon: "arrow.up.right", tint: accent)
+          {
+            media.focusSource()
           }
         }
         Spacer(minLength: 0)
