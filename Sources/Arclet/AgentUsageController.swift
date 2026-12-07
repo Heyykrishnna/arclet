@@ -98,6 +98,24 @@ final class AgentUsageController {
     applyClaudeSyncResult(result, fromConnect: false)
   }
 
+  func connectClaudeAccount() async {
+    guard !connectingClaude else { return }
+    connectingClaude = true
+    claudeAccountError = nil
+    defer { connectingClaude = false }
+    let result = await claudeWebClient.connect()
+    applyClaudeSyncResult(result, fromConnect: true)
+  }
+
+  func disconnectClaudeAccount() async {
+    await claudeWebClient.disconnect()
+    claudeAccount = nil
+    claudeConnected = false
+    claudeAccountError = nil
+    lastClaudeAttempt = nil
+  }
+
+  func configureClaude(enabled: Bool, wrapCustom: Bool = false) async {
     guard !configuringClaude else { return }
     configuringClaude = true
     defer { configuringClaude = false }
