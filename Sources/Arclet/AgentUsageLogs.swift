@@ -40,6 +40,24 @@ struct AgentLocalUsage: Sendable {
       .max { $0.sampledAt < $1.sampledAt }
     return AgentLocalUsage(codex: codex, claude: claude, claudeBridge: bridgeState)
   }
+
+  static func selectClaudeUsage(
+    bridge: AgentSessionUsage?, fallback: AgentSessionUsage?,
+    desktopUsage: AgentSessionUsage? = nil, now: Date = .now
+  ) -> AgentSessionUsage? {
+    let resolved: AgentSessionUsage?
+    if let bridge, let fallback {
+      if bridge.sampledAt >= fallback.sampledAt {
+        resolved = bridge
+      } else {
+        let activeWindows = bridge.windows.filter { !$0.elapsed(at: now) }
+        resolved = AgentSessionUsage(
+          model: fallback.model,
+          modelID: fallback.modelID,
+          effort: fallback.effort,
+          sampledAt: fallback.sampledAt,
+          tokens: fallback.tokens,
+  }
 }
 
 enum AgentUsageLogs {
