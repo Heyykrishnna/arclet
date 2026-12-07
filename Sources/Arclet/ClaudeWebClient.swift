@@ -293,3 +293,24 @@ extension ClaudeWebClient: WKUIDelegate {
     window.title = "Sign in to Claude"
     window.isReleasedWhenClosed = false
     window.contentView = popup
+    window.delegate = self
+    if let parent = loginWindow {
+      let origin = NSPoint(
+        x: parent.frame.midX - window.frame.width / 2,
+        y: parent.frame.midY - window.frame.height / 2)
+      window.setFrameOrigin(origin)
+    } else {
+      window.center()
+    }
+    popupWindows[ObjectIdentifier(popup)] = window
+    window.makeKeyAndOrderFront(nil)
+    return popup
+  }
+
+  func webViewDidClose(_ webView: WKWebView) {
+    let id = ObjectIdentifier(webView)
+    if let window = popupWindows.removeValue(forKey: id) {
+      window.delegate = nil
+      window.close()
+    }
+  }
