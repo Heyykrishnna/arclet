@@ -184,3 +184,28 @@ final class ClaudeWebClient: NSObject {
     continuation.resume(returning: .connected(usage))
   }
 
+  private func evaluateUsageFetch(on webView: WKWebView) async -> SyncResult {
+    let organizationsScript = """
+      const response = await fetch('/api/organizations', { credentials: 'include', cache: 'no-store' });
+      const body = await response.text();
+      return { status: response.status, body };
+      """
+    guard
+      let rawOrgs = try? await webView.callAsyncJavaScript(
+        organizationsScript, arguments: [:], in: nil, contentWorld: .page) as? [String: Any],
+      let orgStatus = rawOrgs["status"] as? Int
+    else {
+      return .unavailable
+    }
+    if orgStatus == 401 { return .unauthorized }
+    guard (200...299).contains(orgStatus),
+      let orgsBody = rawOrgs["body"] as? String,
+      let organization = ClaudeAccountUsage.selectOrganization(from: Data(orgsBody.utf8))
+    else {
+      return .unavailable
+    }
+
+    let usageScript = """
+      const response = await fetch('/api/organizations/' + encodeURIComponent(orgId) + '/usage', {
+        credentials: 'include',
+        cache: 'no-store'
