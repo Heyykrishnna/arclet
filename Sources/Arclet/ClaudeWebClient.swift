@@ -19,3 +19,23 @@ final class ClaudeWebClient: NSObject {
 
   private let defaults: UserDefaults
   private var backgroundWebView: WKWebView?
+  private var navigationContinuation: CheckedContinuation<Bool, Never>?
+  private var navigationTimeoutTask: Task<Void, Never>?
+
+  private var loginWindow: NSWindow?
+  private var loginWebView: WKWebView?
+  private var loginContinuation: CheckedContinuation<SyncResult, Never>?
+  private var loginPollTask: Task<Void, Never>?
+  private var loginFinishRequested = false
+  private var isCheckingLogin = false
+  private var popupWindows: [ObjectIdentifier: NSWindow] = [:]
+
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+    super.init()
+  }
+
+  var isMarkedConnected: Bool {
+    defaults.bool(forKey: Self.connectedKey)
+  }
+
