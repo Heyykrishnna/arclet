@@ -35,9 +35,21 @@ func rateWindowMeterRendersDifferentDisplaysAtBothPanelDensities() throws {
   let suite = "arclet-window-render-\(UUID())"
   let defaults = try #require(UserDefaults(suiteName: suite))
   defer { defaults.removePersistentDomain(forName: suite) }
-  let fixture = AgentSessionUsage(
-    model: "Model", modelID: nil, effort: nil, sampledAt: .distantPast, tokens: nil,
-    contextCapacity: 200_000, contextRemaining: 120_000, contextRemainingPercent: nil, windows: [])
+  let now = Date(timeIntervalSince1970: 1_791_000_000)
+  let windows = [
+    try #require(
+      AgentRateWindow(
+        id: "5h", label: "5-hour", usedPercent: 38, resetsAt: now.timeIntervalSince1970 + 7_200)),
+    try #require(
+      AgentRateWindow(
+        id: "weekly", label: "Weekly", usedPercent: 62.5,
+        resetsAt: now.timeIntervalSince1970 + 86_400)
+    ),
+    try #require(
+      AgentRateWindow(
+        id: "elapsed", label: "5-hour", usedPercent: 15, resetsAt: now.timeIntervalSince1970 - 30)
+    ),
+  ]
 
   for density in PanelDensity.allCases {
     var images: [Data] = []
