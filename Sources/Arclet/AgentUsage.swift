@@ -2,7 +2,7 @@ import Foundation
 
 enum AgentProvider: String, CaseIterable, Identifiable, Sendable {
   case codex = "Codex"
-  case claude = "Claude Code"
+  case claude = "Claude"
 
   var id: Self { self }
 
