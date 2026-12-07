@@ -61,6 +61,20 @@ struct AgentRateWindow: Codable, Equatable, Identifiable, Sendable {
     return .weekly
   }
 
+  func resetLevel(at now: Date) -> ResetCountdownLevel? {
+    guard let resetsAt else { return nil }
+    let remaining = max(0, resetsAt.timeIntervalSince(now))
+    switch classification {
+    case .fiveHour:
+      if remaining >= 12_600 { return .freshGreen }
+      if remaining >= 9_000 { return .softGreen }
+      if remaining >= 5_400 { return .warmYellow }
+      if remaining >= 2_700 { return .amberYellow }
+      if remaining >= 900 { return .coralRed }
+      return .urgentRed
+    case .weekly:
+      if remaining >= 5 * 86_400 { return .freshGreen }
+      if remaining >= 3.5 * 86_400 { return .softGreen }
 }
 
 struct AgentTokenUsage: Codable, Equatable, Sendable {
