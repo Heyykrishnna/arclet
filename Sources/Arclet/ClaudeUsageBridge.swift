@@ -122,8 +122,19 @@ struct ClaudeUsageBridge: Sendable {
     try document.write(to: resolvedSettings, options: .atomic)
     if let permissions = current.permissions {
       try FileManager.default.setAttributes(
-        [.posixPermissions: permissions], ofItemAtPath: settingsURL.path)
+        [.posixPermissions: permissions], ofItemAtPath: resolvedSettings.path)
     }
+  }
+
+  private func isWrappedCommand(_ value: String, matching command: String) -> Bool {
+    value.hasPrefix(Self.wrapPrefix + command + Self.wrapSuffix)
+  }
+
+  private func unwrappedCommand(_ value: String, matching command: String) -> String? {
+    let prefix = Self.wrapPrefix + command + Self.wrapSuffix
+    guard value.hasPrefix(prefix) else { return nil }
+    let remainder = String(value.dropFirst(prefix.count))
+    return remainder.isEmpty ? nil : remainder
   }
 
   func snapshot() -> AgentSessionUsage? {
