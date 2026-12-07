@@ -259,6 +259,24 @@ enum AgentUsageLogs {
   private static func mentions(_ bytes: Data.SubSequence, _ fields: [String]) -> Bool {
     fields.contains { bytes.range(of: Data($0.utf8)) != nil }
   }
+
+  static func claudeDesktopPlanUsage(_ url: URL, now: Date = .now) -> AgentSessionUsage? {
+    guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+      values.isRegularFile == true, let size = values.fileSize, (2...1_048_576).contains(size),
+      let data = try? Data(contentsOf: url),
+      let history = try? JSONDecoder().decode(ClaudeDesktopHistory.self, from: data)
+    else { return nil }
+    let maxAge: TimeInterval = 6 * 3_600
+    for sample in history.samples.reversed() {
+      let timestamp = Date(timeIntervalSince1970: sample.t / 1_000)
+      guard timestamp <= now.addingTimeInterval(60), now.timeIntervalSince(timestamp) <= maxAge
+      else { continue }
+      let windows: [AgentRateWindow] = [
+        ("claude-5h", "5-hour", sample.u["fh"]),
+        ("claude-week", "Weekly", sample.u["sd"]),
+      ].compactMap { id, label, value in
+        AgentRateWindow(id: id, label: label, usedPercent: value, resetsAt: nil)
+      }
 }
 
 private struct CodexEvent: Decodable {
