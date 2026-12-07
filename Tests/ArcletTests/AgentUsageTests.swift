@@ -303,3 +303,24 @@ func claudeWebOrganizationAndUsageResponseParsingSelectsBestOrgAndParsesWindows(
   #expect(parsed.windows[1].resetsAt != nil)
 }
 
+@Test
+func claudeDesktopPlanUsageHistoryProvidesFallbackWindowsWhenRecent() throws {
+  let folder = try agentFixtureFolder()
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let paths = AgentUsagePaths(home: folder, environment: [:], support: folder)
+  let now = Date(timeIntervalSince1970: 1_796_662_200)
+  try FileManager.default.createDirectory(
+    at: paths.claudeDesktopUsage.deletingLastPathComponent(), withIntermediateDirectories: true)
+  let history = """
+    {"version":2,"samples":[
+      {"t":1796661000000,"org":"a","u":{}},
+      {"t":1796662100000,"org":"a","u":{"fh":34.5,"sd":52}}
+    ]}
+    """
+  try Data(history.utf8).write(to: paths.claudeDesktopUsage)
+  let session = try #require(
+    AgentUsageLogs.claudeDesktopPlanUsage(paths.claudeDesktopUsage, now: now))
+  #expect(session.windows.map(\.label) == ["5-hour", "Weekly"])
+  #expect(session.windows.map(\.usedPercent) == [34.5, 52])
+}
+
