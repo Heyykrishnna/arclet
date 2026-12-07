@@ -88,6 +88,16 @@ struct AgentRateWindow: Codable, Equatable, Identifiable, Sendable {
       if fraction >= 0.05 { return .coralRed }
       return .urgentRed
     }
+  }
+
+  private static func numericUnit(in text: String, suffix: String) -> Int? {
+    guard let range = text.range(of: suffix) else { return nil }
+    let prefix = text[..<range.lowerBound]
+    let digits = String(prefix.reversed().prefix(while: \.isNumber).reversed())
+    return digits.isEmpty ? nil : Int(digits)
+  }
+}
+
 }
 
 struct AgentTokenUsage: Codable, Equatable, Sendable {
