@@ -73,3 +73,17 @@ struct AgentRateWindowMeter: View {
             resetLabel(reset)
           }
         }
+      }
+    }
+    .frame(minHeight: elapsed ? 36 : 58, alignment: .topLeading)
+  }
+
+  private var meter: some View {
+    GeometryReader { geometry in
+      UsageTrack(fraction: usedFraction, display: display, focused: focused, tint: tint)
+        .animation(motion, value: usedFraction)
+        .contentShape(Rectangle())
+        .onContinuousHover { phase in
+          switch phase {
+          case .active(let point):
+            meterHover = point.x < geometry.size.width * usedFraction ? .used : .available
