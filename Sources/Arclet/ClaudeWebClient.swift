@@ -147,3 +147,19 @@ final class ClaudeWebClient: NSObject {
     return webView
   }
 
+  private func navigate(_ webView: WKWebView, to url: URL) async -> Bool {
+    if let pending = navigationContinuation {
+      navigationContinuation = nil
+      pending.resume(returning: false)
+    }
+    navigationTimeoutTask?.cancel()
+    return await withCheckedContinuation { continuation in
+      navigationContinuation = continuation
+      navigationTimeoutTask = Task { @MainActor [weak self] in
+        do { try await Task.sleep(for: .seconds(12)) } catch { return }
+        self?.finishBackgroundNavigation(success: false)
+      }
+      webView.load(URLRequest(url: url))
+    }
+  }
+
