@@ -131,7 +131,31 @@ final class AgentUsageController {
       claudeState = bridge.state()
       claudeError =
         (error as? ClaudeUsageBridge.ConfigurationError)?.errorDescription
-        ?? "Arclet could not save the Claude Code status line."
+        ?? "Arclet could not save the Claude status line."
+    }
+  }
+
+  private func applyClaudeSyncResult(_ result: ClaudeWebClient.SyncResult, fromConnect: Bool) {
+    switch result {
+    case .connected(let usage):
+      claudeAccount = usage
+      claudeConnected = true
+      claudeAccountError = nil
+      lastClaudeAttempt = .now
+    case .unauthorized:
+      claudeAccount = nil
+      claudeConnected = false
+      claudeAccountError =
+        fromConnect
+        ? "Sign-in did not complete."
+        : "Your Claude session expired. Connect Claude again to sync usage."
+    case .unavailable:
+      if claudeAccount == nil {
+        claudeAccountError =
+          "Could not sync Claude usage right now. Try refreshing in a moment."
+      }
+    case .cancelled:
+      break
     }
   }
 }
