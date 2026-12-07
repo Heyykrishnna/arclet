@@ -410,12 +410,6 @@ final class OverlayController {
     if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
   }
 
-  private func togglePin() {
-    workspace.pinned.toggle()
-    hover.resetExit()
-    sendFeedback(.selection)
-  }
-
   private func sendFeedback(_ feedback: NotchFeedback) {
     haptics.send(
       feedback, enabled: workspace.trackpadFeedback, at: ProcessInfo.processInfo.systemUptime)
