@@ -87,3 +87,20 @@ struct AgentRateWindowMeter: View {
           switch phase {
           case .active(let point):
             meterHover = point.x < geometry.size.width * usedFraction ? .used : .available
+          case .ended:
+            meterHover = nil
+          }
+        }
+    }
+    .frame(height: 17)
+    .accessibilityHidden(true)
+  }
+
+  private func legend(_ segment: UsageSegment) -> some View {
+    let fraction = segment == .used ? usedFraction : remainingFraction
+    let active = focused == segment
+    return Button {
+      selected = selected == segment ? nil : segment
+    } label: {
+      HStack(spacing: 4) {
+        Circle()
