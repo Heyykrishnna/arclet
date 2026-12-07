@@ -314,3 +314,24 @@ extension ClaudeWebClient: WKUIDelegate {
       window.close()
     }
   }
+}
+
+extension ClaudeWebClient: NSWindowDelegate {
+  func windowWillClose(_ notification: Notification) {
+    guard let window = notification.object as? NSWindow else { return }
+    if window === loginWindow {
+      if let continuation = loginContinuation {
+        loginContinuation = nil
+        cleanupLoginWindow()
+        continuation.resume(returning: .cancelled)
+      } else {
+        cleanupLoginWindow()
+      }
+      return
+    }
+    for (key, popupWindow) in popupWindows where popupWindow === window {
+      popupWindows.removeValue(forKey: key)
+      break
+    }
+  }
+}
