@@ -134,6 +134,7 @@ final class OverlayController {
   private var lastSystemIsDark = true
   private var pendingDragCollapse: UUID?
   private var agendaRefreshTick = 0
+  private var mediaRefreshTick = 0
   private var lastUpcomingEventID: String?
   private var batteryMonitor: BatteryMonitor?
   private var lowBatteryAlerts = LowBatteryAlerts()
@@ -209,11 +210,26 @@ final class OverlayController {
       }
       updateAccessories()
       updateWave()
+      if pendingOpen == nil, pendingCollapse == nil,
+        workspace.expanded, workspace.tab == .media || workspace.tab == .home
+      {
+        mediaRefreshTick += 1
+        if mediaRefreshTick >= 3 {
+          mediaRefreshTick = 0
+          workspace.media.refresh()
+        }
+      } else {
+        mediaRefreshTick = 0
+      }
     }
     refreshTimer = repeating(3) { [weak self] in
       guard let self else { return }
       if pendingOpen == nil, pendingCollapse == nil,
-        workspace.expanded || workspace.showLive && workspace.media.shouldPoll
+        !workspace.expanded, workspace.showLive && workspace.media.shouldPoll
+      {
+        workspace.media.refresh()
+      } else if pendingOpen == nil, pendingCollapse == nil,
+        workspace.expanded, workspace.tab != .media && workspace.tab != .home
       {
         workspace.media.refresh()
       }
