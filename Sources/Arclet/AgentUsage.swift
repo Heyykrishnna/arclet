@@ -123,6 +123,27 @@ struct CodexAccountUsage: Equatable, Sendable {
   let resetCredits: Int?
 }
 
+struct ClaudeAccountUsage: Equatable, Sendable {
+  let sampledAt: Date
+  let windows: [AgentRateWindow]
+  let plan: String?
+
+  struct Organization: Equatable, Sendable {
+    let uuid: String
+    let plan: String?
+  }
+
+  static func selectOrganization(from data: Data) -> Organization? {
+    let decoder = JSONDecoder()
+    decoder.keyDecodingStrategy = .convertFromSnakeCase
+    guard let items = try? decoder.decode([OrganizationPayload].self, from: data),
+      !items.isEmpty
+    else { return nil }
+    let ranked = items.compactMap { item -> (score: Int, org: Organization)? in
+      guard let uuid = AgentUsageText.clean(item.uuid) else { return nil }
+      let caps = Set(item.capabilities ?? [])
+      let tier = item.rateLimitTier?.lowercased() ?? ""
+      let plan: String?
 enum AgentUsageText {
   static func clean(_ value: String?) -> String? {
     guard let value else { return nil }
