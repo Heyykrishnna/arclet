@@ -78,11 +78,8 @@ struct ClaudeUsageBridge: Sendable {
       at: paths.claudeHome, withIntermediateDirectories: true,
       attributes: [.posixPermissions: 0o700])
     var config = try configuration()
-    if let existing = config.values["statusLine"],
-      (existing as? [String: Any])?["command"] as? String != command
-    {
-      throw ConfigurationError.custom
-    }
+    let existing = config.values["statusLine"]
+    let existingCommand = (existing as? [String: Any])?["command"] as? String
     if enabled {
       config.values["statusLine"] = ["type": "command", "command": command]
     } else {
