@@ -324,3 +324,27 @@ func claudeDesktopPlanUsageHistoryProvidesFallbackWindowsWhenRecent() throws {
   #expect(session.windows.map(\.usedPercent) == [34.5, 52])
 }
 
+@Test
+func resetCountdownClassificationUsesSeparateGreenYellowRedShadesForFiveHourAndWeekly() throws {
+  let now = Date(timeIntervalSince1970: 1_796_000_000)
+
+  func fiveHour(_ remaining: TimeInterval) throws -> ResetCountdownLevel {
+    let window = try #require(
+      AgentRateWindow(
+        id: "claude-5h", label: "5-hour", usedPercent: 25,
+        resetsAt: now.timeIntervalSince1970 + remaining))
+    #expect(window.classification == .fiveHour)
+    return try #require(window.resetLevel(at: now))
+  }
+
+  func weekly(_ remaining: TimeInterval) throws -> ResetCountdownLevel {
+    let window = try #require(
+      AgentRateWindow(
+        id: "claude-week", label: "Weekly", usedPercent: 40,
+        resetsAt: now.timeIntervalSince1970 + remaining))
+    #expect(window.classification == .weekly)
+    return try #require(window.resetLevel(at: now))
+  }
+
+  #expect(try fiveHour(4 * 3_600) == .freshGreen)
+  #expect(try fiveHour(3 * 3_600) == .softGreen)
