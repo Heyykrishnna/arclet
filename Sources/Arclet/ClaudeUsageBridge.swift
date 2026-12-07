@@ -278,6 +278,7 @@ private struct StatusInput: Decodable {
     let totalInputTokens: Int?
     let totalOutputTokens: Int?
     let contextWindowSize: Int?
+    let usedPercentage: Double?
     let remainingPercentage: Double?
     let currentUsage: Usage?
 
