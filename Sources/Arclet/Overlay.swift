@@ -282,7 +282,8 @@ final class OverlayController {
           settingsWindow?.close()
           workspace.select(tab, tool: tool, animated: false)
           open(.command)
-        })
+        },
+        quit: { NSApp.terminate(nil) })
     }
     settingsWindow?.present()
   }
