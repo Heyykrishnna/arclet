@@ -186,6 +186,29 @@ struct ClaudeAccountUsage: Equatable, Sendable {
       return AgentRateWindow(
         id: id, label: label, usedPercent: entry.utilization, resetsAt: resetsAt)
     }
+    return ClaudeAccountUsage(sampledAt: sampledAt, windows: windows, plan: plan)
+  }
+
+  private struct OrganizationPayload: Decodable {
+    let uuid: String?
+    let capabilities: [String]?
+    let rateLimitTier: String?
+    let billingType: String?
+  }
+
+  private struct UsagePayload: Decodable {
+    let fiveHour: Window?
+    let sevenDay: Window?
+
+    struct Window: Decodable {
+      let utilization: Double?
+      let resetsAt: ResetTimestamp?
+    }
+
+    enum ResetTimestamp: Decodable {
+      case text(String)
+      case number(Double)
+
 enum AgentUsageText {
   static func clean(_ value: String?) -> String? {
     guard let value else { return nil }
