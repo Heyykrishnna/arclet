@@ -39,3 +39,25 @@ final class ClaudeWebClient: NSObject {
     defaults.bool(forKey: Self.connectedKey)
   }
 
+  func hasSession() async -> Bool {
+    if isMarkedConnected { return true }
+    let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
+    let hasCookie = cookies.contains { cookie in
+      cookie.domain.hasSuffix("claude.ai") && cookie.name == "sessionKey" && !cookie.value.isEmpty
+    }
+    if hasCookie { defaults.set(true, forKey: Self.connectedKey) }
+    return hasCookie
+  }
+
+  func connect() async -> SyncResult {
+    if let existing = loginContinuation {
+      existing.resume(returning: .cancelled)
+      loginContinuation = nil
+    }
+    cleanupLoginWindow()
+
+    let configuration = WKWebViewConfiguration()
+    configuration.websiteDataStore = .default()
+    let webView = WKWebView(
+      frame: NSRect(x: 0, y: 0, width: 480, height: 680), configuration: configuration)
+    webView.customUserAgent = Self.safariUserAgent
