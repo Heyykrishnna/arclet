@@ -233,6 +233,20 @@ struct ClaudeUsageBridge: Sendable {
     guard let attributes = try? manager.attributesOfItem(atPath: resolved.path),
       attributes[.type] as? FileAttributeType == .typeRegular
     else { throw ConfigurationError.unavailable }
+    guard let bytes = Self.read(resolved, maxBytes: Self.maximumBytes) else {
+      guard let sizeValues = try? resolved.resourceValues(forKeys: [.fileSizeKey]),
+        sizeValues.fileSize == 0
+      else { throw ConfigurationError.unavailable }
+      return (Data(), [:], attributes[.posixPermissions] as? Int)
+    }
+    let text = String(decoding: bytes, as: UTF8.self).trimmingCharacters(
+      in: .whitespacesAndNewlines)
+    if text.isEmpty {
+      return (bytes, [:], attributes[.posixPermissions] as? Int)
+    }
+    guard let values = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
+      throw ConfigurationError.unavailable
+    }
     return (bytes, values, attributes[.posixPermissions] as? Int)
   }
 
