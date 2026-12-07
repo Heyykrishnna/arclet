@@ -209,6 +209,27 @@ struct ClaudeAccountUsage: Equatable, Sendable {
       case text(String)
       case number(Double)
 
+      init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let number = try? container.decode(Double.self) {
+          self = .number(number)
+          return
+        }
+        self = .text(try container.decode(String.self))
+      }
+
+      func timestamp(using parser: ISO8601DateFormatter) -> Double? {
+        switch self {
+        case .number(let value):
+          return value
+        case .text(let value):
+          return AgentUsageText.timestamp(value, using: parser)?.timeIntervalSince1970
+        }
+      }
+    }
+  }
+}
+
 enum AgentUsageText {
   static func clean(_ value: String?) -> String? {
     guard let value else { return nil }
