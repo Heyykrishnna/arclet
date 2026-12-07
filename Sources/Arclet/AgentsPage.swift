@@ -170,44 +170,20 @@ struct AgentsPage: View {
         status("Codex did not report a quota window for this account.")
       }
     } else {
-      switch controller.claudeState {
-      case .connected:
-        status("Restart Claude Code and send a message to sync available plan limits.")
-      case .ready, .custom:
-        status("Connect the Claude Code status line to see plan limits and reset times.")
-      case .unavailable:
-        status("Start Claude Code locally to make its usage available.")
+      if controller.readingClaudeAccount {
+        status("Syncing your Claude plan limits…")
+      } else if controller.claudeConnected {
+        status(
+          controller.claudeAccountError
+            ?? "Connected to Claude. Live plan limits appear once usage begins."
+        )
+      } else {
+        status(
+          controller.claudeAccountError
+            ?? "Connect your Claude account to sync live 5-hour and weekly plan limits."
+        )
       }
     }
-  }
-
-  @ViewBuilder private func sessionMetrics(_ session: AgentSessionUsage) -> some View {
-    if let usage = session.tokens {
-      let total = usage.total.map { "\($0.formatted()) tokens" }
-      if let total { metric(usage.label, total) }
-      DisclosureGroup {
-        VStack(alignment: .leading, spacing: 4) {
-          if let input = usage.input { metric("Input", input.formatted()) }
-          if let output = usage.output { metric("Output", output.formatted()) }
-          if let cached = usage.cached { metric("Cached input", cached.formatted()) }
-          if let reasoning = usage.reasoning { metric("Reasoning", reasoning.formatted()) }
-          if let effort = session.effort { metric("Effort", effort.capitalized) }
-          if let model = session.modelID, model != session.model { metric("Model", model) }
-        }
-        .padding(.top, 3)
-      } label: {
-        Text("Token breakdown").font(.system(size: 10, weight: .medium)).foregroundStyle(
-          Ink.secondary)
-      }
-    }
-  }
-
-  @ViewBuilder private func accountMetrics(_ account: CodexAccountUsage) -> some View {
-    if let today = account.todayTokens { metric("Today", "\(today.formatted()) tokens") }
-    if let lifetime = account.lifetimeTokens {
-      metric("Lifetime", "\(lifetime.formatted()) tokens")
-    }
-    if let credits = account.resetCredits { metric("Reset credits", credits.formatted()) }
   }
 
   @ViewBuilder private var claudeControls: some View {
