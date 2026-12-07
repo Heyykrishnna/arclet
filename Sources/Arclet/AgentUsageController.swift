@@ -80,7 +80,24 @@ final class AgentUsageController {
     accountUnavailable = fresh == nil
   }
 
-  func configureClaude(enabled: Bool) async {
+  func refreshClaudeAccount(force: Bool = false) async {
+    guard !readingClaudeAccount else { return }
+    let hasSession = await claudeWebClient.hasSession()
+    claudeConnected = hasSession
+    guard hasSession else {
+      claudeAccount = nil
+      return
+    }
+    guard force || lastClaudeAttempt.map({ Date().timeIntervalSince($0) >= 60 }) != false else {
+      return
+    }
+    lastClaudeAttempt = .now
+    readingClaudeAccount = true
+    defer { readingClaudeAccount = false }
+    let result = await claudeWebClient.fetchUsage()
+    applyClaudeSyncResult(result, fromConnect: false)
+  }
+
     guard !configuringClaude else { return }
     configuringClaude = true
     defer { configuringClaude = false }
