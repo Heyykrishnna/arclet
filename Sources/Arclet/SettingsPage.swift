@@ -18,7 +18,7 @@ struct SettingsPage: View {
 
   var body: some View {
     HStack(spacing: 0) {
-      SettingsSidebar(selection: $section, friction: workspace.motionFriction)
+      SettingsSidebar(selection: $section, friction: workspace.motionFriction, quit: quitApp)
         .padding(10)
       detail
     }
