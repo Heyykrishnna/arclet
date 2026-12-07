@@ -119,18 +119,43 @@ struct AgentsPage: View {
             Task { await controller.refreshCodexAccount(force: true) }
           }
         }
-      }
-      if let plan, session?.model != nil {
-        Text(plan.capitalized)
-          .font(.system(size: 9, weight: .medium))
-          .foregroundStyle(Ink.secondary)
-          .lineLimit(1)
-          .padding(.horizontal, 6)
-          .padding(.vertical, 3)
-          .background(Ink.field, in: Capsule())
+      } else {
+        if let plan, session?.model != nil {
+          badge(plan.capitalized, color: Ink.secondary)
+        }
+        claudeHeaderBadge
+        if controller.readingClaudeAccount || controller.connectingClaude {
+          ProgressView().controlSize(.small).accessibilityLabel("Syncing Claude usage")
+        } else {
+          GlyphButton(icon: "arrow.clockwise", title: "Refresh Claude usage", size: 23) {
+            Task {
+              await controller.refreshLocal()
+              await controller.refreshClaudeAccount(force: true)
+            }
+          }
+        }
       }
     }
     .frame(height: 27)
+  }
+
+  @ViewBuilder private var claudeHeaderBadge: some View {
+    if controller.claudeConnected || controller.claudeState == .connected {
+      badge("Connected", color: .green)
+    } else if controller.localLoaded {
+      badge("Not connected", color: Ink.secondary)
+    }
+  }
+
+  private func badge(_ title: String, color: Color) -> some View {
+    Text(title)
+      .font(.system(size: 9, weight: .medium))
+      .foregroundStyle(color)
+      .lineLimit(1)
+      .padding(.horizontal, 6)
+      .padding(.vertical, 3)
+      .background(color.opacity(color == Ink.secondary ? 0.14 : 0.12), in: Capsule())
+      .background(Ink.field, in: Capsule())
   }
 
   @ViewBuilder private func windowStatus(_ provider: AgentProvider) -> some View {
