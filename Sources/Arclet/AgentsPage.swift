@@ -41,9 +41,8 @@ struct AgentsPage: View {
       VStack(alignment: .leading, spacing: 7) {
         header(provider, session: session, plan: account?.plan)
         Rectangle().fill(Ink.line).frame(height: 1)
-        AgentContextMeter(session: session, tint: tint)
         ScrollView {
-          VStack(alignment: .leading, spacing: 8) {
+          VStack(alignment: .leading, spacing: 9) {
             if reported.isEmpty {
               windowStatus(provider)
             } else {
