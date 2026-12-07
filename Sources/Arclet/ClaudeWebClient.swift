@@ -163,3 +163,24 @@ final class ClaudeWebClient: NSObject {
     }
   }
 
+  private func finishBackgroundNavigation(success: Bool) {
+    navigationTimeoutTask?.cancel()
+    navigationTimeoutTask = nil
+    guard let continuation = navigationContinuation else { return }
+    navigationContinuation = nil
+    continuation.resume(returning: success)
+  }
+
+  private func checkLoginCompletion(using webView: WKWebView) async {
+    guard loginContinuation != nil, !loginFinishRequested, !isCheckingLogin else { return }
+    isCheckingLogin = true
+    defer { isCheckingLogin = false }
+    let result = await evaluateUsageFetch(on: webView)
+    guard case .connected(let usage) = result, let continuation = loginContinuation else { return }
+    loginFinishRequested = true
+    loginContinuation = nil
+    defaults.set(true, forKey: Self.connectedKey)
+    cleanupLoginWindow()
+    continuation.resume(returning: .connected(usage))
+  }
+
