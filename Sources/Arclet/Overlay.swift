@@ -179,6 +179,10 @@ final class OverlayController {
     }
     workspace.audio.start()
     workspace.systemMonitor.start()
+    Task {
+      await workspace.agentUsage.refreshLocal()
+      await workspace.agentUsage.refreshAccount()
+    }
     batteryMonitor = BatteryMonitor { [weak self] status, transition in
       self?.handlePowerChange(status: status, transition: transition)
     }
