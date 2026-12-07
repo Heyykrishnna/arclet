@@ -118,7 +118,8 @@ struct ClaudeUsageBridge: Sendable {
       options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
     var document = data
     document.append(0x0A)
-    try document.write(to: settingsURL, options: .atomic)
+    let resolvedSettings = settingsURL.resolvingSymlinksInPath()
+    try document.write(to: resolvedSettings, options: .atomic)
     if let permissions = current.permissions {
       try FileManager.default.setAttributes(
         [.posixPermissions: permissions], ofItemAtPath: settingsURL.path)
