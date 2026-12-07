@@ -26,3 +26,20 @@ struct AgentRateWindowMeter: View {
   @Environment(\.notchReducedMotion) private var reducedMotion
   @Environment(\.colorScheme) private var colorScheme
 
+  private var focused: UsageSegment? { legendHover ?? meterHover ?? selected }
+  private var motion: Animation? {
+    reducedMotion || systemReducedMotion ? nil : .easeOut(duration: 0.24)
+  }
+
+  private var elapsed: Bool { window.elapsed(at: now) }
+  private var usedFraction: Double { min(1, max(0, window.usedPercent / 100)) }
+  private var remainingFraction: Double { min(1, max(0, window.remaining / 100)) }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(spacing: 5) {
+        Text(window.label)
+          .font(.system(size: 10, weight: .semibold))
+          .lineLimit(1)
+        Spacer(minLength: 3)
+        if !elapsed {
