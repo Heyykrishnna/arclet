@@ -36,7 +36,9 @@ struct AgentLocalUsage: Sendable {
     let fallback = AgentUsageLogs.recent(in: paths.claudeHome.appendingPathComponent("projects"))
       .compactMap { AgentUsageLogs.claude($0) }
       .max { $0.sampledAt < $1.sampledAt }
-    let claude = bridge ?? fallback
+    let desktopUsage = AgentUsageLogs.claudeDesktopPlanUsage(paths.claudeDesktopUsage)
+    let claude = selectClaudeUsage(
+      bridge: bridge, fallback: fallback ?? desktopUsage, desktopUsage: desktopUsage)
     let codex = AgentUsageLogs.recent(in: paths.codexHome.appendingPathComponent("sessions"))
       .compactMap { AgentUsageLogs.codex($0) }
       .max { $0.sampledAt < $1.sampledAt }
