@@ -6,7 +6,8 @@ final class SettingsWindowController: NSWindowController {
   init(
     workspace: Workspace, layout: PanelLayout,
     feedback: @escaping @MainActor @Sendable (NotchFeedback) -> Void,
-    openFeature: @escaping (WorkspaceTab, ToolPage?) -> Void
+    openFeature: @escaping (WorkspaceTab, ToolPage?) -> Void,
+    quit: @escaping @MainActor @Sendable () -> Void = { NSApp.terminate(nil) }
   ) {
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 840, height: 640),
