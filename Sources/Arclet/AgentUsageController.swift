@@ -6,16 +6,23 @@ import Observation
 final class AgentUsageController {
   private let paths = AgentUsagePaths()
   private let executable = Bundle.main.executableURL
+  private let claudeWebClient: ClaudeWebClient
   private var lastAccountAttempt: Date?
+  private var lastClaudeAttempt: Date?
   private var readingLocal = false
 
   private(set) var readingAccount = false
+  private(set) var readingClaudeAccount = false
+  private(set) var connectingClaude = false
   private(set) var configuringClaude = false
   private(set) var codex: AgentSessionUsage?
   private(set) var claude: AgentSessionUsage?
   private(set) var account: CodexAccountUsage?
+  private(set) var claudeAccount: ClaudeAccountUsage?
+  private(set) var claudeConnected: Bool
   private(set) var localLoaded = false
   private(set) var accountUnavailable = false
+  private(set) var claudeAccountError: String?
   private(set) var claudeState: ClaudeUsageBridge.State = .unavailable
   private(set) var claudeError: String?
   private var bridgeObserver: NSObjectProtocol?
