@@ -348,3 +348,22 @@ func resetCountdownClassificationUsesSeparateGreenYellowRedShadesForFiveHourAndW
 
   #expect(try fiveHour(4 * 3_600) == .freshGreen)
   #expect(try fiveHour(3 * 3_600) == .softGreen)
+  #expect(try fiveHour(2 * 3_600) == .warmYellow)
+  #expect(try fiveHour(60 * 60) == .amberYellow)
+  #expect(try fiveHour(30 * 60) == .coralRed)
+  #expect(try fiveHour(10 * 60) == .urgentRed)
+
+  #expect(try weekly(6 * 86_400) == .freshGreen)
+  #expect(try weekly(4 * 86_400) == .softGreen)
+  #expect(try weekly((2 * 86_400) + (13 * 3_600)) == .warmYellow)
+  #expect(try weekly(36 * 3_600) == .amberYellow)
+  #expect(try weekly(12 * 3_600) == .coralRed)
+  #expect(try weekly(2 * 3_600) == .urgentRed)
+
+  let customHour = try #require(
+    AgentRateWindow(
+      id: "extra-0", label: "Extra model · 1-hour", usedPercent: 10,
+      resetsAt: now.timeIntervalSince1970 + 1_200))
+  #expect(customHour.classification == .custom(duration: 3_600))
+  #expect(customHour.resetLevel(at: now) == .warmYellow)
+}
