@@ -82,9 +82,9 @@ struct AgentsPage: View {
 
   private func rateRows(_ windows: [AgentRateWindow], tint: Color) -> some View {
     TimelineView(.periodic(from: .now, by: 1)) { context in
-      VStack(alignment: .leading, spacing: 6) {
+      VStack(alignment: .leading, spacing: 9) {
         ForEach(windows) { window in
-          AgentWindowRow(window: window, now: context.date, tint: tint)
+          AgentRateWindowMeter(window: window, now: context.date, tint: tint)
         }
       }
     }
@@ -248,61 +248,5 @@ private struct AgentMark: View {
     }
     .frame(width: 27, height: 27)
     .accessibilityHidden(true)
-  }
-}
-
-private struct AgentWindowRow: View {
-  let window: AgentRateWindow
-  let now: Date
-  let tint: Color
-
-  var body: some View {
-    let elapsed = window.elapsed(at: now)
-    let percent = min(100, max(0, window.usedPercent))
-    let fill = percent / 100
-    VStack(alignment: .leading, spacing: 4) {
-      if !elapsed {
-        Capsule().fill(Ink.field)
-          .overlay(alignment: .leading) {
-            Capsule().fill(tint)
-              .scaleEffect(x: fill, anchor: .leading)
-          }
-          .frame(height: 5)
-          .accessibilityHidden(true)
-      }
-      HStack(spacing: 5) {
-        Text(
-          elapsed
-            ? window.label
-            : "\(percent.formatted(.number.precision(.fractionLength(0...1))))% · \(window.label)"
-        )
-        .lineLimit(1)
-        Spacer(minLength: 2)
-        if let reset = window.resetsAt {
-          Text(elapsed ? "Awaiting reset data" : "Resets \(countdown(to: reset))")
-            .lineLimit(1)
-            .help(reset.formatted(date: .abbreviated, time: .standard))
-        }
-        if !elapsed {
-          Image(systemName: percent >= 90 ? "exclamationmark.circle.fill" : "circle.fill")
-            .font(.system(size: 6))
-            .foregroundStyle(percent >= 90 ? .orange : .green)
-            .accessibilityLabel(percent >= 90 ? "Near usage limit" : "Usage available")
-        }
-      }
-      .font(.system(size: 9, weight: .medium))
-      .foregroundStyle(Ink.secondary)
-      .monospacedDigit()
-    }
-    .accessibilityElement(children: .combine)
-  }
-
-  private func countdown(to reset: Date) -> String {
-    let seconds = max(1, reset.timeIntervalSince(now).rounded(.up))
-    return Duration.seconds(seconds).formatted(
-      .units(
-        allowed: [.days, .hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2,
-        zeroValueUnits: .hide, fractionalPart: .hide)
-    )
   }
 }
