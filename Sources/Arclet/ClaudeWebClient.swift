@@ -251,3 +251,21 @@ final class ClaudeWebClient: NSObject {
   }
 }
 
+extension ClaudeWebClient: WKNavigationDelegate {
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    if webView === backgroundWebView {
+      finishBackgroundNavigation(success: true)
+    } else if webView === loginWebView, webView.url?.host?.hasSuffix("claude.ai") == true {
+      Task { @MainActor [weak self] in
+        guard let self, let current = self.loginWebView else { return }
+        await self.checkLoginCompletion(using: current)
+      }
+    }
+  }
+
+  func webView(
+    _ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error
+  ) {
+    if webView === backgroundWebView { finishBackgroundNavigation(success: false) }
+  }
+
