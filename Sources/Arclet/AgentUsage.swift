@@ -52,6 +52,15 @@ struct AgentRateWindow: Codable, Equatable, Identifiable, Sendable {
     if lower.contains("daily") {
       return .custom(duration: 86_400)
     }
+    if let hours = Self.numericUnit(in: lower, suffix: "-hour") {
+      return .custom(duration: TimeInterval(hours * 3_600))
+    }
+    if let minutes = Self.numericUnit(in: lower, suffix: "-minute") {
+      return .custom(duration: TimeInterval(minutes * 60))
+    }
+    return .weekly
+  }
+
 }
 
 struct AgentTokenUsage: Codable, Equatable, Sendable {
