@@ -235,3 +235,17 @@ func claudeSetupWrapsCustomStatusLinesRewiresStalePathsAndUnwrapsCleanly() throw
   #expect(line["command"] as? String == "my-custom-status --json")
 }
 
+@Test
+func claudeStatusLineParsesMultiTurnCumulativeTokensUsedPercentageAndScalarEffort() throws {
+  let sample = Date(timeIntervalSince1970: 1_791_000_500)
+  let body = """
+    {"model":{"display_name":"Opus","id":"claude-opus-4-8"},"effort":"high","context_window":{"total_input_tokens":1500000,"total_output_tokens":42000,"context_window_size":200000,"used_percentage":35,"current_usage":{"input_tokens":18000,"cache_read_input_tokens":52000}},"rate_limits":{"five_hour":{"used_percentage":18,"resets_at":1791007200}}}
+    """
+  let usage = try ClaudeUsageBridge.parse(Data(body.utf8), sampledAt: sample)
+  #expect(usage.effort == "high")
+  #expect(usage.contextRemainingPercent == 65)
+  #expect(usage.contextRemaining == 130_000)
+  let context = try #require(AgentContextUsage(session: usage))
+  #expect(context.remainingFraction == 0.65)
+}
+
