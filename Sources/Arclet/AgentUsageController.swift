@@ -66,9 +66,9 @@ final class AgentUsageController {
     _ = await (codexTask, claudeTask)
   }
 
-  func refreshAccount(force: Bool = false) async {
+  func refreshCodexAccount(force: Bool = false) async {
     guard !readingAccount,
-      force || lastAccountAttempt.map({ Date().timeIntervalSince($0) >= 90 }) != false
+      force || lastAccountAttempt.map({ Date().timeIntervalSince($0) >= 60 }) != false
     else { return }
     lastAccountAttempt = .now
     readingAccount = true
@@ -87,10 +87,13 @@ final class AgentUsageController {
     claudeError = nil
     let bridge = ClaudeUsageBridge(paths: paths, executable: executable)
     do {
-      try await Task.detached(priority: .userInitiated) { try bridge.setEnabled(enabled) }.value
+      try await Task.detached(priority: .userInitiated) {
+        try bridge.setEnabled(enabled, wrapCustom: wrapCustom)
+      }.value
       claudeState = bridge.state()
       await refreshLocal()
     } catch {
+      claudeState = bridge.state()
       claudeError =
         (error as? ClaudeUsageBridge.ConfigurationError)?.errorDescription
         ?? "Arclet could not save the Claude Code status line."
