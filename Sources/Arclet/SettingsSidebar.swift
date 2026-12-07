@@ -76,6 +76,18 @@ struct SettingsSidebar: View {
       .scrollIndicators(.never)
       .accessibilityElement(children: .contain)
       .accessibilityLabel("Settings categories")
+
+      VStack(spacing: 8) {
+        Rectangle()
+          .fill(Ink.line.opacity(0.65))
+          .frame(height: 1)
+          .padding(.horizontal, 4)
+        Button {
+          feedback(.boundary)
+          quit()
+        } label: {
+          HStack(spacing: 9) {
+            SettingsIconBadge(tint: Color(red: 0.96, green: 0.35, blue: 0.34), size: 25) {
     }
     .frame(width: 197)
     .background {
