@@ -56,7 +56,7 @@ struct ClaudeUsageBridge: Sendable {
   }
 
   func state() -> State {
-    guard let command, FileManager.default.fileExists(atPath: paths.claudeHome.path),
+    guard let command, isInstalled,
       let config = try? configuration()
     else { return .unavailable }
     guard let raw = config.values["statusLine"] else { return .ready }
