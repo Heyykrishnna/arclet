@@ -229,11 +229,9 @@ struct ClaudeUsageBridge: Sendable {
   private func configuration() throws -> (raw: Data?, values: [String: Any], permissions: Int?) {
     let resolved = settingsURL.resolvingSymlinksInPath()
     let manager = FileManager.default
-    if !manager.fileExists(atPath: settingsURL.path) { return (nil, [:], nil) }
-    guard let attributes = try? manager.attributesOfItem(atPath: settingsURL.path),
-      attributes[.type] as? FileAttributeType == .typeRegular,
-      let bytes = Self.read(settingsURL, maxBytes: Self.maximumBytes),
-      let values = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
+    if !manager.fileExists(atPath: resolved.path) { return (nil, [:], nil) }
+    guard let attributes = try? manager.attributesOfItem(atPath: resolved.path),
+      attributes[.type] as? FileAttributeType == .typeRegular
     else { throw ConfigurationError.unavailable }
     return (bytes, values, attributes[.posixPermissions] as? Int)
   }
