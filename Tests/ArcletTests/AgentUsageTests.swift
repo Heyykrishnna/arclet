@@ -275,3 +275,31 @@ func agentLocalUsagePrefersNewerSessionAndCarriesActiveWindows() throws {
   #expect(selected.windows == [activeWindow])
 }
 
+@Test
+func claudeWebOrganizationAndUsageResponseParsingSelectsBestOrgAndParsesWindows() throws {
+  let orgsJSON = """
+    [
+      {"uuid":"free-org","capabilities":["chat"],"billing_type":null,"rate_limit_tier":null},
+      {"uuid":"max-org","capabilities":["chat","claude_max"],"billing_type":"stripe_subscription","rate_limit_tier":"default_claude_max_5x"}
+    ]
+    """
+  let org = try #require(ClaudeAccountUsage.selectOrganization(from: Data(orgsJSON.utf8)))
+  #expect(org.uuid == "max-org")
+  #expect(org.plan == "Max")
+
+  let usageJSON = """
+    {
+      "five_hour":{"utilization":28.5,"resets_at":"2026-12-08T01:00:00.000000+00:00"},
+      "seven_day":{"utilization":61,"resets_at":"2026-12-12T10:00:00Z"}
+    }
+    """
+  let sampledAt = Date(timeIntervalSince1970: 1_791_000_000)
+  let parsed = try #require(
+    ClaudeAccountUsage.parseUsage(Data(usageJSON.utf8), plan: org.plan, sampledAt: sampledAt))
+  #expect(parsed.plan == "Max")
+  #expect(parsed.windows.map(\.label) == ["5-hour", "Weekly"])
+  #expect(parsed.windows.map(\.usedPercent) == [28.5, 61])
+  #expect(parsed.windows[0].resetsAt != nil)
+  #expect(parsed.windows[1].resetsAt != nil)
+}
+
