@@ -158,3 +158,15 @@ func settingsSidebarScrubUsesVisibleRowCentersAcrossGroupSpacing() {
   #expect(track.section(at: .nan) == nil)
   #expect(SettingsSidebarTrack(rows: [:]).section(at: 80) == nil)
 }
+
+@Test @MainActor
+func settingsQuitActionRendersCleanlyAndInvokesTerminationHandler() async throws {
+  let suite = "app.arclet.settings-quit.\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  var terminated = false
+  let controller = SettingsWindowController(
+    workspace: workspace, layout: PanelLayout(), feedback: { _ in }, openFeature: { _, _ in },
+    quit: { terminated = true })
+  #expect(controller.window?.contentView != nil)
