@@ -18,8 +18,10 @@ final class SettingsWindowController: NSWindowController {
     window.tabbingMode = .disallowed
     window.contentMinSize = NSSize(width: 690, height: 460)
     window.contentView = NSHostingView(
-      rootView: SettingsPage(workspace: workspace, layout: layout, openFeature: openFeature)
-        .environment(\.notchFeedback, feedback))
+      rootView: SettingsPage(
+        workspace: workspace, layout: layout, openFeature: openFeature, quit: quit
+      )
+      .environment(\.notchFeedback, feedback))
     window.center()
     super.init(window: window)
     shouldCascadeWindows = false
