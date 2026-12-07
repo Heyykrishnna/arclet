@@ -492,7 +492,6 @@ enum FaviconResolver {
   }
 }
 
-
 struct BrowserTabCandidate: Equatable {
   let windowIndex: Int
   let tabIndex: Int
@@ -1272,8 +1271,10 @@ final class MediaController {
   private var playbackRevision = 0
   private var retainedTrack: Track?
   private var recentBrowserTracks: [Player: Track] = [:]
+  private var recentLocalTracks: [Player: Track] = [:]
   private var launchingPlayer: Player?
   private var faviconCache: [String: (image: NSImage, data: Data)] = [:]
+  private var localArtworkCache: [String: Data] = [:]
 
   var track: Track?
   private(set) var artwork: NSImage?
@@ -1291,11 +1292,16 @@ final class MediaController {
     if let player = browserSetupPlayer { return browserSetupMessage(player) }
     return playbackError ?? statusMessage
   }
-  var canSkipTracks: Bool { activeCommand == nil && track != nil && browserSetupPlayer == nil }
+  var canControlPlayback: Bool {
+    activeCommand == nil && track != nil && browserSetupPlayer == nil
+      && track?.player.supportsTransportCommands == true
+  }
+  var canSkipTracks: Bool { canControlPlayback }
   var runningPlayers: [Player] = []
   var availableSources: [Player] {
     Player.allCases.filter {
-      !$0.isBrowser || runningPlayers.contains($0) || track?.player == $0 || chosenPlayer == $0
+      $0.isPrimaryMusicPlayer || runningPlayers.contains($0) || track?.player == $0
+        || chosenPlayer == $0
     }
   }
   private(set) var chosenPlayer: Player?
@@ -1306,7 +1312,13 @@ final class MediaController {
       refresh()
     }
   }
-  var shouldPoll: Bool { !connected.isEmpty || autoDetectBrowsers }
+  var autoDetectLocalPlayers = true {
+    didSet {
+      defaults.set(autoDetectLocalPlayers, forKey: "autoDetectLocalPlayers")
+      refresh()
+    }
+  }
+  var shouldPoll: Bool { !connected.isEmpty || autoDetectBrowsers || autoDetectLocalPlayers }
 
   init(
     defaults: UserDefaults = .standard,
@@ -1329,14 +1341,17 @@ final class MediaController {
     lyricController = LyricsController(defaults: defaults)
     connected = Set(defaults.stringArray(forKey: "connectedPlayers") ?? [])
     autoDetectBrowsers = defaults.object(forKey: "autoDetectBrowsers") as? Bool ?? true
+    autoDetectLocalPlayers = defaults.object(forKey: "autoDetectLocalPlayers") as? Bool ?? true
   }
 
   func togglePlayback() {
-    if let track { action(.setPlaying(!track.playing)) }
+    if let track, track.player.supportsTransportCommands { action(.setPlaying(!track.playing)) }
   }
 
   func isConnected(_ player: Player) -> Bool {
-    connected.contains(player.id) || (player.isBrowser && autoDetectBrowsers)
+    connected.contains(player.id)
+      || (player.isBrowser && autoDetectBrowsers)
+      || (player.isLocalPlayer && autoDetectLocalPlayers)
   }
 
   func connect(_ player: Player) {
@@ -1449,12 +1464,23 @@ final class MediaController {
           if revision != playbackRevision, activeCommand == nil { refresh() }
         }
       }
+      let runningSet = Set(running)
+      recentLocalTracks = recentLocalTracks.filter { runningSet.contains($0.key) }
       var tracks: [Track] = []
       for player in sources {
         guard !Task.isCancelled, revision == playbackRevision else { return }
         do {
           let previous = retained?.player == player ? retained : nil
-          let hint = previous ?? (chosen == player ? recentBrowserTracks[player] : nil)
+          let hint: Track?
+          if let previous {
+            hint = previous
+          } else if player.isLocalPlayer {
+            hint = (self.track?.player == player ? self.track : nil) ?? recentLocalTracks[player]
+          } else if chosen == player {
+            hint = recentBrowserTracks[player]
+          } else {
+            hint = self.track?.player == player && self.track?.playing == true ? self.track : nil
+          }
           if let track = try await readSource(player, hint) {
             tracks.append(track)
           }
@@ -1462,7 +1488,7 @@ final class MediaController {
           guard !Task.isCancelled, revision == playbackRevision else { return }
           if let failure = error as? ScriptFailure, failure.permissionDenied {
             denied.insert(player.id)
-            if !player.isBrowser || chosen == player {
+            if (!player.isBrowser && !player.isLocalPlayer) || chosen == player {
               statusMessage =
                 "Allow \(player.rawValue) in System Settings → Privacy & Security → Automation."
             }
@@ -1481,15 +1507,15 @@ final class MediaController {
 
   static func preferredTrack(in tracks: [Track], chosen: Player?, retaining: Track?) -> Track? {
     if let chosen { return tracks.first { $0.player == chosen } }
-    return tracks.first { $0.signature == retaining?.signature }
-      ?? tracks.first { !$0.player.isBrowser && $0.playing }
+    return tracks.first { !$0.player.isBrowser && $0.playing }
       ?? tracks.first(where: \.playing)
+      ?? tracks.first { $0.signature == retaining?.signature }
       ?? tracks.first { !$0.player.isBrowser }
       ?? tracks.first
   }
 
   func action(_ action: MediaAction) {
-    guard let current = track else { return }
+    guard let current = track, current.player.supportsTransportCommands else { return }
     var command = action
     switch action {
     case .setPlaying(let playing):
@@ -1608,6 +1634,7 @@ final class MediaController {
 
   private func update(_ newTrack: Track?) {
     if let newTrack, newTrack.player.isBrowser { recentBrowserTracks[newTrack.player] = newTrack }
+    if let newTrack, newTrack.player.isLocalPlayer { recentLocalTracks[newTrack.player] = newTrack }
     if retainedTrack?.signature != newTrack?.signature || newTrack?.playing == true {
       retainedTrack = nil
     }
