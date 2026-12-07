@@ -269,3 +269,27 @@ extension ClaudeWebClient: WKNavigationDelegate {
     if webView === backgroundWebView { finishBackgroundNavigation(success: false) }
   }
 
+  func webView(
+    _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+    withError error: any Error
+  ) {
+    if webView === backgroundWebView { finishBackgroundNavigation(success: false) }
+  }
+}
+
+extension ClaudeWebClient: WKUIDelegate {
+  func webView(
+    _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+    for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures
+  ) -> WKWebView? {
+    let popup = WKWebView(
+      frame: NSRect(x: 0, y: 0, width: 460, height: 640), configuration: configuration)
+    popup.customUserAgent = Self.safariUserAgent
+    popup.uiDelegate = self
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 460, height: 640),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable],
+      backing: .buffered, defer: false)
+    window.title = "Sign in to Claude"
+    window.isReleasedWhenClosed = false
+    window.contentView = popup
