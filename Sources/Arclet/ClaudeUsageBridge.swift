@@ -4,6 +4,8 @@ struct ClaudeUsageBridge: Sendable {
   static let argument = "--claude-usage-statusline"
   static let updatedNotification = Notification.Name("local.arclet.workspace.claudeUsageUpdated")
   private static let maximumBytes = 1_048_576
+  private static let wrapPrefix = "tee >("
+  private static let wrapSuffix = " >/dev/null) | "
 
   enum State: Equatable, Sendable {
     case unavailable
