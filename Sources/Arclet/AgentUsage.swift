@@ -98,6 +98,19 @@ struct AgentRateWindow: Codable, Equatable, Identifiable, Sendable {
   }
 }
 
+enum AgentWindowClassification: Equatable, Sendable {
+  case fiveHour
+  case weekly
+  case custom(duration: TimeInterval)
+}
+
+enum ResetCountdownLevel: String, CaseIterable, Equatable, Sendable {
+  case freshGreen
+  case softGreen
+  case warmYellow
+  case amberYellow
+  case coralRed
+  case urgentRed
 }
 
 struct AgentTokenUsage: Codable, Equatable, Sendable {
