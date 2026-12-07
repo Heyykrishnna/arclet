@@ -71,7 +71,7 @@ The script writes `dist/Arclet-macOS-arm64.dmg` and its matching `.sha256` file.
 1. Move the pointer onto the notch, pull down on the notch pill, click it, or press **`⇧⌥Space` (Shift–Option–Space)**. The Arclet menu bar icon also opens the dashboard and settings.
 2. The notch expands along a damped spring curve with configurable motion profiles and spring friction before panel content fades in, then reverses smoothly on collapse.
 3. By default, Arclet uses **Liquid Glass**, syncing live with your macOS Light/Dark appearance using behind-window desktop translucency (`NSVisualEffectView`), macOS 26 `.glassEffect` (where available), and a Metal optical shader for bevel refraction, RGB chromatic dispersion, Schlick Fresnel grazing sheen, Blinn-Phong specular highlights, and layered shadows. You can also switch to **Black**, **Coast**, **Solid color**, or **Photo** in **Settings → Appearance**.
-4. Move the pointer away to collapse after a brief grace period, or click **Pin** to keep the workspace open. If you open Arclet from the menu bar or with the shortcut, the grace period starts after the pointer first visits and leaves the panel. You can also drag the bottom grabber up, click **Close**, or press **Escape** when focused.
+4. Move the pointer away to collapse after a brief grace period. If you open Arclet from the menu bar or with the shortcut, the grace period starts after the pointer first visits and leaves the panel. You can also drag the bottom grabber up, click **Close**, or press **Escape** when focused.
 5. Arclet enforces one active instance per user session. Launching a newer build cleanly replaces an earlier running instance.
 
 ### Keyboard Shortcuts & Gestures
