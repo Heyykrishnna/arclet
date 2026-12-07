@@ -144,6 +144,29 @@ struct ClaudeAccountUsage: Equatable, Sendable {
       let caps = Set(item.capabilities ?? [])
       let tier = item.rateLimitTier?.lowercased() ?? ""
       let plan: String?
+      let tierScore: Int
+      if caps.contains("claude_max") || tier.contains("max") {
+        plan = "Max"
+        tierScore = 40
+      } else if caps.contains("raven_enterprise") {
+        plan = "Enterprise"
+        tierScore = 35
+      } else if caps.contains("raven") {
+        plan = "Team"
+        tierScore = 30
+      } else if caps.contains("claude_pro") || tier.contains("pro") {
+        plan = "Pro"
+        tierScore = 20
+      } else if item.billingType == "stripe_subscription" {
+        plan = "Pro"
+        tierScore = 10
+      } else {
+        plan = caps.contains("chat") ? "Free" : nil
+        tierScore = 0
+      }
+      let chatScore = caps.contains("chat") ? 100 : 0
+      return (chatScore + tierScore, Organization(uuid: uuid, plan: plan))
+    }
 enum AgentUsageText {
   static func clean(_ value: String?) -> String? {
     guard let value else { return nil }
