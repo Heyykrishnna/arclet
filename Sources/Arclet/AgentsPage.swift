@@ -29,8 +29,7 @@ struct AgentsPage: View {
   private func refresh(force: Bool = false) async {
     async let local: Void = controller.refreshLocal()
     async let account: Void = controller.refreshAccount(force: force)
-    async let history: Void = controller.refreshHistory(force: force)
-    _ = await (local, account, history)
+    _ = await (local, account)
   }
 
   private func agentCard(_ provider: AgentProvider, session: AgentSessionUsage?) -> some View {
@@ -50,11 +49,9 @@ struct AgentsPage: View {
             }
             if let sample = sampledAt {
               let updated = sample.formatted(date: .abbreviated, time: .shortened)
-              Text(
-                provider == .claude && reported.isEmpty
-                  ? "Local response · \(updated)" : "Updated \(updated)"
-              )
-              .font(.system(size: 9)).foregroundStyle(Ink.secondary)
+              Text("Updated \(updated)")
+                .font(.system(size: 9))
+                .foregroundStyle(Ink.secondary)
             }
             if provider == .claude {
               claudeControls
