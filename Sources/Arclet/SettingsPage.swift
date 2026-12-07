@@ -1,9 +1,11 @@
+import AppKit
 import SwiftUI
 
 struct SettingsPage: View {
   @Bindable var workspace: Workspace
   let layout: PanelLayout
   var openFeature: (WorkspaceTab, ToolPage?) -> Void = { _, _ in }
+  var quit: @MainActor @Sendable () -> Void = { NSApp.terminate(nil) }
   @ViewState var section: SettingsSection = .general
   @Environment(\.notchFeedback) private var feedback
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
