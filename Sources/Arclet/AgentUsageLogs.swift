@@ -57,6 +57,28 @@ struct AgentLocalUsage: Sendable {
           effort: fallback.effort,
           sampledAt: fallback.sampledAt,
           tokens: fallback.tokens,
+          contextCapacity: fallback.contextCapacity,
+          contextRemaining: fallback.contextRemaining,
+          contextRemainingPercent: fallback.contextRemainingPercent,
+          windows: activeWindows)
+      }
+    } else {
+      resolved = bridge ?? fallback
+    }
+    guard let resolved else { return desktopUsage }
+    let activeWindows = resolved.windows.filter { !$0.elapsed(at: now) }
+    if !activeWindows.isEmpty { return resolved }
+    guard let desktopUsage, !desktopUsage.windows.isEmpty else { return resolved }
+    return AgentSessionUsage(
+      model: resolved.model,
+      modelID: resolved.modelID,
+      effort: resolved.effort,
+      sampledAt: max(resolved.sampledAt, desktopUsage.sampledAt),
+      tokens: resolved.tokens,
+      contextCapacity: resolved.contextCapacity,
+      contextRemaining: resolved.contextRemaining,
+      contextRemainingPercent: resolved.contextRemainingPercent,
+      windows: desktopUsage.windows)
   }
 }
 
