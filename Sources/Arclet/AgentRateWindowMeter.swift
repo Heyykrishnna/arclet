@@ -159,3 +159,24 @@ struct AgentRateWindowMeter: View {
     }
   }
 
+  private func countdown(to reset: Date) -> String {
+    let seconds = max(1, reset.timeIntervalSince(now).rounded(.up))
+    return Duration.seconds(seconds).formatted(
+      .units(
+        allowed: [.days, .hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2,
+        zeroValueUnits: .hide, fractionalPart: .hide)
+    )
+  }
+}
+
+private struct UsageTrack: View, Animatable {
+  var fraction: Double
+  let display: UsageDisplay
+  let focused: UsageSegment?
+  let tint: Color
+
+  nonisolated var animatableData: Double {
+    get { fraction }
+    set { fraction = newValue }
+  }
+
