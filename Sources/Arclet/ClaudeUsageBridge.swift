@@ -166,6 +166,8 @@ struct ClaudeUsageBridge: Sendable {
         input.append(chunk)
       }
       let snapshot = try receive(input, paths: AgentUsagePaths())
+      DistributedNotificationCenter.default().postNotificationName(
+        updatedNotification, object: nil, userInfo: nil, deliverImmediately: true)
       let parts = [
         snapshot.model,
         snapshot.contextRemainingPercent.map { "\(Int($0))% context left" },
