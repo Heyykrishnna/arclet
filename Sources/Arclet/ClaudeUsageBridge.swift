@@ -227,6 +227,7 @@ struct ClaudeUsageBridge: Sendable {
   }
 
   private func configuration() throws -> (raw: Data?, values: [String: Any], permissions: Int?) {
+    let resolved = settingsURL.resolvingSymlinksInPath()
     let manager = FileManager.default
     if !manager.fileExists(atPath: settingsURL.path) { return (nil, [:], nil) }
     guard let attributes = try? manager.attributesOfItem(atPath: settingsURL.path),
