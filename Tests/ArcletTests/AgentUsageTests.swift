@@ -200,3 +200,38 @@ private func agentFixtureFolder() throws -> URL {
   try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
   return folder
 }
+
+@Test
+func claudeSetupWrapsCustomStatusLinesRewiresStalePathsAndUnwrapsCleanly() throws {
+  let folder = try agentFixtureFolder()
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let paths = AgentUsagePaths(home: folder, environment: [:], support: folder)
+  try FileManager.default.createDirectory(at: paths.claudeHome, withIntermediateDirectories: true)
+  let file = paths.claudeHome.appendingPathComponent("settings.json")
+  let executable = folder.appendingPathComponent("Applications/Arclet.app/Contents/MacOS/Arclet")
+  let bridge = ClaudeUsageBridge(paths: paths, executable: executable)
+
+  try Data().write(to: file)
+  #expect(bridge.state() == .ready)
+
+  let stale = Data(
+    #"{"statusLine":{"type":"command","command":"'/old/dist/Arclet.app/Contents/MacOS/Arclet' --claude-usage-statusline"}}"#
+      .utf8)
+  try stale.write(to: file)
+  #expect(bridge.state() == .ready)
+  try bridge.setEnabled(true)
+  #expect(bridge.state() == .connected)
+
+  let custom = Data(#"{"statusLine":{"type":"command","command":"my-custom-status --json"}}"#.utf8)
+  try custom.write(to: file)
+  #expect(bridge.state() == .custom)
+  try bridge.setEnabled(true, wrapCustom: true)
+  #expect(bridge.state() == .connected)
+  try bridge.setEnabled(false)
+  #expect(bridge.state() == .custom)
+  let saved = try #require(
+    JSONSerialization.jsonObject(with: try Data(contentsOf: file)) as? [String: Any])
+  let line = try #require(saved["statusLine"] as? [String: Any])
+  #expect(line["command"] as? String == "my-custom-status --json")
+}
+
