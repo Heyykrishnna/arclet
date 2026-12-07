@@ -81,3 +81,25 @@ final class ClaudeWebClient: NSObject {
     window.makeKeyAndOrderFront(nil)
     webView.load(URLRequest(url: Self.loginURL))
 
+    return await withCheckedContinuation { continuation in
+      loginContinuation = continuation
+      loginPollTask = Task { @MainActor [weak self] in
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .seconds(2)) } catch { return }
+          guard let self, !self.loginFinishRequested,
+            let webView = self.loginWebView,
+            webView.url?.host?.hasSuffix("claude.ai") == true
+          else { continue }
+          await self.checkLoginCompletion(using: webView)
+        }
+      }
+    }
+  }
+
+  func fetchUsage() async -> SyncResult {
+    guard await hasSession() else { return .unauthorized }
+    let webView = ensureBackgroundWebView()
+    if webView.url?.host?.hasSuffix("claude.ai") != true {
+      let loaded = await navigate(webView, to: Self.organizationsURL)
+      guard loaded else { return .unavailable }
+    }
