@@ -31,8 +31,8 @@ func contextMeterUsesContextMeasurementsInsteadOfSessionTotals() throws {
 }
 
 @Test @MainActor
-func contextMeterRendersDifferentDisplaysAtBothPanelDensities() throws {
-  let suite = "arclet-context-render-\(UUID())"
+func rateWindowMeterRendersDifferentDisplaysAtBothPanelDensities() throws {
+  let suite = "arclet-window-render-\(UUID())"
   let defaults = try #require(UserDefaults(suiteName: suite))
   defer { defaults.removePersistentDomain(forName: suite) }
   let fixture = AgentSessionUsage(
