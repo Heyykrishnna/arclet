@@ -249,3 +249,29 @@ func claudeStatusLineParsesMultiTurnCumulativeTokensUsedPercentageAndScalarEffor
   #expect(context.remainingFraction == 0.65)
 }
 
+@Test
+func agentLocalUsagePrefersNewerSessionAndCarriesActiveWindows() throws {
+  let now = Date(timeIntervalSince1970: 1_791_000_000)
+  let activeWindow = try #require(
+    AgentRateWindow(
+      id: "claude-5h", label: "5-hour", usedPercent: 22, resetsAt: now.timeIntervalSince1970 + 900))
+  let expiredWindow = try #require(
+    AgentRateWindow(
+      id: "claude-week", label: "Weekly", usedPercent: 80, resetsAt: now.timeIntervalSince1970 - 10)
+  )
+  let staleBridge = AgentSessionUsage(
+    model: "Claude Opus 4.8", modelID: "claude-opus-4-8", effort: "medium",
+    sampledAt: now.addingTimeInterval(-600), tokens: nil, contextCapacity: 200_000,
+    contextRemaining: 100_000, contextRemainingPercent: 50,
+    windows: [activeWindow, expiredWindow])
+  let newerFallback = AgentSessionUsage(
+    model: "Claude Sonnet 4.6", modelID: "claude-sonnet-4-6", effort: nil,
+    sampledAt: now,
+    tokens: AgentTokenUsage(label: "Last response", input: 1200, output: 300),
+    contextCapacity: nil, contextRemaining: nil, contextRemainingPercent: nil, windows: [])
+  let selected = try #require(
+    AgentLocalUsage.selectClaudeUsage(bridge: staleBridge, fallback: newerFallback, now: now))
+  #expect(selected.model == "Claude Sonnet 4.6")
+  #expect(selected.windows == [activeWindow])
+}
+
