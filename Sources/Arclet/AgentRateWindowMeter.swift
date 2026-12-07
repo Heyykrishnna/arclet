@@ -14,3 +14,15 @@ private enum UsageSegment: String, CaseIterable, Identifiable {
   var id: Self { self }
 }
 
+struct AgentRateWindowMeter: View {
+  let window: AgentRateWindow
+  let now: Date
+  let tint: Color
+  @AppStorage("agentContextDisplay") private var display = UsageDisplay.bar
+  @ViewState private var selected: UsageSegment?
+  @ViewState private var legendHover: UsageSegment?
+  @ViewState private var meterHover: UsageSegment?
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+  @Environment(\.notchReducedMotion) private var reducedMotion
+  @Environment(\.colorScheme) private var colorScheme
+
