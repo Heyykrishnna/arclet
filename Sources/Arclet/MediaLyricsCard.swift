@@ -96,6 +96,20 @@ struct MediaLyricsActions: View {
           lyrics.chooseFile()
         }.disabled(media.track == nil)
       }
+    }
+  }
+}
+
+struct MediaLyricsContent: View {
+  let media: MediaController
+  let style: SyncedLyricsView.Style
+  let accent: Color
+  let scrub: Double?
+  @Binding var follow: Bool
+
+  private var lyrics: LyricsController { media.lyricController }
+
+  @ViewBuilder var body: some View {
     switch lyrics.state {
     case .idle:
       EmptyPane(
