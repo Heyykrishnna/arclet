@@ -122,3 +122,16 @@ struct CompactLyricsRow: View {
   let lines: [LyricLine]
   let motionEnabled: Bool
 
+  var body: some View {
+    LyricTimeline(lines: lines, track: track) { elapsed, active in
+      HStack(spacing: 7) {
+        Image(systemName: "quote.bubble")
+          .font(.system(size: 10, weight: .semibold))
+          .foregroundStyle(.white.opacity(0.68))
+          .accessibilityHidden(true)
+        ZStack(alignment: .leading) {
+          if let active {
+            TimedLyricText(
+              line: lines[active], track: track, elapsed: elapsed, animates: motionEnabled
+            )
+            .id(lines[active].id)
