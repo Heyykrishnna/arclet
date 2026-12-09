@@ -37,7 +37,7 @@ struct OverlayView: View {
 
   private var compactSize: CGSize {
     layout.compactSize(
-      showsPower: workspace.compactPower != nil, showsNotice: workspace.visibleCompactNotice != nil)
+      showsPower: workspace.compactPower != nil, showsBottomRow: workspace.hasCompactBottomRow)
   }
 
   private var expandedSize: CGSize {
