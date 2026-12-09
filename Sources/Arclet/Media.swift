@@ -1654,7 +1654,8 @@ final class MediaController {
     {
       playbackError = nil
     }
-    track = newTrack
+    let stableTrack = newTrack?.stabilizingClock(from: track)
+    if stableTrack != track { track = stableTrack }
     let key = newTrack?.signature
     guard key != lastTrackSignature else { return }
     lastTrackSignature = key
