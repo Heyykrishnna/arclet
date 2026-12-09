@@ -45,3 +45,17 @@ struct TimedLyricText: View {
     return result
   }
 
+  private func hasStarted(_ segment: LyricSegment, at time: Double) -> Bool {
+    segment.time.map { $0 <= time + Lyrics.timeTolerance } ?? true
+  }
+
+  @available(macOS 15, *)
+  private var karaokeText: Text {
+    line.segments.reduce(Text("")) { text, segment in
+      text + Text(segment.text).customAttribute(LyricReveal(segment: segment))
+    }
+  }
+}
+
+@available(macOS 15, *)
+private struct LyricReveal: TextAttribute {
