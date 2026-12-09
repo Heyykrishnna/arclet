@@ -326,9 +326,19 @@ struct LyricLine: Identifiable, Equatable, Sendable {
   var segments: [LyricSegment] = []
 }
 
-struct LyricSegment: Equatable, Sendable {
+struct LyricSegment: Hashable, Sendable {
   let time: Double?
   let text: String
+  var endTime: Double? = nil
+
+  var revealEnd: Double? { time.map { endTime ?? $0 + 0.28 } }
+
+  func revealProgress(at elapsed: Double) -> Double {
+    guard let time, let end = revealEnd else { return 1 }
+    guard elapsed + Lyrics.timeTolerance >= time else { return 0 }
+    guard elapsed + Lyrics.timeTolerance < end else { return 1 }
+    return min(1, max(0, (elapsed - time) / (end - time)))
+  }
 }
 
 enum Lyrics {
