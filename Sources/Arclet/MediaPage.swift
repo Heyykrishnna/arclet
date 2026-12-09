@@ -381,3 +381,23 @@ struct MediaPage: View {
     .animation(motion, value: output?.id)
   }
 }
+
+struct PlaybackSeekBar: View {
+  let media: MediaController
+  let track: Track
+  let accent: Color
+  @Binding var scrub: Double?
+  var permitsAction: () -> Bool = { true }
+
+  var body: some View {
+    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !track.playing || scrub != nil)) {
+      context in
+      HStack(spacing: 4) {
+        LiquidSlider(
+          title: "Playback position",
+          value: Binding(
+            get: { track.elapsed(at: context.date) },
+            set: { destination in
+              if permitsAction(), media.track?.signature == track.signature {
+                media.action(.seek(destination))
+              }
