@@ -167,7 +167,7 @@ struct SyncedLyricsView: View {
   let track: Track
   let scrub: Double?
   let accent: Color
-  let focused: Bool
+  let style: Style
   @Binding var follow: Bool
   let seek: (Double) -> Void
   @ViewState private var scrollIndex: Int?
