@@ -63,6 +63,21 @@ struct MediaLyricsCard: View {
     default:
       Color.clear.accessibilityHidden(true)
     }
+  }
+
+  private func caption(_ title: String, icon: String) -> some View {
+    Label(title, systemImage: icon)
+      .font(.system(size: 10, weight: .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
+  }
+}
+
+struct MediaLyricsActions: View {
+  let media: MediaController
+  let accent: Color
+  @Binding var follow: Bool
+
+  private var lyrics: LyricsController { media.lyricController }
+
     switch lyrics.state {
     case .idle:
       EmptyPane(
