@@ -77,6 +77,13 @@ struct MediaPage: View {
             outputMenu
           }
           mixerButton
+          GlyphButton(
+            icon: "pip",
+            title: workspace.floatingPlayerVisible
+              ? "Hide floating player" : "Show floating player",
+            size: 23
+          ) { workspace.floatingPlayerVisible.toggle() }
+          .accessibilityAddTraits(workspace.floatingPlayerVisible ? .isSelected : [])
         }
         .frame(height: 25)
 
