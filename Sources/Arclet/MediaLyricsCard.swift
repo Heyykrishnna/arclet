@@ -246,16 +246,10 @@ struct SyncedLyricsView: View {
   private func lyricRow(_ index: Int, active: Int?, elapsed: Double) -> some View {
     let line = lines[index]
     let selected = index == active
-    let emphasis =
-      if contrast == .increased || !follow || selected {
-        1.0
-      } else {
-        abs(index - (active ?? 0)) <= 1 ? 0.84 : 0.64
-      }
+    let distant = contrast != .increased && follow && abs(index - (active ?? 0)) > 1
     return Button {
       follow = true
       seek(line.time)
-      center(on: index)
       feedback(.selection)
     } label: {
       lyricLabel(line, active: selected, elapsed: elapsed)
