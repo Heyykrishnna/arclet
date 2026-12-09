@@ -401,3 +401,22 @@ struct PlaybackSeekBar: View {
               if permitsAction(), media.track?.signature == track.signature {
                 media.action(.seek(destination))
               }
+            }),
+          range: 0...track.duration, increment: 5, readout: .time, accent: accent, height: 23,
+          onPreview: { position in
+            if media.track?.signature == track.signature, scrub != position { scrub = position }
+          }
+        )
+        .id(track.signature)
+        let remaining = max(
+          0, Int(ceil(track.duration - (scrub ?? track.elapsed(at: context.date)))))
+        Text("-" + Workspace.clockText(remaining))
+          .lineLimit(1)
+          .frame(width: 48, alignment: .trailing)
+          .accessibilityLabel("\(Workspace.clockText(remaining)) remaining")
+      }
+      .font(.system(size: 10, design: .monospaced))
+      .foregroundStyle(Ink.secondary)
+    }
+  }
+}
