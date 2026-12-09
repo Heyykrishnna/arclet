@@ -27,6 +27,25 @@ func playbackClockKeepsItsAnchorThroughJitterAndAdoptsDiscontinuities() {
   #expect(newRate.stabilizingClock(from: anchor) == newRate)
 }
 
+@Test @MainActor
+func mediaSourceDetectionStartsOnRefreshInsteadOfDuringInitialization() throws {
+  let suite = "arclet-media-initialization-\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  var scans = 0
+  let controller = MediaController(
+    defaults: defaults,
+    runningSources: {
+      scans += 1
+      return []
+    })
+
+  #expect(scans == 0)
+  controller.refresh()
+  #expect(scans == 1)
+  controller.autoDetectBrowsers = false
+  #expect(scans == 2)
+}
 
 @Test @MainActor
 func switchingToIdleAppleMusicEndsChromeControlImmediately() async throws {
