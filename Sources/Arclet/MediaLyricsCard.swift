@@ -186,8 +186,10 @@ struct SyncedLyricsView: View {
   }
 
   private var motion: Animation? {
-    reducedMotion || systemReducedMotion || scrub != nil ? nil : .spring(NotchMotion.pill)
+    allowsMotion && scrub == nil ? .spring(NotchMotion.pill) : nil
   }
+
+  private var allowsMotion: Bool { !reducedMotion && !systemReducedMotion }
 
   var body: some View {
     let now = Date()
