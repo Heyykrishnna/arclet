@@ -280,6 +280,16 @@ final class Workspace {
     return track
   }
 
+  var compactLyrics: (track: Track, lines: [LyricLine])? {
+    guard showNotchLyrics, compactPower == nil, visibleCompactNotice == nil,
+      let track = compactArtworkTrack, track.playbackRate != nil, !track.needsBrowserSetup,
+      case .synced(let lines, _) = media.lyricController.state, !lines.isEmpty
+    else { return nil }
+    return (track, lines)
+  }
+
+  var hasCompactBottomRow: Bool { visibleCompactNotice != nil || compactLyrics != nil }
+
   var compactIndicator: CompactIndicator? {
     guard showLive else { return nil }
     if let power = compactPower { return .power(power) }
