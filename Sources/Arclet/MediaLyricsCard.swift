@@ -219,18 +219,14 @@ struct SyncedLyricsView: View {
               Rectangle()
             }
           }
-          .scrollPosition(id: $scrollIndex, anchor: .center)
-        )
-        .scrollIndicators(follow ? .hidden : .visible)
-        .mask {
-          if follow && contrast != .increased {
-            LinearGradient(
-              stops: [
-                .init(color: .clear, location: 0), .init(color: .black, location: 0.14),
-                .init(color: .black, location: 0.86), .init(color: .clear, location: 1),
-              ], startPoint: .top, endPoint: .bottom)
-          } else {
-            Rectangle()
+          .onChange(of: follow ? active ?? 0 : nil, initial: true) { _, target in
+            guard let target else {
+              centeredIndex = nil
+              return
+            }
+            let nearby = centeredIndex.map { abs($0 - target) <= 2 } ?? false
+            withAnimation(nearby ? motion : nil) { reader.scrollTo(target, anchor: .center) }
+            centeredIndex = target
           }
         }
         .onChange(of: active) {
