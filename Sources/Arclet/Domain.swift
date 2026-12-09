@@ -347,7 +347,16 @@ enum Lyrics {
   static func transitionDates(in lines: [LyricLine], for track: Track, after now: Date) -> [Date] {
     guard track.playing, let rate = track.playbackRate, rate.isFinite, rate > 0 else { return [] }
     let current = track.elapsed(at: now)
-    let timestamps = lines.flatMap { [$0.time] + $0.segments.compactMap(\.time) }
+    let timestamps = lines.flatMap { line in
+      [line.time]
+        + line.segments.flatMap { segment in
+          [
+            segment.time,
+            segment.revealEnd.map { track.duration > 0 ? min($0, track.duration) : $0 },
+          ]
+          .compactMap { $0 }
+        }
+    }
     return Set(timestamps).sorted().compactMap { time in
       guard time.isFinite, time > current + timeTolerance,
         track.duration <= 0 || time <= track.duration
