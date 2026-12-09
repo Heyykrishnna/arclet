@@ -13,8 +13,11 @@ struct MediaLyricsCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       toolbar
-      content
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      MediaLyricsContent(
+        media: media, style: focused ? .focused : .split, accent: accent, scrub: scrub,
+        follow: $follow
+      )
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
       if let error = lyrics.importError {
         Label(error, systemImage: "exclamationmark.circle")
           .font(.system(size: 10)).foregroundStyle(Ink.secondary).lineLimit(1).help(error)
