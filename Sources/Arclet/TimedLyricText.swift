@@ -73,3 +73,17 @@ private struct LyricRevealRenderer: TextRenderer {
       for run in line {
         let progress =
           run[LyricReveal.self].map { reveal in
+            let segment = reveal.segment
+            if animates { return segment.revealProgress(at: elapsed) }
+            return segment.time.map { $0 <= elapsed + Lyrics.timeTolerance ? 1.0 : 0.0 } ?? 1
+          } ?? 1
+        guard progress < 1 else {
+          context.draw(run)
+          continue
+        }
+
+        var muted = context
+        muted.opacity *= unsungOpacity
+        muted.draw(run)
+        guard progress > 0 else { continue }
+
