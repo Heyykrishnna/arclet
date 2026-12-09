@@ -252,21 +252,28 @@ struct SyncedLyricsView: View {
       seek(line.time)
       feedback(.selection)
     } label: {
-      lyricLabel(line, active: selected, elapsed: elapsed)
-        .font(.system(size: focused ? 23 : 16, weight: .semibold))
-        .lineSpacing(3)
-        .multilineTextAlignment(.center)
-        .opacity(emphasis)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 7)
-        .padding(.vertical, focused ? 7 : 6)
-        .frame(minHeight: 32)
-        .background(
-          selected ? accent.opacity(focused ? 0.075 : 0.11) : Color.clear,
-          in: RoundedRectangle(cornerRadius: focused ? 13 : 8)
-        )
-        .contentShape(Rectangle())
+      Group {
+        if selected {
+          TimedLyricText(
+            line: line, track: track, elapsed: elapsed, animates: allowsMotion,
+            advances: scrub == nil)
+        } else {
+          Text(line.text).foregroundStyle(Ink.secondary)
+        }
+      }
+      .font(.system(size: style.fontSize, weight: .semibold))
+      .lineSpacing(3)
+      .multilineTextAlignment(style.textAlignment)
+      .opacity(distant ? 0.62 : 1)
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: style == .split ? .center : .leading)
+      .padding(.horizontal, 7)
+      .padding(.vertical, 6)
+      .frame(minHeight: 32)
+      .background(
+        selected ? accent.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 10)
+      )
+      .contentShape(Rectangle())
     }
     .buttonStyle(SurfaceButton(accent: accent, radius: 8, restingGlass: false))
     .accessibilityLabel(line.text)
