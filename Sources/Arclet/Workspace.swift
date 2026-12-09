@@ -125,6 +125,14 @@ final class Workspace {
   var showPausedTrack = true {
     didSet { defaults.set(showPausedTrack, forKey: "showPausedTrack") }
   }
+  var showNotchLyrics = true {
+    didSet { defaults.set(showNotchLyrics, forKey: "showNotchLyrics") }
+  }
+  var floatingPlayerVisible = false {
+    didSet {
+      if floatingPlayerVisible != oldValue { onFloatingPlayerChanged?(floatingPlayerVisible) }
+    }
+  }
   var showMediaOutputPicker = true {
     didSet { defaults.set(showMediaOutputPicker, forKey: "showMediaOutputPicker") }
   }
