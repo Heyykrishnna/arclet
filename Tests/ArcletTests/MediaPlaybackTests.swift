@@ -4,6 +4,30 @@ import Testing
 
 @testable import Arclet
 
+@Test
+func playbackClockKeepsItsAnchorThroughJitterAndAdoptsDiscontinuities() {
+  let sampledAt = Date(timeIntervalSinceReferenceDate: 1_000)
+  let anchor = Track(
+    title: "Test", artist: "Studio", album: "", player: .chrome, playing: true,
+    position: 20, duration: 180, artworkReference: "", sampledAt: sampledAt,
+    tabWindowIndex: 1, tabIndex: 1, playbackRate: 1.5)
+  let updatedAt = sampledAt.addingTimeInterval(2)
+  let jitter = anchor.sampled(playing: true, position: 22.91, at: updatedAt)
+  let seek = anchor.sampled(playing: true, position: 86, at: updatedAt)
+  let pause = anchor.sampled(playing: false, position: 23, at: updatedAt)
+  var otherTab = jitter
+  otherTab.tabIndex = 2
+  var newRate = jitter
+  newRate.playbackRate = 2
+
+  #expect(jitter.stabilizingClock(from: anchor) == anchor)
+  #expect(seek.stabilizingClock(from: anchor) == seek)
+  #expect(pause.stabilizingClock(from: anchor) == pause)
+  #expect(otherTab.stabilizingClock(from: anchor) == otherTab)
+  #expect(newRate.stabilizingClock(from: anchor) == newRate)
+}
+
+
 @Test @MainActor
 func switchingToIdleAppleMusicEndsChromeControlImmediately() async throws {
   let suite = "arclet-source-switch-\(UUID())"
