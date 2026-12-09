@@ -1316,13 +1316,13 @@ final class MediaController {
   }
   private(set) var chosenPlayer: Player?
   private(set) var isSwitchingSource = false
-  var autoDetectBrowsers = true {
+  var autoDetectBrowsers: Bool {
     didSet {
       defaults.set(autoDetectBrowsers, forKey: "autoDetectBrowsers")
       refresh()
     }
   }
-  var autoDetectLocalPlayers = true {
+  var autoDetectLocalPlayers: Bool {
     didSet {
       defaults.set(autoDetectLocalPlayers, forKey: "autoDetectLocalPlayers")
       refresh()
