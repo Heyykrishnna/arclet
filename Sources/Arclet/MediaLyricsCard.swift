@@ -279,27 +279,6 @@ struct SyncedLyricsView: View {
     .accessibilityLabel(line.text)
     .accessibilityAddTraits(selected ? .isSelected : [])
     .accessibilityHint("Seek to this lyric")
-  }
-
-  private func lyricLabel(_ line: LyricLine, active: Bool, elapsed: Double) -> Text {
-    guard active, !line.segments.isEmpty else {
-      return Text(line.text).foregroundStyle(active ? Ink.text : Ink.secondary)
-    }
-    let current = line.segments.lastIndex {
-      $0.time.map { $0 <= elapsed + Lyrics.timeTolerance } ?? false
-    }
-    var text = AttributedString()
-    for (index, segment) in line.segments.enumerated() {
-      var part = AttributedString(segment.text)
-      if index == current {
-        part.foregroundColor = accent
-        part.swiftUI.underlineStyle = .single
-      } else {
-        part.foregroundColor =
-          index < (current ?? 0) || segment.time == nil ? Ink.text : Ink.secondary
-      }
-      text += part
-    }
-    return Text(text)
+    .animation(motion, value: selected)
   }
 }
