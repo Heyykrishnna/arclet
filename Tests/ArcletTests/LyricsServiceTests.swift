@@ -152,7 +152,8 @@ func lyricTransitionsUsePlayerRateAfterSeekAndStopAtDuration() {
   let now = sampledAt.addingTimeInterval(2)
   #expect(
     Lyrics.transitionDates(in: lines, for: track, after: now) == [
-      sampledAt.addingTimeInterval(3), sampledAt.addingTimeInterval(5),
+      sampledAt.addingTimeInterval(2.14), sampledAt.addingTimeInterval(3),
+      sampledAt.addingTimeInterval(3.14), sampledAt.addingTimeInterval(5),
     ])
   let seek = track.seeking(to: 13, at: now)
   #expect(Lyrics.transitionDates(in: lines, for: seek, after: now) == [now.addingTimeInterval(0.5)])
