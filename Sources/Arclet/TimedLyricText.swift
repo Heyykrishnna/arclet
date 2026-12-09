@@ -135,3 +135,18 @@ struct CompactLyricsRow: View {
               line: lines[active], track: track, elapsed: elapsed, animates: motionEnabled
             )
             .id(lines[active].id)
+            .transition(motionEnabled ? .opacity : .identity)
+          } else {
+            Text("Lyrics start soon").foregroundStyle(.white.opacity(0.74))
+          }
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .lineLimit(1)
+        .animation(motionEnabled ? .easeInOut(duration: 0.18) : nil, value: active)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 14)
+      .frame(height: PanelLayout.noticeHeight)
+    }
+  }
+}
