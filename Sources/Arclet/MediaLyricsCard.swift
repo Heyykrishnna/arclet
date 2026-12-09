@@ -229,18 +229,8 @@ struct SyncedLyricsView: View {
             centeredIndex = target
           }
         }
-        .onChange(of: active) {
-          if follow { center(on: active ?? 0) }
-        }
-        .onChange(of: follow) {
-          if follow { center(on: active ?? 0) }
-        }
       }
     }
-  }
-
-  private func center(on index: Int) {
-    withAnimation(motion) { scrollIndex = index }
   }
 
   @ViewBuilder private func pauseOnScroll(_ view: some View) -> some View {
