@@ -160,6 +160,7 @@ final class OverlayController {
         endPullOpen: { [weak self] commit in self?.endPullOpen(commit: commit) },
         endPullClose: { [weak self] commit in self?.endPullClose(commit: commit) },
         presentationChanged: { [weak self] in self?.resizePresentation() },
+        compactLyricsChanged: { [weak self] in self?.resizeCompactLyrics() },
         showSettings: { [weak self] in self?.openSettings() }
       ))
     hosting.sizingOptions = []
@@ -645,6 +646,13 @@ final class OverlayController {
       geometry.frame(
         width: size.width, height: size.height, offset: frames.expanded.midX - geometry.center)
     )
+  }
+
+  private func resizeCompactLyrics() {
+    guard !workspace.expanded, workspace.dragProgress == nil, pendingCollapse == nil,
+      pendingDragCollapse == nil, workspace.visibleCompactNotice == nil
+    else { return }
+    applyFrame(expanded: false)
   }
 
   private func updateAccessories() {
