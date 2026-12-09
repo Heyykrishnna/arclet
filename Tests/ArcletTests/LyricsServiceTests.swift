@@ -33,6 +33,12 @@ func enhancedLyricsKeepWordTimingAcrossRepeatedCuesAndSeeks() throws {
   #expect(repeated.segments.map(\.text) == ["Under ", "the ", "lights"])
   let wordTime = try #require(repeated.segments[1].time)
   #expect(abs(wordTime - 9.45) < Lyrics.timeTolerance)
+  let finalSegment = try #require(repeated.segments.last)
+  let endTime = try #require(finalSegment.endTime)
+  #expect(abs(endTime - 10.3) < Lyrics.timeTolerance)
+  #expect(finalSegment.revealProgress(at: 9.6) == 0)
+  #expect(abs(finalSegment.revealProgress(at: 10) - 0.5) < Lyrics.timeTolerance)
+  #expect(finalSegment.revealProgress(at: 10.3) == 1)
 
   #expect(Lyrics.activeIndex(in: lines, at: repeated.time) == 1)
   #expect(Lyrics.activeIndex(in: lines, at: repeated.time - 0.01) == 0)
