@@ -46,7 +46,23 @@ struct MediaLyricsCard: View {
     .frame(height: 25)
   }
 
-  @ViewBuilder private var content: some View {
+  @ViewBuilder private var status: some View {
+    switch lyrics.state {
+    case .synced(_, let source):
+      if media.track?.playbackRate == nil {
+        caption("Playback timing unavailable · \(source.rawValue)", icon: "clock")
+      } else if scrub != nil {
+        caption("Seek preview · \(source.rawValue)", icon: "waveform")
+      } else {
+        caption(
+          "\(follow ? "Following playback" : "Browsing lyrics") · \(source.rawValue)",
+          icon: follow ? "waveform" : "text.alignleft")
+      }
+    case .plain(_, let source):
+      caption("Text lyrics · \(source.rawValue)", icon: "text.alignleft")
+    default:
+      Color.clear.accessibilityHidden(true)
+    }
     switch lyrics.state {
     case .idle:
       EmptyPane(
