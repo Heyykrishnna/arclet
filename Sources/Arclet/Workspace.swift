@@ -233,6 +233,9 @@ final class Workspace {
     automaticallyStartBreak = defaults.bool(forKey: "automaticallyStartBreak")
     reactiveWave = defaults.bool(forKey: "reactiveWave")
     showPausedTrack = defaults.object(forKey: "showPausedTrack") as? Bool ?? true
+    showNotchLyrics = defaults.object(forKey: "showNotchLyrics") as? Bool ?? true
+    showLockScreenPlayer = defaults.bool(forKey: "showLockScreenPlayer")
+    showLockScreenLyrics = defaults.object(forKey: "showLockScreenLyrics") as? Bool ?? true
     showMediaOutputPicker = defaults.object(forKey: "showMediaOutputPicker") as? Bool ?? true
     trackpadFeedback = defaults.object(forKey: "trackpadFeedback") as? Bool ?? true
     showLive = defaults.object(forKey: "showLive") as? Bool ?? true
