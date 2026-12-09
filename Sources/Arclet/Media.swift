@@ -152,6 +152,16 @@ struct Track: Equatable, Sendable {
     let elapsed = position + delta * (playbackRate ?? 0)
     return duration > 0 ? min(duration, elapsed) : elapsed
   }
+
+  func stabilizingClock(from previous: Track?) -> Track {
+    guard let previous, playing, previous.playing, !needsBrowserSetup, !previous.needsBrowserSetup,
+      let rate = playbackRate, rate.isFinite, rate > 0, previous.playbackRate == rate,
+      signature == previous.signature, duration == previous.duration,
+      tabWindowIndex == previous.tabWindowIndex, tabIndex == previous.tabIndex,
+      sampledAt >= previous.sampledAt, abs(position - previous.elapsed(at: sampledAt)) <= 0.12
+    else { return self }
+    return sampled(playing: true, position: previous.position, at: previous.sampledAt)
+  }
 }
 
 enum MediaAction: Equatable, Sendable {
