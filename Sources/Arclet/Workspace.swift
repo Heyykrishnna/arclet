@@ -133,6 +133,14 @@ final class Workspace {
       if floatingPlayerVisible != oldValue { onFloatingPlayerChanged?(floatingPlayerVisible) }
     }
   }
+  var floatingLyricsVisible = false
+  var showLockScreenPlayer = false {
+    didSet { defaults.set(showLockScreenPlayer, forKey: "showLockScreenPlayer") }
+  }
+  var showLockScreenLyrics = true {
+    didSet { defaults.set(showLockScreenLyrics, forKey: "showLockScreenLyrics") }
+  }
+  var lockScreenPlayerMessage: String?
   var showMediaOutputPicker = true {
     didSet { defaults.set(showMediaOutputPicker, forKey: "showMediaOutputPicker") }
   }
