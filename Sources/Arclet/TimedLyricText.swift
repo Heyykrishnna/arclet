@@ -10,3 +10,23 @@ struct TimedLyricText: View {
 
   private var unsungOpacity: Double { contrast == .increased ? 0.8 : 0.54 }
 
+  var body: some View {
+    if line.segments.isEmpty {
+      Text(line.text).foregroundStyle(Ink.text)
+    } else if #available(macOS 15, *) {
+      let text = karaokeText
+      let revealing =
+        advances && animates && track.playing && (track.playbackRate ?? 0) > 0
+        && (track.duration <= 0 || elapsed + Lyrics.timeTolerance < track.duration)
+        && line.segments.contains { segment in
+          guard let start = segment.time, let end = segment.revealEnd else { return false }
+          let time = elapsed + Lyrics.timeTolerance
+          return start <= time && time < end
+        }
+      TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !revealing)) { context in
+        let time = revealing ? max(elapsed, track.elapsed(at: context.date)) : elapsed
+        text
+          .foregroundStyle(Ink.text)
+          .textRenderer(
+            LyricRevealRenderer(elapsed: time, animates: animates, unsungOpacity: unsungOpacity))
+      }
