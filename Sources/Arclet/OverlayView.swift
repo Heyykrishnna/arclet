@@ -93,7 +93,7 @@ struct OverlayView: View {
     .animation(motionEnabled ? .spring(NotchMotion.micro) : nil, value: chipHover)
     .animation(motionEnabled ? .spring(NotchMotion.pill) : nil, value: compactSize)
     .onHover { chipHover = $0 }
-    .accessibilityLabel("Open Arclet")
+    .accessibilityLabel(workspace.compactLyrics == nil ? "Open Arclet" : "Open Arclet lyrics")
     .accessibilityValue(workspace.visibleCompactNotice?.summary ?? "")
     .gesture(
       DragGesture(minimumDistance: 6, coordinateSpace: .global)
