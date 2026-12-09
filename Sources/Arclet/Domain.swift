@@ -405,7 +405,8 @@ enum Lyrics {
       for time in timestamps {
         let words = segments.map { segment in
           LyricSegment(
-            time: segment.time.map { max(0, $0 + (time - first) + offset) }, text: segment.text)
+            time: segment.time.map { max(0, $0 + (time - first) + offset) }, text: segment.text,
+            endTime: segment.endTime.map { max(0, $0 + (time - first) + offset) })
         }
         lines.append(
           LyricLine(
