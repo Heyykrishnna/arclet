@@ -152,7 +152,7 @@ struct MediaLyricsContent: View {
   private func lyricText(_ text: String) -> some View {
     ScrollView {
       Text(text)
-        .font(.system(size: focused ? 20 : 14, weight: .medium))
+        .font(.system(size: style == .split ? 14 : 20, weight: .medium))
         .lineSpacing(6)
         .multilineTextAlignment(focused ? .center : .leading)
         .textSelection(.enabled)
