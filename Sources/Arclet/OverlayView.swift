@@ -57,6 +57,7 @@ struct OverlayView: View {
       motionEnabled && workspace.expanded ? .spring(NotchMotion.media) : nil, value: expandedSize
     )
     .onChange(of: expandedSize) { presentationChanged() }
+    .onChange(of: workspace.compactLyrics != nil) { compactLyricsChanged() }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .preferredColorScheme(workspace.background.appearance)
     .environment(\.colorScheme, workspace.background.appearance)
@@ -72,6 +73,7 @@ struct OverlayView: View {
     Button(action: openCompactActivity) {
       VStack(spacing: 0) {
         compactChip
+          .frame(width: workspace.compactLyrics == nil ? nil : layout.compactWidth)
           .frame(height: layout.compactHeight)
         if let notice = workspace.visibleCompactNotice {
           NotchNoticeRow(notice: notice, accent: compactAccent, now: Date())
