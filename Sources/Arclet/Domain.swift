@@ -439,10 +439,14 @@ enum Lyrics {
       segments.append(LyricSegment(time: nil, text: String(content[..<first.range.lowerBound])))
     }
     for (index, tag) in tags.enumerated() {
-      let end = index + 1 < tags.count ? tags[index + 1].range.lowerBound : content.endIndex
+      let next = index + 1 < tags.count ? tags[index + 1] : nil
+      let end = next?.range.lowerBound ?? content.endIndex
       let text = String(content[tag.range.upperBound..<end])
       guard !text.isEmpty else { continue }
-      segments.append(LyricSegment(time: timestamp(tag.1, tag.2, tag.3), text: text))
+      segments.append(
+        LyricSegment(
+          time: timestamp(tag.1, tag.2, tag.3), text: text,
+          endTime: next.flatMap { timestamp($0.1, $0.2, $0.3) }))
     }
     return segments
   }
