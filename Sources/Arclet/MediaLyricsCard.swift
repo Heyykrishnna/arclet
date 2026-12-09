@@ -154,9 +154,9 @@ struct MediaLyricsContent: View {
       Text(text)
         .font(.system(size: style == .split ? 14 : 20, weight: .medium))
         .lineSpacing(6)
-        .multilineTextAlignment(focused ? .center : .leading)
+        .multilineTextAlignment(style.textAlignment)
         .textSelection(.enabled)
-        .frame(maxWidth: .infinity, alignment: focused ? .center : .leading)
+        .frame(maxWidth: .infinity, alignment: style == .split ? .center : .leading)
         .padding(8)
     }
   }
