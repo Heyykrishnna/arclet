@@ -59,3 +59,17 @@ struct TimedLyricText: View {
 
 @available(macOS 15, *)
 private struct LyricReveal: TextAttribute {
+  let segment: LyricSegment
+}
+
+@available(macOS 15, *)
+private struct LyricRevealRenderer: TextRenderer {
+  let elapsed: Double
+  let animates: Bool
+  let unsungOpacity: Double
+
+  func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+    for line in layout {
+      for run in line {
+        let progress =
+          run[LyricReveal.self].map { reveal in
