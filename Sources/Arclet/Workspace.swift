@@ -171,6 +171,7 @@ final class Workspace {
 
   var visibleCompactNotice: NotchNotice? { lowBatteryNotice ?? compactNotice }
   var onSoundChanged: (@MainActor () -> Void)?
+  var onFloatingPlayerChanged: (@MainActor (Bool) -> Void)?
   private var clipboardChange = NSPasteboard.general.changeCount
   private var noticeTask: Task<Void, Never>?
   private var volumeHUDTask: Task<Void, Never>?
