@@ -176,19 +176,13 @@ struct SyncedLyricsView: View {
   @Environment(\.notchReducedMotion) private var reducedMotion
   @Environment(\.notchFeedback) private var feedback
 
-  init(
-    lines: [LyricLine], track: Track, scrub: Double?, accent: Color, focused: Bool,
-    follow: Binding<Bool>, seek: @escaping (Double) -> Void
-  ) {
-    self.lines = lines
-    self.track = track
-    self.scrub = scrub
-    self.accent = accent
-    self.focused = focused
-    self.seek = seek
-    _follow = follow
-    let initialTime = scrub ?? track.elapsed(at: Date())
-    _scrollIndex = ViewState(initialValue: Lyrics.activeIndex(in: lines, at: initialTime) ?? 0)
+  enum Style {
+    case split, focused, floating
+
+    var fontSize: CGFloat { self == .split ? 16 : 23 }
+    var alignment: HorizontalAlignment { self == .split ? .center : .leading }
+    var textAlignment: TextAlignment { self == .split ? .center : .leading }
+    var padding: CGFloat { self == .split ? 5 : 14 }
   }
 
   private var motion: Animation? {
