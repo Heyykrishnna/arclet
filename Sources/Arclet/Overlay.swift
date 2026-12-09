@@ -36,11 +36,11 @@ final class PanelLayout {
     return CGSize(width: expandedWidth, height: height)
   }
 
-  func compactSize(showsPower: Bool, showsNotice: Bool = false) -> CGSize {
-    let width = max(compactWidth + (showsPower ? 68 : 0), showsNotice ? 306 : 0)
+  func compactSize(showsPower: Bool, showsBottomRow: Bool = false) -> CGSize {
+    let width = max(compactWidth + (showsPower ? 68 : 0), showsBottomRow ? 306 : 0)
     return CGSize(
       width: min(self.width, width),
-      height: min(height, compactHeight + (showsNotice ? Self.noticeHeight : 0)))
+      height: min(height, compactHeight + (showsBottomRow ? Self.noticeHeight : 0)))
   }
 
   func update(
@@ -635,7 +635,7 @@ final class OverlayController {
     let frames = geometry.alignedFrames(
       compact: layout.compactSize(
         showsPower: workspace.compactPower != nil,
-        showsNotice: workspace.visibleCompactNotice != nil),
+        showsBottomRow: workspace.hasCompactBottomRow),
       expanded: CGSize(width: layout.width, height: layout.height),
       offset: geometry.cutoutWidth == nil ? lastOffset : 0
     )
