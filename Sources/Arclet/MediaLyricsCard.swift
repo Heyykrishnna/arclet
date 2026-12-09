@@ -160,30 +160,6 @@ struct MediaLyricsContent: View {
         .padding(8)
     }
   }
-
-  @ViewBuilder private var status: some View {
-    switch lyrics.state {
-    case .synced(_, let source):
-      if media.track?.playbackRate == nil {
-        caption("Playback timing unavailable · \(source.rawValue)", icon: "clock")
-      } else if scrub != nil {
-        caption("Seek preview · \(source.rawValue)", icon: "waveform")
-      } else {
-        caption(
-          "\(follow ? "Following playback" : "Browsing lyrics") · \(source.rawValue)",
-          icon: follow ? "waveform" : "text.alignleft")
-      }
-    case .plain(_, let source):
-      caption("Text lyrics · \(source.rawValue)", icon: "text.alignleft")
-    default:
-      Color.clear.accessibilityHidden(true)
-    }
-  }
-
-  private func caption(_ title: String, icon: String) -> some View {
-    Label(title, systemImage: icon)
-      .font(.system(size: 10, weight: .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
-  }
 }
 
 struct SyncedLyricsView: View {
