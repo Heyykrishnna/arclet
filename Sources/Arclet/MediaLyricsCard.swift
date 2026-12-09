@@ -123,7 +123,7 @@ struct MediaLyricsContent: View {
     case .synced(let lines, _):
       if let track = media.track, track.playbackRate != nil {
         SyncedLyricsView(
-          lines: lines, track: track, scrub: scrub, accent: accent, focused: focused,
+          lines: lines, track: track, scrub: scrub, accent: accent, style: style,
           follow: $follow
         ) {
           if media.track?.signature == track.signature { media.action(.seek($0)) }
