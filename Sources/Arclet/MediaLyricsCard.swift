@@ -192,11 +192,7 @@ struct SyncedLyricsView: View {
   private var allowsMotion: Bool { !reducedMotion && !systemReducedMotion }
 
   var body: some View {
-    let now = Date()
-    let dates = scrub == nil ? Lyrics.transitionDates(in: lines, for: track, after: now) : []
-    TimelineView(.explicit([now] + dates)) { context in
-      let elapsed = scrub ?? track.elapsed(at: max(context.date, now))
-      let active = Lyrics.activeIndex(in: lines, at: elapsed)
+    LyricTimeline(lines: lines, track: track, scrub: scrub) { elapsed, active in
       GeometryReader { viewport in
         pauseOnScroll(
           ScrollView {
