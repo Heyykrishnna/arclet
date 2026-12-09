@@ -170,7 +170,7 @@ struct SyncedLyricsView: View {
   let style: Style
   @Binding var follow: Bool
   let seek: (Double) -> Void
-  @ViewState private var scrollIndex: Int?
+  @ViewState private var centeredIndex: Int?
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
   @Environment(\.notchReducedMotion) private var reducedMotion
