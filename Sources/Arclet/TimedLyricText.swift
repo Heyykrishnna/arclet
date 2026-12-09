@@ -87,3 +87,17 @@ private struct LyricRevealRenderer: TextRenderer {
         muted.draw(run)
         guard progress > 0 else { continue }
 
+        let bounds = run.typographicBounds.rect
+        let edge = bounds.width * progress
+        let rtl = run.layoutDirection == .rightToLeft
+        let clip = CGRect(
+          x: rtl ? bounds.maxX - edge : bounds.minX - 2,
+          y: bounds.minY - 4, width: edge + 2, height: bounds.height + 8)
+        var bright = context
+        bright.clip(to: Path(clip))
+        bright.draw(run)
+      }
+    }
+  }
+}
+
