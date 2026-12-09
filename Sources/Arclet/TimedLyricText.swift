@@ -30,3 +30,18 @@ struct TimedLyricText: View {
           .textRenderer(
             LyricRevealRenderer(elapsed: time, animates: animates, unsungOpacity: unsungOpacity))
       }
+    } else {
+      Text(steppedText)
+    }
+  }
+
+  private var steppedText: AttributedString {
+    var result = AttributedString()
+    for segment in line.segments {
+      var part = AttributedString(segment.text)
+      part.foregroundColor = Ink.text.opacity(hasStarted(segment, at: elapsed) ? 1 : unsungOpacity)
+      result += part
+    }
+    return result
+  }
+
