@@ -194,12 +194,17 @@ struct SyncedLyricsView: View {
   var body: some View {
     LyricTimeline(lines: lines, track: track, scrub: scrub) { elapsed, active in
       GeometryReader { viewport in
-        pauseOnScroll(
-          ScrollView {
-            LazyVStack(spacing: focused ? 7 : 3) {
-              ForEach(lines.indices, id: \.self) { index in
-                lyricRow(index, active: active, elapsed: elapsed)
+        ScrollViewReader { reader in
+          pauseOnScroll(
+            ScrollView {
+              LazyVStack(alignment: style.alignment, spacing: style == .split ? 3 : 6) {
+                ForEach(lines.indices, id: \.self) { index in
+                  lyricRow(index, active: active, elapsed: elapsed)
+                    .id(index)
+                }
               }
+              .padding(.horizontal, style.padding)
+              .padding(.vertical, viewport.size.height / 2)
             }
             .scrollTargetLayout()
             .padding(.horizontal, focused ? 18 : 5)
