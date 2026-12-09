@@ -243,7 +243,7 @@ struct MediaPage: View {
         Spacer(minLength: 0)
       }
       if seekable {
-        seekBar(track)
+        PlaybackSeekBar(media: media, track: track, accent: accent, scrub: $scrub)
       } else {
         Color.clear.frame(height: 22).accessibilityHidden(true)
       }
@@ -270,35 +270,6 @@ struct MediaPage: View {
         Spacer(minLength: 0)
       }
       .frame(height: 28)
-    }
-  }
-
-  private func seekBar(_ track: Track) -> some View {
-    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !track.playing || scrub != nil)) {
-      context in
-      HStack(spacing: 4) {
-        LiquidSlider(
-          title: "Playback position",
-          value: Binding(
-            get: { track.elapsed(at: context.date) },
-            set: { destination in
-              if media.track?.signature == track.signature { media.action(.seek(destination)) }
-            }),
-          range: 0...track.duration, increment: 5, readout: .time, accent: accent, height: 23,
-          onPreview: { position in
-            if media.track?.signature == track.signature, scrub != position { scrub = position }
-          }
-        )
-        .id(track.signature)
-        let remaining = max(
-          0, Int(ceil(track.duration - (scrub ?? track.elapsed(at: context.date)))))
-        Text("-" + Workspace.clockText(remaining))
-          .lineLimit(1)
-          .frame(width: 48, alignment: .trailing)
-          .accessibilityLabel("\(Workspace.clockText(remaining)) remaining")
-      }
-      .font(.system(size: 10, design: .monospaced))
-      .foregroundStyle(Ink.secondary)
     }
   }
 
