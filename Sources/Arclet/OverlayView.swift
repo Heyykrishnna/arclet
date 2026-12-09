@@ -13,6 +13,7 @@ struct OverlayView: View {
   var endPullOpen: @MainActor @Sendable (Bool) -> Void = { _ in }
   var endPullClose: @MainActor @Sendable (Bool) -> Void = { _ in }
   var presentationChanged: () -> Void = {}
+  var compactLyricsChanged: () -> Void = {}
   var showSettings: () -> Void = {}
   @ViewState private var dropTarget = false
   @ViewState private var headerDropTarget = false
