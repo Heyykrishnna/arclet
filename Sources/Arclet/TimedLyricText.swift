@@ -101,3 +101,24 @@ private struct LyricRevealRenderer: TextRenderer {
   }
 }
 
+struct LyricTimeline<Content: View>: View {
+  let lines: [LyricLine]
+  let track: Track
+  var scrub: Double? = nil
+  @ViewBuilder let content: (Double, Int?) -> Content
+
+  var body: some View {
+    let now = Date()
+    let dates = scrub == nil ? Lyrics.transitionDates(in: lines, for: track, after: now) : []
+    TimelineView(.explicit([now] + dates)) { context in
+      let elapsed = scrub ?? track.elapsed(at: max(context.date, Date()))
+      content(elapsed, Lyrics.activeIndex(in: lines, at: elapsed))
+    }
+  }
+}
+
+struct CompactLyricsRow: View {
+  let track: Track
+  let lines: [LyricLine]
+  let motionEnabled: Bool
+
