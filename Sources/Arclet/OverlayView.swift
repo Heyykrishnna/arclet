@@ -78,6 +78,9 @@ struct OverlayView: View {
         if let notice = workspace.visibleCompactNotice {
           NotchNoticeRow(notice: notice, accent: compactAccent, now: Date())
             .transition(motionEnabled ? .offset(y: -7).combined(with: .opacity) : .identity)
+        } else if !workspace.expanded, let lyrics = workspace.compactLyrics {
+          CompactLyricsRow(track: lyrics.track, lines: lyrics.lines, motionEnabled: motionEnabled)
+            .id(lyrics.track.signature)
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
