@@ -152,7 +152,12 @@ struct OverlayView: View {
     case .calendar: workspace.select(.calendar, animated: false)
     case .audioRoute: workspace.select(.media, animated: false)
     case .sound, .brightness: workspace.select(.tools, tool: .controls, animated: false)
-    case .lowBattery, nil: break
+    case .lowBattery: break
+    case nil:
+      if workspace.compactLyrics != nil {
+        workspace.select(.media, animated: false)
+        workspace.mediaPresentation = .split
+      }
     }
     chipAction()
   }
