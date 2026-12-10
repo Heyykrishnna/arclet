@@ -119,6 +119,7 @@ final class ArcletDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
   func applicationWillTerminate(_ notification: Notification) { overlay?.stop() }
 
   @objc private func openArclet() { overlay?.open(.command) }
+  @objc private func toggleFloatingPlayer() { overlay?.toggleFloatingPlayer() }
   @objc func openSettings() { overlay?.openSettings() }
   @objc func quit() { NSApp.terminate(nil) }
 
