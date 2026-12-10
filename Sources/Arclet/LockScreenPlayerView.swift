@@ -76,3 +76,22 @@ struct LockScreenPlayerView: View {
         if permitsAction(), media.track?.signature == track.signature {
           media.action(.seek(time))
         }
+      }
+      .id(track.signature)
+    case .plain(let text, _):
+      ScrollView {
+        Text(text)
+          .font(.system(size: 15, weight: .medium))
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(8)
+      }
+    case .loading:
+      Label("Finding lyrics…", systemImage: "quote.bubble")
+        .font(.system(size: 12)).foregroundStyle(Ink.secondary)
+    case .instrumental:
+      Text("Instrumental track").font(.system(size: 12)).foregroundStyle(Ink.secondary)
+    default:
+      Text("Lyrics unavailable").font(.system(size: 12)).foregroundStyle(Ink.secondary)
+    }
+  }
+}
