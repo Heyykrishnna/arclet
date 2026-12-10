@@ -123,6 +123,13 @@ final class ArcletDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
   @objc func openSettings() { overlay?.openSettings() }
   @objc func quit() { NSApp.terminate(nil) }
 
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    if menuItem.action == #selector(toggleFloatingPlayer) {
+      menuItem.state = overlay?.floatingPlayerVisible == true ? .on : .off
+    }
+    return true
+  }
+
   private func setUpMenu() {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     let image = NSImage(
@@ -133,6 +140,7 @@ final class ArcletDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
     let menu = NSMenu()
     let actions: [(String, Selector, String)] = [
       ("Open Arclet", #selector(openArclet), ""),
+      ("Floating Player", #selector(toggleFloatingPlayer), ""),
       ("Settings…", #selector(openSettings), ","),
       ("Quit Arclet", #selector(quit), "q"),
     ]
