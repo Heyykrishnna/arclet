@@ -128,3 +128,18 @@ struct FloatingPlayerView: View {
       ? nil : .easeInOut(duration: FloatingPlayerLayout.transitionDuration)
   }
 
+  var body: some View {
+    VStack(spacing: 0) {
+      header.padding(.horizontal, 14).padding(.vertical, 10)
+      if let track = media.track {
+        VStack(spacing: 3) {
+          if track.player.supportsTransportCommands, track.playbackRate != nil,
+            track.duration > 0, !track.needsBrowserSetup
+          {
+            PlaybackSeekBar(media: media, track: track, accent: accent, scrub: $scrub)
+          }
+          if track.player.supportsTransportCommands {
+            PlaybackButtons(media: media, tint: accent, large: true)
+          } else {
+            ActionButton(
+              title: "Open \(track.player.rawValue)", icon: "arrow.up.right", tint: accent
