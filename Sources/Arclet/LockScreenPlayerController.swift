@@ -149,3 +149,21 @@ final class LockScreenPlayerController {
     panel.alphaValue = 0
     panel.orderFrontRegardless()
     self.panel = panel
+    guard space.present(windowNumber: panel.windowNumber) else {
+      placementFailed()
+      return
+    }
+    layout = nextLayout
+    retryCount = 0
+    workspace.lockScreenPlayerMessage = nil
+    logger.info("Presented the Arclet Lock Screen player.")
+    if workspace.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      panel.alphaValue = 1
+    } else {
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0.22
+        panel.animator().alphaValue = 1
+      }
+    }
+  }
+
