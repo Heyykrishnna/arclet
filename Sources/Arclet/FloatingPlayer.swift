@@ -218,3 +218,17 @@ struct FloatingPlayerView: View {
           .font(.system(size: 13, weight: .semibold)).lineLimit(1)
         Text(subtitle).font(.system(size: 11)).foregroundStyle(Ink.secondary).lineLimit(1)
       }
+      Spacer(minLength: 0)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
+  }
+
+  private var subtitle: String {
+    if let message = media.message { return message }
+    guard let track = media.track else {
+      return media.isSwitchingSource ? "Connecting…" : "Start a track in a connected player"
+    }
+    return track.artist.isEmpty ? track.siteName ?? track.player.rawValue : track.artist
+  }
+
