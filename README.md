@@ -133,6 +133,17 @@ Media opens as a narrower player at the same height as the other sections. Click
 - Arclet centers and highlights the current line using the active player's playback clock. Enhanced `.lrc` files progressively reveal words or syllables when the file includes their timestamps. Line-timed sources highlight the whole line.
 - Click a timestamped line to jump to it. Toggle **Follow playback** to browse other verses, then use it again to return to the current line. Scrolling also pauses follow on macOS 15 and later.
 - Use **Find lyrics now** to retry a lookup, or **Import LRC lyrics** to load your own file. Plain lyrics remain selectable, and Arclet displays readable lyrics when a browser does not provide a playback clock.
+- The compact notch shows the current line when timed lyrics are available. Click it to open lyrics in Media, or turn off the preview in **Settings → Media → Lyrics**.
+
+## Open the Floating Player
+
+Choose **Floating Player** from the Arclet menu bar item or use the floating window button in **Media**. Drag the player by its header. Click its quote bubble to expand synchronized lyrics. The player remembers that view when you hide and reopen it during the same session. Its controls and scrubber use the source selected in the notch. The player uses native Liquid Glass on macOS 26 and later, with frosted material on older versions and an opaque surface when Reduce Transparency or Increase Contrast is enabled. The floating window is available while the Mac is unlocked.
+
+## Control playback on the Lock Screen
+
+Turn on **Show Lock Screen player** in **Settings → Media → Lock Screen**. Play a track in connected Apple Music or Spotify and lock your Mac. Arclet shows the artwork, playback controls and timed lyrics on the right side of the primary display. Click a timed line to seek. Turn off **Show lyrics on the Lock Screen** for a shorter player.
+
+The player appears in a locked, signed-in session and leaves the unlock controls available. Arclet uses the existing media connection and native glass appearance. Lock Screen placement uses macOS’s private WindowServer API, as documented by [SkyLightWindow](https://github.com/Lakr233/SkyLightWindow). Availability can change after a macOS update.
 
 ---
 
