@@ -49,6 +49,12 @@ struct MediaSettings: View {
       }
       SettingsGroup("Lyrics", icon: "quote.bubble") {
         SettingsToggle(
+          title: "Lyrics in the compact notch", icon: "music.note.list",
+          detail: "Show the current timed line beneath the notch during playback.",
+          isOn: $workspace.showNotchLyrics
+        )
+        .disabled(!workspace.showsCompact(.playback))
+        SettingsToggle(
           title: "Find lyrics automatically", detail: "Look up the current track on LRCLIB.",
           isOn: Binding(
             get: { media.lyricController.automatic },
