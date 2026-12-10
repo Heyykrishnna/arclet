@@ -167,3 +167,19 @@ final class LockScreenPlayerController {
     }
   }
 
+  private func hide() {
+    panel?.orderOut(nil)
+    panel?.close()
+    panel = nil
+    space?.invalidate()
+    space = nil
+    layout = nil
+  }
+
+  private func placementFailed() {
+    hide()
+    retryCount += 1
+    if retryCount >= 4 {
+      workspace.lockScreenPlayerMessage = "Arclet couldn’t show the player on this Lock Screen."
+      logger.error("WindowServer did not accept the Lock Screen player.")
+    }
