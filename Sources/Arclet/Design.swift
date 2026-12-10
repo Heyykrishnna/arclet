@@ -347,6 +347,7 @@ struct PlaybackButtons: View {
   let media: MediaController
   let tint: Color
   var large = false
+  var permitsAction: () -> Bool = { true }
 
   var body: some View {
     HStack(spacing: large ? 12 : 4) {
