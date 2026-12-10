@@ -271,11 +271,27 @@ final class OverlayController {
       enabled: false, player: nil, at: ProcessInfo.processInfo.systemUptime)
     workspace.stopCapture()
     settingsWindow?.close()
+    floatingPlayer?.hide()
+    lockScreenPlayer.stop()
     panel?.orderOut(nil)
   }
 
   func toggle() {
     if workspace.expanded { close() } else { open(.command) }
+  }
+
+  func toggleFloatingPlayer() { workspace.floatingPlayerVisible.toggle() }
+
+  var floatingPlayerVisible: Bool { workspace.floatingPlayerVisible }
+
+  private func setFloatingPlayerVisible(_ visible: Bool) {
+    if visible {
+      if floatingPlayer == nil { floatingPlayer = FloatingPlayerController(workspace: workspace) }
+      floatingPlayer?.show()
+      workspace.media.refresh()
+    } else {
+      floatingPlayer?.hide()
+    }
   }
 
   func openSettings() {
