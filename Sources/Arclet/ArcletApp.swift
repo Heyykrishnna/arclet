@@ -49,7 +49,7 @@ struct ArcletApp {
 }
 
 @MainActor
-final class ArcletDelegate: NSObject, NSApplicationDelegate {
+final class ArcletDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   private var instanceLock: NotchInstanceLock?
   private var openOnStart = false
   private var overlay: OverlayController?
