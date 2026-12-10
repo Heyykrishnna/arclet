@@ -67,3 +67,22 @@ final class FloatingPlayerController {
     panel.setAccessibilityLabel("Arclet Floating Player")
   }
 
+  func show() {
+    guard !panel.isVisible else { return }
+    let hosting = NSHostingView(
+      rootView: FloatingPlayerView(workspace: workspace) { [weak self] presentation in
+        self?.fitToScreen(presentation: presentation, animated: true)
+      })
+    hosting.sizingOptions = []
+    panel.contentView = hosting
+    fitToScreen()
+    panel.orderFrontRegardless()
+  }
+
+  func hide() {
+    panel.orderOut(nil)
+    panel.contentView = nil
+  }
+
+  func fitToScreen() { fitToScreen(presentation: workspace.floatingPlayerPresentation) }
+
