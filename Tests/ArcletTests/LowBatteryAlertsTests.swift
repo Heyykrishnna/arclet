@@ -54,7 +54,7 @@ func lowBatteryNoticeTakesPrecedenceAndTracksLivePercentages() throws {
 @Test @MainActor
 func lowBatteryAlertsRenderAtTheBrightnessNoticeDimensions() throws {
   let layout = PanelLayout()
-  let width = layout.compactSize(showsPower: false, showsNotice: true).width
+  let width = layout.compactSize(showsPower: false, showsBottomRow: true).width
   let notices: [NotchNotice] = [
     .brightness(0.62), .lowBattery(.low, percent: 15),
     .lowBattery(.veryLow, percent: 10), .lowBattery(.critical, percent: 5),
