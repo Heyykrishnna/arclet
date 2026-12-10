@@ -13,3 +13,22 @@ struct LockScreenPlayerLayout: Equatable {
     let availableHeight = top - bottom
     guard width >= 244, availableHeight >= 142 else { return nil }
     showsLyrics = wantsLyrics && availableHeight >= 262
+    let height = showsLyrics ? min(322, availableHeight) : 142
+    frame = CGRect(
+      x: screen.maxX - 24 - width, y: bottom + (availableHeight - height) / 2,
+      width: width, height: height
+    )
+  }
+}
+
+final class LockScreenPlayerPanel: NSPanel {
+  override var canBecomeKey: Bool { false }
+  override var canBecomeMain: Bool { false }
+
+  init(frame: CGRect) {
+    super.init(
+      contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+      defer: false)
+    canBecomeVisibleWithoutLogin = true
+    isReleasedWhenClosed = false
+    isOpaque = false
