@@ -183,3 +183,19 @@ final class LockScreenPlayerController {
       workspace.lockScreenPlayerMessage = "Arclet couldn’t show the player on this Lock Screen."
       logger.error("WindowServer did not accept the Lock Screen player.")
     }
+  }
+
+  private func observe(_ name: Notification.Name, signal: Signal, in center: NotificationCenter)
+    -> NSObjectProtocol
+  {
+    center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+      Task { @MainActor in self?.handle(signal) }
+    }
+  }
+
+  private func handle(_ signal: Signal) {
+    switch signal {
+    case .sleep:
+      displaySleeping = true
+      retryTask?.cancel()
+      hide()
