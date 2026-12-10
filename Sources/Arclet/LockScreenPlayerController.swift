@@ -133,3 +133,19 @@ final class LockScreenPlayerController {
       placementFailed()
       return
     }
+    self.space = space
+    let panel = LockScreenPlayerPanel(frame: nextLayout.frame)
+    let hosting = LockScreenHostingView(
+      rootView: LockScreenPlayerView(workspace: workspace, showsLyrics: nextLayout.showsLyrics) {
+        [weak self] in
+        guard let self, isVisible, workspace.showLockScreenPlayer, !displaySleeping else {
+          return false
+        }
+        return LockScreenSpace.isCurrentSessionLocked
+      })
+    hosting.sizingOptions = []
+    panel.contentView = hosting
+    panel.setFrame(nextLayout.frame, display: false)
+    panel.alphaValue = 0
+    panel.orderFrontRegardless()
+    self.panel = panel
