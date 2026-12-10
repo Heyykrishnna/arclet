@@ -82,3 +82,19 @@ final class LockScreenPlayerController {
       observe(NSWorkspace.screensDidSleepNotification, signal: .sleep, in: center),
       observe(NSWorkspace.screensDidWakeNotification, signal: .wake, in: center),
       observe(NSWorkspace.sessionDidResignActiveNotification, signal: .session, in: center),
+      observe(NSWorkspace.sessionDidBecomeActiveNotification, signal: .session, in: center),
+    ]
+    refresh()
+  }
+
+  func stop() {
+    let distributed = DistributedNotificationCenter.default()
+    lockObservers.forEach(distributed.removeObserver)
+    workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+    lockObservers.removeAll()
+    workspaceObservers.removeAll()
+    retryTask?.cancel()
+    hide()
+    sessionWasLocked = false
+  }
+
