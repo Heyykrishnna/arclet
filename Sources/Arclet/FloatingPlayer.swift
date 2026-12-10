@@ -232,3 +232,23 @@ struct FloatingPlayerView: View {
     return track.artist.isEmpty ? track.siteName ?? track.player.rawValue : track.artist
   }
 
+  private var lyrics: some View {
+    VStack(spacing: 0) {
+      if media.track != nil {
+        MediaLyricsActions(media: media, accent: accent, follow: $follow)
+          .frame(maxWidth: .infinity, alignment: .trailing)
+          .padding(.horizontal, 14)
+          .padding(.top, 4)
+      }
+      MediaLyricsContent(
+        media: media, style: .floating, accent: accent, scrub: scrub, follow: $follow
+      )
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      if let error = media.lyricController.importError {
+        Label(error, systemImage: "exclamationmark.circle")
+          .font(.system(size: 10)).foregroundStyle(Ink.secondary).lineLimit(1).help(error)
+          .padding(.horizontal, 14)
+      }
+    }
+    .padding(.bottom, 8)
+  }
