@@ -60,6 +60,16 @@ struct MediaSettings: View {
             get: { media.lyricController.automatic },
             set: media.lyricController.setAutomatic))
       }
+      SettingsGroup("Lock Screen", icon: "lock") {
+        SettingsToggle(
+          title: "Show Lock Screen player", icon: "music.note",
+          detail: "Show artwork and controls for Apple Music or Spotify while your Mac is locked.",
+          isOn: $workspace.showLockScreenPlayer
+        )
+        .disabled(!LockScreenSpace.isSupported)
+        if LockScreenSpace.isSupported {
+          SettingsToggle(
+      }
       ActionButton(title: "Open player and mixer", icon: "arrow.up.right", action: openMedia)
     }
     .onAppear {
