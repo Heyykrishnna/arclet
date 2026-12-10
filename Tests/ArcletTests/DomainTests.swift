@@ -486,15 +486,22 @@ func homeMusicCardRendersTheSameMetadataDuringPlaybackAndSeeking() async throws 
     layout.height = density.height
     workspace.media.track = track
 
-    func render() throws -> Data {
+    func render() throws -> (image: CGImage, pixels: Data) {
       let content = HomePage(workspace: workspace, accent: .cyan)
         .frame(width: density.width - 48, height: layout.contentHeight)
         .foregroundStyle(Ink.text)
         .environment(\.notchWindowGlassEnabled, false)
         .environment(\.notchSnapshot, true)
       let image = try #require(ImageRenderer(content: content).cgImage)
-      return try #require(
-        NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+      let rowBytes = image.width * 4
+      let context = try #require(
+        CGContext(
+          data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+          bytesPerRow: rowBytes, space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+      context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+      let data = try #require(context.data)
+      return (image, Data(bytes: data, count: rowBytes * image.height))
     }
 
     let lyrics = workspace.media.lyricController
