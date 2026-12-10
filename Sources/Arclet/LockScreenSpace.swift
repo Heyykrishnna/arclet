@@ -33,3 +33,21 @@ final class LockScreenSpace {
         dlclose(library)
         return nil
       }
+      self.connection = unsafeBitCast(connection, to: Connection.self)
+      self.create = unsafeBitCast(create, to: Create.self)
+      self.setLevel = unsafeBitCast(setLevel, to: SetLevel.self)
+      self.show = unsafeBitCast(show, to: Show.self)
+      self.moveWindows = unsafeBitCast(moveWindows, to: MoveWindows.self)
+      self.destroy = unsafeBitCast(destroy, to: Destroy.self)
+    }
+  }
+
+  private static let functions = Functions()
+  private static let notificationCenterLevel: Int32 = 400
+  private static let existingUserSpaces: Int32 = 7
+  private let functions: Functions
+  private let connection: Int32
+  private var space: UInt64
+
+  static var isSupported: Bool { functions != nil }
+
