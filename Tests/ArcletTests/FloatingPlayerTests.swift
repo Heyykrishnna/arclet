@@ -30,3 +30,35 @@ func compactLyricsRespectPlaybackAndNotchNoticePriority() async throws {
   let suite = "arclet-live-lyrics-\(UUID())"
   let defaults = try #require(UserDefaults(suiteName: suite))
   defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  let media = workspace.media
+  media.lyricController.setAutomatic(false)
+  let track = Track(
+    title: "A fixture for the notch", artist: "Arclet", album: "", player: .music,
+    playing: true, position: 10, duration: 120, artworkReference: "", sampledAt: Date())
+  media.track = track
+  await media.lyricController.select(track) { "[00:05]First line\n[00:12]Second line" }?.value
+
+  #expect(workspace.compactLyrics?.lines.count == 2)
+  #expect(workspace.hasCompactBottomRow)
+  workspace.lowBatteryAlert = .critical
+  workspace.battery = BatteryStatus(percent: 5, charging: false)
+  #expect(workspace.compactLyrics == nil)
+  #expect(workspace.hasCompactBottomRow)
+  workspace.lowBatteryAlert = nil
+  workspace.showNotchLyrics = false
+  #expect(!workspace.hasCompactBottomRow)
+  workspace.showNotchLyrics = true
+  media.track = track.settingPlayback(false)
+  workspace.showPausedTrack = false
+  #expect(workspace.compactLyrics == nil)
+  workspace.showPausedTrack = true
+  #expect(workspace.compactLyrics != nil)
+}
+
+@Test @MainActor
+func floatingPlayerAndKaraokeRenderAtPanelSizes() async throws {
+  let suite = "arclet-player-render-\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
