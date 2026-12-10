@@ -197,3 +197,24 @@ struct FloatingPlayerView: View {
     }
   }
 
+  @ViewBuilder private var draggableTrackDetails: some View {
+    if #available(macOS 15, *) {
+      trackDetails.contentShape(Rectangle()).gesture(WindowDragGesture())
+    } else {
+      trackDetails
+    }
+  }
+
+  private var trackDetails: some View {
+    HStack(spacing: 9) {
+      ZStack {
+        PlayerArt(artwork: media.artwork ?? media.favicon, tint: accent, size: 39)
+          .id(media.artwork != nil)
+          .transition(motion == nil ? .identity : .opacity)
+      }
+      .animation(motion, value: media.artwork != nil)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(media.track?.title ?? "Nothing playing")
+          .font(.system(size: 13, weight: .semibold)).lineLimit(1)
+        Text(subtitle).font(.system(size: 11)).foregroundStyle(Ink.secondary).lineLimit(1)
+      }
