@@ -68,3 +68,26 @@ func lockScreenPlayerRendersSharedLyricsAndCompactControls() async throws {
     [00:10]<00:10>Evening <00:11>light<00:12>
     [00:15]Across the lake
     """
+  await workspace.media.lyricController.select(track) { lrc }?.value
+  guard case .synced = workspace.media.lyricController.state else {
+    Issue.record("Expected the Lock Screen to use the shared synchronized lyrics")
+    return
+  }
+
+  let screen = CGRect(x: 0, y: 0, width: 1_280, height: 800)
+  for wantsLyrics in [true, false] {
+    let layout = try #require(LockScreenPlayerLayout(screen: screen, wantsLyrics: wantsLyrics))
+    let content = LockScreenPlayerView(workspace: workspace, showsLyrics: layout.showsLyrics) {
+      false
+    }
+    .environment(\.notchSnapshot, true)
+    .environment(\.notchWindowGlassEnabled, false)
+    let image = try await renderNotchWidget(content, size: layout.frame.size)
+    #expect(image.size == layout.frame.size)
+    if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+      let png = try #require(image.representation(using: .png, properties: [:]))
+      let filename = wantsLyrics ? "lock-screen-lyrics.png" : "lock-screen-compact.png"
+      try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent(filename))
+    }
+  }
+}
