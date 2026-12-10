@@ -16,3 +16,21 @@ enum FloatingPlayerLayout {
       case .lyrics: 386
       }
     }
+  }
+
+  static let transitionDuration = 0.24
+
+  static func frame(
+    in visible: CGRect, from current: CGRect?, presentation: Presentation
+  ) -> CGRect {
+    let margin = min(14, max(0, (min(visible.width, visible.height) - 1) / 2))
+    let available = visible.insetBy(dx: margin, dy: margin)
+    let width = min(348, available.width)
+    let height = min(presentation.height, available.height)
+    let left = current?.minX ?? available.maxX - width
+    let top = current?.maxY ?? available.maxY
+    return CGRect(
+      x: max(available.minX, min(left, available.maxX - width)),
+      y: max(available.minY, min(top - height, available.maxY - height)),
+      width: width, height: height)
+  }
