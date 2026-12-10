@@ -115,3 +115,21 @@ final class LockScreenPlayerController {
     }
     guard !displaySleeping,
       workspace.media.track?.player.isPrimaryMusicPlayer == true,
+      let screen = NSScreen.screens.first,
+      let nextLayout = LockScreenPlayerLayout(
+        screen: screen.frame, wantsLyrics: workspace.showLockScreenLyrics)
+    else {
+      hide()
+      return
+    }
+    guard retryCount < 4 else { return }
+
+    if let panel, let space, layout == nextLayout {
+      if forcePlacement && !space.present(windowNumber: panel.windowNumber) { placementFailed() }
+      return
+    }
+    hide()
+    guard let space = LockScreenSpace() else {
+      placementFailed()
+      return
+    }
