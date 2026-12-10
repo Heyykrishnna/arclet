@@ -108,3 +108,23 @@ final class FloatingPlayerController {
   }
 }
 
+extension Workspace {
+  fileprivate var floatingPlayerPresentation: FloatingPlayerLayout.Presentation {
+    .init(showsLyrics: floatingLyricsVisible, hasTrack: media.track != nil)
+  }
+}
+
+struct FloatingPlayerView: View {
+  let workspace: Workspace
+  let onPresentationChanged: (FloatingPlayerLayout.Presentation) -> Void
+  @ViewState private var follow = true
+  @ViewState private var scrub: Double?
+  @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
+
+  private var media: MediaController { workspace.media }
+  private var accent: Color { media.albumTheme?.primary.color ?? workspace.accentColor(for: .dark) }
+  private var motion: Animation? {
+    workspace.reduceMotion || systemReducedMotion
+      ? nil : .easeInOut(duration: FloatingPlayerLayout.transitionDuration)
+  }
+
