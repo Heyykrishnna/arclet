@@ -252,3 +252,20 @@ struct FloatingPlayerView: View {
     }
     .padding(.bottom, 8)
   }
+
+}
+
+struct PlayerGlassBackdrop: View {
+  let finish: Surface
+  let theme: AlbumTheme?
+  let motion: Animation?
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.notchWindowGlassEnabled) private var windowGlassEnabled
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: 23)
+    return ZStack {
+      if reduceTransparency || contrast == .increased || !windowGlassEnabled {
+        shape.fill(Color(red: 0.09, green: 0.10, blue: 0.12))
+      } else if #available(macOS 26, *) {
