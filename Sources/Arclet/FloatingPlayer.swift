@@ -143,3 +143,21 @@ struct FloatingPlayerView: View {
           } else {
             ActionButton(
               title: "Open \(track.player.rawValue)", icon: "arrow.up.right", tint: accent
+            ) {
+              media.focusSource()
+            }
+          }
+        }
+        .padding(.horizontal, 15)
+        .padding(.bottom, 10)
+      }
+
+      if workspace.floatingLyricsVisible {
+        VStack(spacing: 0) {
+          Divider().padding(.horizontal, 15)
+          lyrics
+        }
+        .frame(maxHeight: .infinity)
+        .transition(motion == nil ? .identity : .opacity)
+      }
+    }
