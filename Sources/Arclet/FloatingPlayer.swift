@@ -269,3 +269,22 @@ struct PlayerGlassBackdrop: View {
       if reduceTransparency || contrast == .increased || !windowGlassEnabled {
         shape.fill(Color(red: 0.09, green: 0.10, blue: 0.12))
       } else if #available(macOS 26, *) {
+        let smoked = finish == .smoked
+        Color.clear.glassEffect(.regular.tint(.black.opacity(smoked ? 0.68 : 0.36)), in: shape)
+      } else {
+        WindowBackdropBlur(isDark: true, finish: finish).clipShape(shape)
+        shape.fill(.black.opacity(finish == .smoked ? 0.46 : 0.24))
+      }
+      if !reduceTransparency, contrast != .increased, let theme {
+        AlbumHalo(theme: theme)
+          .clipShape(shape)
+          .id(theme.primary.hex + theme.secondary.hex)
+          .transition(.opacity)
+      }
+      shape.strokeBorder(.white.opacity(0.14), lineWidth: 0.75)
+    }
+    .animation(motion, value: theme)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+}
