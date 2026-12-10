@@ -179,3 +179,21 @@ struct FloatingPlayerView: View {
     .onExitCommand { workspace.floatingPlayerVisible = false }
   }
 
+  private var header: some View {
+    HStack(spacing: 9) {
+      draggableTrackDetails
+      GlyphButton(
+        icon: workspace.floatingLyricsVisible ? "quote.bubble.fill" : "quote.bubble",
+        title: workspace.floatingLyricsVisible ? "Hide floating lyrics" : "Show floating lyrics",
+        size: 26
+      ) {
+        follow = true
+        withAnimation(motion) { workspace.floatingLyricsVisible.toggle() }
+      }
+      .accessibilityAddTraits(workspace.floatingLyricsVisible ? .isSelected : [])
+      GlyphButton(icon: "xmark", title: "Close floating player", size: 23) {
+        workspace.floatingPlayerVisible = false
+      }
+    }
+  }
+
