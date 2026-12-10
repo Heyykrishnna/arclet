@@ -62,3 +62,35 @@ func floatingPlayerAndKaraokeRenderAtPanelSizes() async throws {
   let defaults = try #require(UserDefaults(suiteName: suite))
   defer { defaults.removePersistentDomain(forName: suite) }
   let workspace = Workspace(defaults: defaults)
+  let track = Track(
+    title: "Evening Light", artist: "Arclet", album: "", player: .music,
+    playing: false, position: 10.4, duration: 130, artworkReference: "", sampledAt: Date())
+  workspace.media.track = track
+  workspace.media.lyricController.setAutomatic(false)
+  let lrc = "[00:06]Through an open window\n[00:10]<00:10.00>Evening <00:11.00>light<00:12.00>"
+  await workspace.media.lyricController.select(track) { lrc }?.value
+  let row = CompactLyricsRow(track: track, lines: Lyrics.parse(lrc), motionEnabled: true)
+    .frame(width: 306, height: 36)
+    .foregroundStyle(.white)
+    .background(.black)
+    .environment(\.colorScheme, .dark)
+  for presentation in [FloatingPlayerLayout.Presentation.compact, .lyrics] {
+    workspace.floatingLyricsVisible = presentation == .lyrics
+    let floating = FloatingPlayerView(workspace: workspace, onPresentationChanged: { _ in })
+      .frame(width: 348, height: presentation.height)
+      .environment(\.notchSnapshot, true)
+      .environment(\.notchWindowGlassEnabled, false)
+    let content = VStack(spacing: 0) {
+      floating
+      row
+    }
+    let size = CGSize(width: 348, height: presentation.height + 36)
+    let image = try await renderNotchWidget(content, size: size)
+    #expect(image.size == size)
+    if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
+      let png = try #require(image.representation(using: .png, properties: [:]))
+      let name = presentation == .lyrics ? "floating-lyrics.png" : "floating-player.png"
+      try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent(name))
+    }
+  }
+}
