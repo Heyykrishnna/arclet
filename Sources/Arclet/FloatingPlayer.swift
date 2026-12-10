@@ -161,3 +161,21 @@ struct FloatingPlayerView: View {
         .transition(motion == nil ? .identity : .opacity)
       }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .background {
+      PlayerGlassBackdrop(finish: workspace.surface, theme: media.albumTheme, motion: motion)
+    }
+    .foregroundStyle(Ink.text)
+    .environment(\.colorScheme, .dark)
+    .environment(\.notchGlassFinish, workspace.surface)
+    .environment(\.notchReducedMotion, workspace.reduceMotion)
+    .onChange(of: media.track?.signature) {
+      scrub = nil
+      follow = true
+    }
+    .onChange(of: workspace.floatingPlayerPresentation) { _, presentation in
+      onPresentationChanged(presentation)
+    }
+    .onExitCommand { workspace.floatingPlayerVisible = false }
+  }
+
