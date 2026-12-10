@@ -130,7 +130,7 @@ Per-app volume uses Core Audio on macOS 15 and later. The first adjustment may p
 
 Media opens as a narrower player at the same height as the other sections. Click the quote bubble beside the track name for side-by-side lyrics. Use the expand button in the lyrics toolbar to fill the panel, then press Escape to step back through the views.
 
-- Open **Media** (`⌘2`). Arclet centers and highlights the current lyric. Enhanced `.lrc` files also highlight words with their own timestamps.
+- Arclet centers and highlights the current line using the active player's playback clock. Enhanced `.lrc` files progressively reveal words or syllables when the file includes their timestamps. Line-timed sources highlight the whole line.
 - Click a timestamped line to jump to it. Toggle **Follow playback** to browse other verses, then use it again to return to the current line. Scrolling also pauses follow on macOS 15 and later.
 - Use **Find lyrics now** to retry a lookup, or **Import LRC lyrics** to load your own file. Plain lyrics remain selectable, and Arclet displays readable lyrics when a browser does not provide a playback clock.
 
