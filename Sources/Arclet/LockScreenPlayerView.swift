@@ -54,3 +54,25 @@ struct LockScreenPlayerView: View {
           .id(media.artwork != nil)
           .transition(motion == nil ? .identity : .opacity)
       }
+      .animation(motion, value: media.artwork != nil)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(track.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+        Text(track.artist.isEmpty ? track.player.rawValue : track.artist)
+          .font(.system(size: 11)).lineLimit(1).foregroundStyle(Ink.secondary)
+      }
+      Spacer(minLength: 0)
+      if !follow {
+        GlyphButton(icon: "location", title: "Follow playback", size: 25) { follow = true }
+      }
+    }
+  }
+
+  @ViewBuilder private func lyricContent(_ track: Track) -> some View {
+    switch media.lyricController.state {
+    case .synced(let lines, _) where track.playbackRate != nil:
+      SyncedLyricsView(
+        lines: lines, track: track, scrub: scrub, accent: accent, style: .floating, follow: $follow
+      ) { time in
+        if permitsAction(), media.track?.signature == track.signature {
+          media.action(.seek(time))
+        }
