@@ -37,3 +37,20 @@ struct LockScreenPlayerView: View {
     .background {
       PlayerGlassBackdrop(finish: workspace.surface, theme: media.albumTheme, motion: motion)
     }
+    .foregroundStyle(Ink.text)
+    .environment(\.colorScheme, .dark)
+    .environment(\.notchGlassFinish, workspace.surface)
+    .environment(\.notchReducedMotion, workspace.reduceMotion)
+    .onChange(of: media.track?.signature) {
+      scrub = nil
+      follow = true
+    }
+  }
+
+  private func header(_ track: Track) -> some View {
+    HStack(spacing: 11) {
+      ZStack {
+        PlayerArt(artwork: media.artwork, tint: accent, size: 44)
+          .id(media.artwork != nil)
+          .transition(motion == nil ? .identity : .opacity)
+      }
