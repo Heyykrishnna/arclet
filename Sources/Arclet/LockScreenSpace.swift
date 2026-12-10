@@ -51,3 +51,20 @@ final class LockScreenSpace {
 
   static var isSupported: Bool { functions != nil }
 
+  static var isCurrentSessionLocked: Bool {
+    guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
+    return session[kCGSessionOnConsoleKey as String] as? Bool == true
+      && session[kCGSessionLoginDoneKey as String] as? Bool == true
+      && session["CGSSessionScreenIsLocked"] as? Bool == true
+  }
+
+  init?() {
+    guard Self.isCurrentSessionLocked, let functions = Self.functions else { return nil }
+    let connection = functions.connection()
+    guard connection > 0 else { return nil }
+    let space = functions.create(connection, 1, nil)
+    guard space > 0 else { return nil }
+    guard functions.setLevel(connection, space, Self.notificationCenterLevel) == 0 else {
+      functions.destroy(connection, space)
+      return nil
+    }
