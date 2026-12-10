@@ -52,3 +52,18 @@ final class FloatingPlayerController {
     panel = FloatingPlayerPanel(
       contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
       defer: true)
+    panel.title = "Arclet Floating Player"
+    panel.isReleasedWhenClosed = false
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.appearance = NSAppearance(named: .darkAqua)
+    panel.level = .floating
+    panel.isFloatingPanel = true
+    panel.becomesKeyOnlyIfNeeded = false
+    panel.hidesOnDeactivate = false
+    panel.isMovableByWindowBackground = true
+    panel.animationBehavior = .none
+    panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+    panel.setAccessibilityLabel("Arclet Floating Player")
+  }
+
