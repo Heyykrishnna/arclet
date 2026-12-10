@@ -219,9 +219,7 @@ final class OverlayController {
       }
       updateAccessories()
       updateWave()
-      if pendingOpen == nil, pendingCollapse == nil,
-        workspace.expanded, workspace.tab == .media || workspace.tab == .home
-      {
+      if pendingOpen == nil, pendingCollapse == nil, needsFastMediaRefresh {
         mediaRefreshTick += 1
         if mediaRefreshTick >= 3 {
           mediaRefreshTick = 0
@@ -233,12 +231,9 @@ final class OverlayController {
     }
     refreshTimer = repeating(3) { [weak self] in
       guard let self else { return }
-      if pendingOpen == nil, pendingCollapse == nil,
-        !workspace.expanded, workspace.showLive && workspace.media.shouldPoll
-      {
-        workspace.media.refresh()
-      } else if pendingOpen == nil, pendingCollapse == nil,
-        workspace.expanded, workspace.tab != .media && workspace.tab != .home
+      if pendingOpen == nil, pendingCollapse == nil, !needsFastMediaRefresh,
+        workspace.expanded
+          || (workspace.showLive || workspace.floatingPlayerVisible) && workspace.media.shouldPoll
       {
         workspace.media.refresh()
       }
@@ -249,6 +244,14 @@ final class OverlayController {
       }
       if pendingOpen == nil { batteryMonitor?.refresh() }
     }
+  }
+
+  private var needsFastMediaRefresh: Bool {
+    if lockScreenPlayer.needsPlaybackUpdates { return workspace.media.shouldPoll }
+    if workspace.expanded && (workspace.tab == .media || workspace.tab == .home) { return true }
+    return workspace.media.track?.playing == true
+      && (workspace.floatingPlayerVisible
+        || (!workspace.expanded && workspace.compactLyrics != nil))
   }
 
   func stop() {
