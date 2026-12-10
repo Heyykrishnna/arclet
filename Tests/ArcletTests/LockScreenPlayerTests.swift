@@ -42,3 +42,29 @@ func lockScreenPlayerPreferencesPersistAndStartWithLyricsAvailable() throws {
   let suite = "arclet-lock-player-prefs-\(UUID())"
   let defaults = try #require(UserDefaults(suiteName: suite))
   defer { defaults.removePersistentDomain(forName: suite) }
+  let first = Workspace(defaults: defaults)
+  #expect(!first.showLockScreenPlayer)
+  #expect(first.showLockScreenLyrics)
+  first.showLockScreenPlayer = true
+  first.showLockScreenLyrics = false
+  let restored = Workspace(defaults: defaults)
+  #expect(restored.showLockScreenPlayer)
+  #expect(!restored.showLockScreenLyrics)
+}
+
+@Test @MainActor
+func lockScreenPlayerRendersSharedLyricsAndCompactControls() async throws {
+  let suite = "arclet-lock-player-visual-\(UUID())"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let workspace = Workspace(defaults: defaults)
+  let track = Track(
+    title: "Evening Light", artist: "Studio Sessions", album: "", player: .spotify,
+    playing: false, position: 10.5, duration: 130, artworkReference: "", sampledAt: Date())
+  workspace.media.track = track
+  workspace.media.lyricController.setAutomatic(false)
+  let lrc = """
+    [00:04]Through the window
+    [00:10]<00:10>Evening <00:11>light<00:12>
+    [00:15]Across the lake
+    """
