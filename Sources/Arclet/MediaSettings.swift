@@ -69,6 +69,17 @@ struct MediaSettings: View {
         .disabled(!LockScreenSpace.isSupported)
         if LockScreenSpace.isSupported {
           SettingsToggle(
+            title: "Show lyrics on the Lock Screen", icon: "quote.bubble",
+            detail: "Follow timed lyrics when the display has room.",
+            isOn: $workspace.showLockScreenLyrics
+          )
+          .disabled(!workspace.showLockScreenPlayer)
+          if let message = workspace.lockScreenPlayerMessage {
+            SettingsRow(message, icon: "info.circle") {}
+          }
+        } else {
+          SettingsRow("The Lock Screen player is unavailable on this Mac.", icon: "info.circle") {}
+        }
       }
       ActionButton(title: "Open player and mixer", icon: "arrow.up.right", action: openMedia)
     }
