@@ -68,3 +68,21 @@ final class LockScreenSpace {
       functions.destroy(connection, space)
       return nil
     }
+    self.functions = functions
+    self.connection = connection
+    self.space = space
+  }
+
+  func present(windowNumber: Int) -> Bool {
+    guard space > 0, windowNumber > 0, Self.isCurrentSessionLocked else { return false }
+    return functions.show(connection, [NSNumber(value: space)] as CFArray) == 0
+      && functions.moveWindows(
+        connection, space, [NSNumber(value: windowNumber)] as CFArray, Self.existingUserSpaces) == 0
+  }
+
+  func invalidate() {
+    guard space > 0 else { return }
+    functions.destroy(connection, space)
+    space = 0
+  }
+}
