@@ -86,3 +86,25 @@ final class FloatingPlayerController {
 
   func fitToScreen() { fitToScreen(presentation: workspace.floatingPlayerPresentation) }
 
+  private func fitToScreen(
+    presentation: FloatingPlayerLayout.Presentation, animated: Bool = false
+  ) {
+    guard let screen = (positioned ? panel.screen : nil) ?? NSScreen.main else { return }
+    let frame = FloatingPlayerLayout.frame(
+      in: screen.visibleFrame, from: positioned ? panel.frame : nil, presentation: presentation)
+    positioned = true
+    guard frame != panel.frame else { return }
+    if animated && !workspace.reduceMotion
+      && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    {
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = FloatingPlayerLayout.transitionDuration
+        context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        panel.animator().setFrame(frame, display: true)
+      }
+    } else {
+      panel.setFrame(frame, display: true)
+    }
+  }
+}
+
