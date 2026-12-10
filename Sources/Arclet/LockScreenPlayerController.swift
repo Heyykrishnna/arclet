@@ -98,3 +98,20 @@ final class LockScreenPlayerController {
     sessionWasLocked = false
   }
 
+  func refresh(forcePlacement: Bool = false) {
+    guard workspace.showLockScreenPlayer, LockScreenSpace.isSupported,
+      LockScreenSpace.isCurrentSessionLocked
+    else {
+      if sessionWasLocked { hide() }
+      sessionWasLocked = false
+      retryCount = 0
+      return
+    }
+
+    if !sessionWasLocked {
+      sessionWasLocked = true
+      workspace.lockScreenPlayerMessage = nil
+      workspace.media.refresh()
+    }
+    guard !displaySleeping,
+      workspace.media.track?.player.isPrimaryMusicPlayer == true,
