@@ -199,3 +199,20 @@ final class LockScreenPlayerController {
       displaySleeping = true
       retryTask?.cancel()
       hide()
+    case .unlock:
+      hide()
+      retryTask?.cancel()
+    case .wake, .lock, .session:
+      if signal == .wake { displaySleeping = false }
+      guard workspace.showLockScreenPlayer else { return }
+      retryTask?.cancel()
+      refresh(forcePlacement: true)
+      retryTask = Task { [weak self] in
+        for delay in [180, 420, 850] {
+          do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+          self?.refresh(forcePlacement: true)
+        }
+      }
+    }
+  }
+}
