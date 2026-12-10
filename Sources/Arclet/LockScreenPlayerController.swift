@@ -32,3 +32,19 @@ final class LockScreenPlayerPanel: NSPanel {
     canBecomeVisibleWithoutLogin = true
     isReleasedWhenClosed = false
     isOpaque = false
+    isFloatingPanel = true
+    isMovable = false
+    hidesOnDeactivate = false
+    animationBehavior = .none
+    backgroundColor = .clear
+    appearance = NSAppearance(named: .darkAqua)
+    collectionBehavior = [.stationary, .ignoresCycle]
+    sharingType = .none
+    setAccessibilityLabel("Arclet Lock Screen player")
+  }
+}
+
+private final class LockScreenHostingView<Content: View>: NSHostingView<Content> {
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
