@@ -66,3 +66,19 @@ final class LockScreenPlayerController {
   private var sessionWasLocked = false
   private var retryCount = 0
 
+  var isVisible: Bool { panel != nil }
+  var needsPlaybackUpdates: Bool { sessionWasLocked && !displaySleeping }
+
+  init(workspace: Workspace) { self.workspace = workspace }
+
+  func start() {
+    let distributed = DistributedNotificationCenter.default()
+    lockObservers = [
+      observe(.init("com.apple.screenIsLocked"), signal: .lock, in: distributed),
+      observe(.init("com.apple.screenIsUnlocked"), signal: .unlock, in: distributed),
+    ]
+    let center = NSWorkspace.shared.notificationCenter
+    workspaceObservers = [
+      observe(NSWorkspace.screensDidSleepNotification, signal: .sleep, in: center),
+      observe(NSWorkspace.screensDidWakeNotification, signal: .wake, in: center),
+      observe(NSWorkspace.sessionDidResignActiveNotification, signal: .session, in: center),
