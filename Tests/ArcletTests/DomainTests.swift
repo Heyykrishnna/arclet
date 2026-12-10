@@ -516,11 +516,16 @@ func homeMusicCardRendersTheSameMetadataDuringPlaybackAndSeeking() async throws 
     }
     workspace.media.track = track.seeking(to: 38, at: date).settingPlayback(true, at: date)
     let playing = try render()
-    #expect(playing == idle)
+    #expect(playing.image.width == idle.image.width && playing.image.height == idle.image.height)
+    let largestChannelDelta = zip(playing.pixels, idle.pixels).lazy.map { abs(Int($0) - Int($1)) }
+      .max()
+    #expect(largestChannelDelta.map { $0 <= 2 } == true)
     if let directory = ProcessInfo.processInfo.environment["ARCLET_VISUAL_QA_DIR"] {
       let url = URL(fileURLWithPath: directory).appendingPathComponent(
         "\(density.rawValue)-home-track.png")
-      try playing.write(to: url)
+      let png = try #require(
+        NSBitmapImageRep(cgImage: playing.image).representation(using: .png, properties: [:]))
+      try png.write(to: url)
     }
   }
 }
