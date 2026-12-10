@@ -48,3 +48,21 @@ private final class LockScreenHostingView<Content: View>: NSHostingView<Content>
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+@MainActor
+final class LockScreenPlayerController {
+  private enum Signal: Sendable {
+    case lock, unlock, wake, sleep, session
+  }
+
+  private let workspace: Workspace
+  private let logger = Logger(subsystem: "local.arclet.workspace", category: "LockScreenPlayer")
+  private var panel: LockScreenPlayerPanel?
+  private var space: LockScreenSpace?
+  private var layout: LockScreenPlayerLayout?
+  private var retryTask: Task<Void, Never>?
+  private var workspaceObservers: [NSObjectProtocol] = []
+  private var lockObservers: [NSObjectProtocol] = []
+  private var displaySleeping = false
+  private var sessionWasLocked = false
+  private var retryCount = 0
+
