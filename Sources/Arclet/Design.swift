@@ -352,17 +352,19 @@ struct PlaybackButtons: View {
   var body: some View {
     HStack(spacing: large ? 12 : 4) {
       GlyphButton(icon: "backward.end.fill", title: "Previous track", size: large ? 34 : 24) {
-        media.action(.previous)
+        if permitsAction() { media.action(.previous) }
       }
       .disabled(!media.canSkipTracks)
       GlyphButton(
         icon: media.track?.playing == true ? "pause.fill" : "play.fill",
         title: media.track?.playing == true ? "Pause" : "Play",
         color: tint, size: large ? 40 : 28, animatesIcon: true
-      ) { media.togglePlayback() }
+      ) {
+        if permitsAction() { media.togglePlayback() }
+      }
       .background(tint.opacity(0.14), in: Circle())
       GlyphButton(icon: "forward.end.fill", title: "Next track", size: large ? 34 : 24) {
-        media.action(.next)
+        if permitsAction() { media.action(.next) }
       }
       .disabled(!media.canSkipTracks)
     }.disabled(media.track == nil)
