@@ -34,3 +34,21 @@ enum FloatingPlayerLayout {
       y: max(available.minY, min(top - height, available.maxY - height)),
       width: width, height: height)
   }
+}
+
+private final class FloatingPlayerPanel: NSPanel {
+  override var canBecomeKey: Bool { true }
+  override var canBecomeMain: Bool { false }
+}
+
+@MainActor
+final class FloatingPlayerController {
+  private let workspace: Workspace
+  private let panel: NSPanel
+  private var positioned = false
+
+  init(workspace: Workspace) {
+    self.workspace = workspace
+    panel = FloatingPlayerPanel(
+      contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+      defer: true)
