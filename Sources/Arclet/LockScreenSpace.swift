@@ -16,3 +16,20 @@ final class LockScreenSpace {
     let setLevel: SetLevel
     let show: Show
     let moveWindows: MoveWindows
+    let destroy: Destroy
+
+    init?() {
+      guard
+        let library = dlopen(
+          "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight", RTLD_LAZY)
+      else { return nil }
+      guard let connection = dlsym(library, "SLSMainConnectionID"),
+        let create = dlsym(library, "SLSSpaceCreate"),
+        let setLevel = dlsym(library, "SLSSpaceSetAbsoluteLevel"),
+        let show = dlsym(library, "SLSShowSpaces"),
+        let moveWindows = dlsym(library, "SLSSpaceAddWindowsAndRemoveFromSpaces"),
+        let destroy = dlsym(library, "SLSSpaceDestroy")
+      else {
+        dlclose(library)
+        return nil
+      }
