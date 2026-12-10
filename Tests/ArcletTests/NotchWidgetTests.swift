@@ -53,7 +53,7 @@ func eventReminderExtendsTheCollapsedPanelAndKeepsTheMinuteCountdownSeparate() t
   #expect(reminder.secondsRemaining == 280)
   let layout = PanelLayout()
   let regular = layout.compactSize(showsPower: false)
-  let notice = layout.compactSize(showsPower: false, showsNotice: true)
+  let notice = layout.compactSize(showsPower: false, showsBottomRow: true)
   #expect(notice.height == regular.height + PanelLayout.noticeHeight)
   #expect(notice.width > regular.width)
 
