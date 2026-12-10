@@ -173,6 +173,7 @@ final class OverlayController {
     updateDisplay()
     workspace.onFloatingPlayerChanged = { [weak self] in self?.setFloatingPlayerVisible($0) }
     workspace.refresh()
+    lockScreenPlayer.start()
     workspace.audio.onOutputChanged = { [weak self] output in
       guard let self, workspace.showsCompact(.bluetooth) else { return }
       showCompactNotice(.audioRoute(output))
@@ -205,6 +206,7 @@ final class OverlayController {
     cursorTimer = repeating(1.0 / 30) { [weak self] in self?.pollPointer() }
     appTimer = repeating(0.5) { [weak self] in
       guard let self else { return }
+      lockScreenPlayer.refresh()
       workspace.tick()
       workspace.appAudioMixer.refresh(output: workspace.audio.selected)
       if workspace.showLive, let upcoming = workspace.upcomingEventCountdown {
