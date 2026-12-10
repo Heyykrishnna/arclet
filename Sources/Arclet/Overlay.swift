@@ -124,6 +124,8 @@ final class OverlayController {
   private var hotKey: EventHotKeyRef?
   private var panel: NotchPanel?
   private var settingsWindow: SettingsWindowController?
+  private var floatingPlayer: FloatingPlayerController?
+  private lazy var lockScreenPlayer = LockScreenPlayerController(workspace: workspace)
   private var displayObservers: [NSObjectProtocol] = []
   private var waveRequested = false
   private var lastDisplayID = 0
@@ -169,6 +171,7 @@ final class OverlayController {
 
   func start() {
     updateDisplay()
+    workspace.onFloatingPlayerChanged = { [weak self] in self?.setFloatingPlayerVisible($0) }
     workspace.refresh()
     workspace.audio.onOutputChanged = { [weak self] output in
       guard let self, workspace.showsCompact(.bluetooth) else { return }
@@ -558,6 +561,7 @@ final class OverlayController {
 
   private func updateDisplay() {
     guard let panel else { return }
+    if workspace.floatingPlayerVisible { floatingPlayer?.fitToScreen() }
     let screens = NSScreen.screens
     workspace.screenChoices = screens.map { .init(id: Self.displayID($0), name: $0.localizedName) }
     let preferred = screens.first { $0.safeAreaInsets.top > 0 } ?? screens.first
